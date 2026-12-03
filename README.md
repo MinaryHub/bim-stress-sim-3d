@@ -12,9 +12,24 @@
 | :---: | :---: |
 | ![Desktop 3D Stress Contour](screenshots/01_desktop_3d_stress_contour.png) | ![Version & Auto-Update Manager](screenshots/02_version_autoupdate_manager.png) |
 
-| 철골 H형강 프리셋 & KDS 41 30 00 LTB 검토 | Android 모바일 반응형 3D 뷰포트 |
+| 철골 H형강 프리셋 & KDS 41 30 00 LTB 검토 | Android 모바일 3D 뷰포트 (퀵 바 · FAB · 배지) |
 | :---: | :---: |
 | ![Steel KDS 41 Inspector](screenshots/03_desktop_steel_kds41_inspector.png) | ![Android Mobile 3D View](screenshots/04_android_mobile_3d_view.png) |
+
+| 모바일 부재 상세검토 & 원터치 단면 보강 시트 | 모바일 현장 빠른 작업 시트 (프리셋 · 하중 · RFI) |
+| :---: | :---: |
+| ![Android Mobile Member Sheet](screenshots/05_android_mobile_member_sheet.png) | ![Android Mobile Quick Field Sheet](screenshots/06_android_mobile_quick_field_sheet.png) |
+
+## 모바일 UI 전용 기능 (Android / 모바일 웹)
+
+- **3D 퀵 뷰 & 하중 필 바** (`lib/widgets/viewport_3d.dart`)
+  - 3D 화면을 벗어나지 않고 `검토비` · `BMD 3D` · `SFD 3D` · `처짐` · `지진 Ex` · `변형` · `슬래브` · `하중표시` 원터치 전환
+- **전체화면 3D 집중 보기 & 향상된 터치 제스처** (`lib/widgets/viewport_3d.dart`, `lib/widgets/mobile_sheets.dart`)
+  - AppBar/HUD/하단바를 숨기는 전체화면 3D 모드, 더블 탭 카메라 리셋, 확대된 모바일 부재 터치 반경(26px), 햅틱 피드백, 터치 제스처 가이드 시트
+- **부재 상세검토 & 원터치 단면 보강 바텀시트** (`lib/widgets/mobile_sheets.dart`)
+  - KDS 41 휨/전단/PMM 실시간 진행률 바, `단면 1단계 보강`/`축소` 즉시 반영, 양단 힌지 토글, 3D RFI 핀 바로 등록 및 비겹침 선택 부재 미니 도크
+- **모바일 현장 빠른 작업 FAB & 실시간 배지 네비게이션** (`lib/screens/simulator_home.dart`)
+  - 프리셋 카드 캐러셀, LC1~LC7 하중조합 전환, 내부 장비 집중하중/3D RFI 핀 즉시 배치, 기준안·리비전 스냅샷 저장 및 하단 탭 실시간 경고/하중 배지
 
 ## v3.1.0 신규 기능
 

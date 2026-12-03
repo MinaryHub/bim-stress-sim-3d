@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
+import 'mobile_sheets.dart';
 
 class Viewport3DOptions {
   final VisualizationMetric metric;
@@ -55,6 +57,10 @@ class StructuralViewport3D extends StatefulWidget {
   final ValueChanged<Viewport3DOptions> onOptionsChanged;
   final void Function(String memberTag, MemberOverride? override)?
       onMemberOverrideChanged;
+  final ValueChanged<LoadCombinationType>? onQuickLoadComboChanged;
+  final VoidCallback? onOpenMemberSheet;
+  final bool immersiveMode;
+  final VoidCallback? onToggleImmersiveMode;
 
   const StructuralViewport3D({
     super.key,
@@ -64,6 +70,10 @@ class StructuralViewport3D extends StatefulWidget {
     required this.onSelectMember,
     required this.onOptionsChanged,
     this.onMemberOverrideChanged,
+    this.onQuickLoadComboChanged,
+    this.onOpenMemberSheet,
+    this.immersiveMode = false,
+    this.onToggleImmersiveMode,
   });
 
   @override
@@ -100,6 +110,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   }
 
   void _setCameraPreset(double yaw, double pitch) {
+    HapticFeedback.selectionClick();
     setState(() {
       _yaw = yaw;
       _pitch = pitch;
@@ -108,6 +119,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   }
 
   void _resetCamera() {
+    HapticFeedback.lightImpact();
     setState(() {
       _yaw = -0.68;
       _pitch = 0.44;
@@ -117,6 +129,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   }
 
   void _toggleAnimation() {
+    HapticFeedback.selectionClick();
     setState(() {
       _animateDeform = !_animateDeform;
       if (_animateDeform) {
@@ -128,10 +141,10 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     });
   }
 
-  void _handleTap(TapUpDetails details) {
+  void _handleTap(TapUpDetails details, bool isCompact) {
     final pos = details.localPosition;
     int? bestId;
-    double bestDist = 18.0;
+    double bestDist = isCompact ? 26.0 : 18.0;
     double bestDepth = double.infinity;
 
     for (final seg in _hitSegments) {
@@ -144,7 +157,19 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         }
       }
     }
+    if (bestId != null) {
+      HapticFeedback.selectionClick();
+    }
     widget.onSelectMember(bestId);
+  }
+
+  void _showGestureGuide(BuildContext context) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const MobileGestureGuideSheet(),
+    );
   }
 
   static double _distPointToSegment(Offset p, Offset a, Offset b) {
@@ -162,6 +187,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     final res = widget.result;
     final cfg = res.config;
     final isCompact = MediaQuery.of(context).size.width < 700;
+    final isImmersive = isCompact && widget.immersiveMode;
 
     final selectedMember = widget.selectedMemberId == null
         ? null
@@ -195,7 +221,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               },
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: _handleTap,
+                onTapUp: (d) => _handleTap(d, isCompact),
+                onDoubleTap: _resetCamera,
                 onScaleStart: (details) {
                   _baseZoom = _zoom;
                   _lastFocal = details.localFocalPoint;
@@ -239,40 +266,388 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             ),
           ),
 
-          Positioned(
-            top: 12,
-            left: 12,
-            right: isCompact ? 12 : null,
-            child: _buildKpiHud(res, isCompact),
-          ),
+          if (isImmersive)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE60E1729),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+                      const SizedBox(width: 2),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF38BDF8),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: widget.onToggleImmersiveMode,
+                        icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
+                        label: const Text(
+                          '전체화면 종료',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
-          Positioned(
-            top: isCompact ? 82 : 12,
-            right: 12,
-            child: _buildCameraControls(cfg),
-          ),
+          if (!isImmersive) ...[
+            Positioned(
+              top: 10,
+              left: 12,
+              right: isCompact ? 12 : null,
+              child: _buildKpiHud(context, res, isCompact),
+            ),
 
-          Positioned(
-            bottom: 12,
-            left: 12,
-            child: _buildColorLegend(res, widget.options.metric),
-          ),
+            if (isCompact)
+              Positioned(
+                top: 66,
+                left: 12,
+                right: 12,
+                child: _buildMobileQuickViewBar(cfg),
+              ),
 
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: selectedMember != null
-                ? _buildMemberInspectorCard(selectedMember, isCompact)
-                : _buildViewportHintCard(isCompact),
+            Positioned(
+              top: isCompact ? 106 : 12,
+              right: 12,
+              child: _buildCameraControls(cfg),
+            ),
+
+            if (!isCompact || selectedMember == null)
+              Positioned(
+                bottom: 12,
+                left: 12,
+                child: _buildColorLegend(res, widget.options.metric, isCompact),
+              ),
+
+            if (isCompact && selectedMember != null)
+              Positioned(
+                bottom: 12,
+                left: 12,
+                right: 80,
+                child: _buildMobileMemberDock(selectedMember),
+              ),
+
+            if (!isCompact)
+              Positioned(
+                bottom: 12,
+                right: 12,
+                child: selectedMember != null
+                    ? _buildMemberInspectorCard(selectedMember, isCompact)
+                    : _buildViewportHintCard(isCompact),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileQuickViewBar(BuildingConfig cfg) {
+    final opts = widget.options;
+    final isSeismic = cfg.loadCombination == LoadCombinationType.ulsSeismicX;
+
+    return SizedBox(
+      height: 32,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _quickPill(
+            '검토비',
+            opts.metric == VisualizationMetric.codeCheckRatio,
+            () => widget.onOptionsChanged(
+              opts.copyWith(metric: VisualizationMetric.codeCheckRatio),
+            ),
+          ),
+          _quickPill(
+            'BMD 3D',
+            opts.metric == VisualizationMetric.bmd,
+            () => widget.onOptionsChanged(
+              opts.copyWith(metric: VisualizationMetric.bmd),
+            ),
+            activeColor: const Color(0xFFD946EF),
+          ),
+          _quickPill(
+            'SFD 3D',
+            opts.metric == VisualizationMetric.sfd,
+            () => widget.onOptionsChanged(
+              opts.copyWith(metric: VisualizationMetric.sfd),
+            ),
+            activeColor: const Color(0xFFF59E0B),
+          ),
+          _quickPill(
+            '처짐',
+            opts.metric == VisualizationMetric.deflection,
+            () => widget.onOptionsChanged(
+              opts.copyWith(metric: VisualizationMetric.deflection),
+            ),
+            activeColor: const Color(0xFFA78BFA),
+          ),
+          if (widget.onQuickLoadComboChanged != null)
+            _quickPill(
+              '지진 Ex',
+              isSeismic,
+              () => widget.onQuickLoadComboChanged!(
+                isSeismic
+                    ? LoadCombinationType.ulsGravity
+                    : LoadCombinationType.ulsSeismicX,
+              ),
+              activeColor: const Color(0xFFEF4444),
+              icon: Icons.waves_rounded,
+            ),
+          _quickPill(
+            '변형',
+            opts.showDeformed,
+            () => widget.onOptionsChanged(
+              opts.copyWith(showDeformed: !opts.showDeformed),
+            ),
+            activeColor: const Color(0xFF10B981),
+          ),
+          _quickPill(
+            '슬래브',
+            opts.showSlabs,
+            () => widget.onOptionsChanged(
+              opts.copyWith(showSlabs: !opts.showSlabs),
+            ),
+            activeColor: const Color(0xFF0EA5E9),
+          ),
+          _quickPill(
+            '하중표시',
+            opts.showPointLoads,
+            () => widget.onOptionsChanged(
+              opts.copyWith(showPointLoads: !opts.showPointLoads),
+            ),
+            activeColor: const Color(0xFFFB923C),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildKpiHud(SimulationResult res, bool isCompact) {
+  Widget _quickPill(
+    String label,
+    bool active,
+    VoidCallback onTap, {
+    Color activeColor = const Color(0xFF0EA5E9),
+    IconData? icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: active
+                ? activeColor.withValues(alpha: 0.24)
+                : const Color(0xD90E1729),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: active
+                  ? activeColor.withValues(alpha: 0.85)
+                  : const Color(0xFF24344F),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 12.5,
+                  color: active ? Colors.white : const Color(0xFF94A3B8),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: active ? Colors.white : const Color(0xFFCBD5E1),
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileMemberDock(MemberResult m) {
+    final c = StressColormap.statusColor(m.codeRatio);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xF20E1729),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.withValues(alpha: 0.8), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 32,
+            decoration: BoxDecoration(
+              color: c,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${m.tag} • ${m.section.code}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'KDS ${m.codeRatio.toStringAsFixed(3)} • M=${m.maxMomentKNm.toStringAsFixed(0)} kN·m',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0EA5E9),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: widget.onOpenMemberSheet,
+            child: const Text(
+              '상세·보강',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: () => widget.onSelectMember(null),
+            child: const Padding(
+              padding: EdgeInsets.all(4),
+              child: Icon(Icons.close, size: 16, color: Color(0xFF94A3B8)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiHud(BuildContext context, SimulationResult res, bool isCompact) {
     final statusColor = StressColormap.statusColor(res.maxCodeRatio);
     final statusText = StressColormap.statusLabel(res.maxCodeRatio);
+
+    if (isCompact) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xD90E1729),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF24344F)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: statusColor.withValues(alpha: 0.65)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    res.maxCodeRatio <= 1.0
+                        ? Icons.verified_rounded
+                        : Icons.warning_amber_rounded,
+                    size: 13,
+                    color: statusColor,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    res.maxCodeRatio.toStringAsFixed(2),
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _kpiChip(
+                    'σ_comb',
+                    '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
+                    const Color(0xFF38BDF8),
+                  ),
+                  _kpiChip(
+                    '처짐',
+                    '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                    const Color(0xFFA78BFA),
+                  ),
+                ],
+              ),
+            ),
+            _iconBtn(
+              Icons.help_outline_rounded,
+              '터치 제스처 가이드',
+              () => _showGestureGuide(context),
+            ),
+            if (widget.onToggleImmersiveMode != null)
+              _iconBtn(
+                Icons.fullscreen_rounded,
+                '전체화면 3D 집중 보기',
+                widget.onToggleImmersiveMode!,
+              ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -282,7 +657,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         border: Border.all(color: const Color(0xFF24344F)),
       ),
       child: Wrap(
-        spacing: isCompact ? 10 : 15,
+        spacing: 15,
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
@@ -326,14 +701,13 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
             const Color(0xFFA78BFA),
           ),
-          if (!isCompact)
-            _kpiChip(
-              res.pDeltaApplied ? '${res.solverEngineLabel} • P-Δ' : res.solverEngineLabel,
-              '${res.solveTimeMs.toStringAsFixed(1)} ms',
-              res.solverEngineLabel.contains('Rust')
-                  ? const Color(0xFFFB923C)
-                  : const Color(0xFF94A3B8),
-            ),
+          _kpiChip(
+            res.pDeltaApplied ? '${res.solverEngineLabel} • P-Δ' : res.solverEngineLabel,
+            '${res.solveTimeMs.toStringAsFixed(1)} ms',
+            res.solverEngineLabel.contains('Rust')
+                ? const Color(0xFFFB923C)
+                : const Color(0xFF94A3B8),
+          ),
         ],
       ),
     );
@@ -492,7 +866,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     );
   }
 
-  Widget _buildColorLegend(SimulationResult res, VisualizationMetric metric) {
+  Widget _buildColorLegend(
+    SimulationResult res,
+    VisualizationMetric metric,
+    bool isCompact,
+  ) {
+    final barW = isCompact ? 176.0 : 210.0;
     final isRatioMetric = metric == VisualizationMetric.codeCheckRatio ||
         metric == VisualizationMetric.stressRatio;
 
@@ -513,7 +892,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 10, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xD90E1729),
         borderRadius: BorderRadius.circular(10),
@@ -523,18 +902,22 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            metric.unit.isEmpty ? metric.label : '${metric.label} [${metric.unit}]',
-            style: const TextStyle(
-              color: Color(0xFFE2E8F0),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
+          SizedBox(
+            width: barW,
+            child: Text(
+              metric.unit.isEmpty ? metric.label : '${metric.label} [${metric.unit}]',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFE2E8F0),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Container(
-            width: 210,
-            height: 10,
+            width: barW,
+            height: 9,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(5),
               gradient: LinearGradient(
@@ -549,7 +932,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ),
           const SizedBox(height: 4),
           SizedBox(
-            width: 210,
+            width: barW,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

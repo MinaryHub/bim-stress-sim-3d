@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/auto_updater.dart';
@@ -6,6 +7,7 @@ import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import '../widgets/config_panel.dart';
+import '../widgets/mobile_sheets.dart';
 import '../widgets/results_panel.dart';
 import '../widgets/version_update_dialog.dart';
 import '../widgets/viewport_3d.dart';
@@ -25,9 +27,11 @@ class SimulatorHomeScreen extends StatefulWidget {
 class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   late BuildingConfig _config;
   late SimulationResult _result;
+  late final ValueNotifier<SimulationResult> _resultNotifier;
   Viewport3DOptions _viewOptions = const Viewport3DOptions();
   int? _selectedMemberId;
   int _mobileTab = 0;
+  bool _mobileImmersive3D = false;
 
   // Undo / Redo engineering state stack
   final List<BuildingConfig> _undoStack = [];
@@ -43,6 +47,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     super.initState();
     _config = BuildingPresets.rcOffice5F;
     _result = StructuralFemSolver.solve(_config);
+    _resultNotifier = ValueNotifier<SimulationResult>(_result);
     _revisions.add(
       ProjectRevisionManager.createRevision(
         existing: _revisions,
@@ -54,6 +59,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     if (widget.enableAutoUpdateCheckOnStart) {
       _checkUpdateQuietly();
     }
+  }
+
+  @override
+  void dispose() {
+    _resultNotifier.dispose();
+    super.dispose();
   }
 
   Future<void> _checkUpdateQuietly() async {
@@ -72,6 +83,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       }
       _config = next;
       _result = solved;
+      _resultNotifier.value = solved;
       if (_selectedMemberId != null &&
           !solved.members.any((m) => m.id == _selectedMemberId)) {
         _selectedMemberId = null;
@@ -85,6 +97,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
   void _undo() {
     if (_undoStack.isEmpty) return;
+    HapticFeedback.selectionClick();
     final prev = _undoStack.removeLast();
     _redoStack.add(_config);
     _updateConfig(prev, recordUndo: false);
@@ -92,13 +105,15 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
   void _redo() {
     if (_redoStack.isEmpty) return;
+    HapticFeedback.selectionClick();
     final next = _redoStack.removeLast();
     _undoStack.add(_config);
     _updateConfig(next, recordUndo: false);
   }
 
   void _handleMemberOverride(String tag, MemberOverride? ov) {
-    final nextOverrides = Map<String, MemberOverride>.from(_config.memberOverrides);
+    final nextOverrides =
+        Map<String, MemberOverride>.from(_config.memberOverrides);
     if (ov == null) {
       nextOverrides.remove(tag);
     } else {
@@ -107,18 +122,89 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     _updateConfig(_config.copyWith(memberOverrides: nextOverrides));
   }
 
-  void _focusCriticalMember() {
+  void _addRfiPin(RfiPinSpec pin) {
+    _updateConfig(_config.copyWith(rfiPins: [..._config.rfiPins, pin]));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('3D RFI 핀 등록됨: ${pin.title} (${pin.floor}F)'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _focusCriticalMember({bool openSheetOnMobile = false}) {
     final cm = _result.criticalMember;
     if (cm == null) return;
+    HapticFeedback.selectionClick();
     setState(() {
       _selectedMemberId = cm.id;
       _mobileTab = 0;
+      _mobileImmersive3D = false;
     });
+    if (openSheetOnMobile) {
+      _openMobileMemberSheet(cm.tag);
+    }
+  }
+
+  Future<void> _openMobileMemberSheet([String? overrideTag]) async {
+    final targetMember = overrideTag != null
+        ? _result.members.cast<MemberResult?>().firstWhere(
+              (m) => m?.tag == overrideTag,
+              orElse: () => null,
+            )
+        : (_selectedMemberId == null
+            ? null
+            : _result.members.cast<MemberResult?>().firstWhere(
+                  (m) => m?.id == _selectedMemberId,
+                  orElse: () => null,
+                ));
+    if (targetMember == null) return;
+    final memberTag = targetMember.tag;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ValueListenableBuilder<SimulationResult>(
+        valueListenable: _resultNotifier,
+        builder: (ctx, liveResult, _) {
+          final liveMember = liveResult.members.cast<MemberResult?>().firstWhere(
+                (m) => m?.tag == memberTag,
+                orElse: () => null,
+              );
+          if (liveMember == null) {
+            return const SizedBox.shrink();
+          }
+          return MobileMemberInspectorSheet(
+            result: liveResult,
+            member: liveMember,
+            onMemberOverrideChanged: _handleMemberOverride,
+            onAddRfiPin: _addRfiPin,
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openMobileQuickFieldSheet() async {
+    HapticFeedback.selectionClick();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MobileQuickFieldSheet(
+        config: _config,
+        onConfigChanged: _updateConfig,
+        onCaptureBaseline: _captureBaseline,
+        onCommitRevision: _commitRevision,
+      ),
+    );
   }
 
   void _captureBaseline() {
     setState(() {
-      _baseline = BaselineSnapshot.fromResult('기준안 (${_config.name})', _result);
+      _baseline =
+          BaselineSnapshot.fromResult('기준안 (${_config.name})', _result);
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -147,8 +233,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   void _promoteRevision(ProjectRevision rev) {
     final idx = _revisions.indexOf(rev);
     if (idx < 0) return;
-    final nextCode =
-        ProjectRevisionManager.nextRevisionCode(_revisions, Iso19650Status.published);
+    final nextCode = ProjectRevisionManager.nextRevisionCode(
+      _revisions,
+      Iso19650Status.published,
+    );
     setState(() {
       _revisions[idx] = rev.copyWith(
         revisionCode: nextCode,
@@ -168,7 +256,28 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
-  Future<void> _openVersionDialog() async {
+  Future<void> _openVersionDialog({bool isMobile = false}) async {
+    if (isMobile) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (ctx) => VersionUpdateDialog(
+          currentResult: _result,
+          revisions: _revisions,
+          initialUpdateResult: _latestUpdateCheck,
+          onCommitRevision: _commitRevision,
+          onRestoreRevision: _restoreRevision,
+          onPromoteRevision: _promoteRevision,
+          onUpdateChecked: (r) {
+            if (mounted) setState(() => _latestUpdateCheck = r);
+          },
+          asBottomSheet: true,
+        ),
+      );
+      return;
+    }
+
     await showDialog<void>(
       context: context,
       builder: (ctx) => VersionUpdateDialog(
@@ -190,10 +299,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 1060;
     final isTablet = width >= 720 && width < 1060;
+    final isMobile = !isDesktop && !isTablet;
+    final hideChrome = isMobile && _mobileImmersive3D && _mobileTab == 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0F1C),
-      appBar: _buildAppBar(isDesktop, isTablet),
+      appBar: hideChrome ? null : _buildAppBar(isDesktop, isTablet),
       endDrawer: isTablet
           ? Drawer(
               width: 355,
@@ -205,7 +316,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   baseline: _baseline,
                   onCaptureBaseline: _captureBaseline,
                   onClearBaseline: () => setState(() => _baseline = null),
-                  onSelectMember: (id) => setState(() => _selectedMemberId = id),
+                  onSelectMember: (id) =>
+                      setState(() => _selectedMemberId = id),
                 ),
               ),
             )
@@ -215,40 +327,95 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           : isTablet
               ? _buildTabletBody()
               : _buildMobileBody(),
-      bottomNavigationBar: (!isDesktop && !isTablet)
-          ? NavigationBar(
-              backgroundColor: const Color(0xFF0E1627),
-              indicatorColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
-              selectedIndex: _mobileTab,
-              onDestinationSelected: (i) => setState(() => _mobileTab = i),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.view_in_ar_outlined),
-                  selectedIcon: Icon(Icons.view_in_ar_rounded),
-                  label: '3D 해석뷰',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.tune_outlined),
-                  selectedIcon: Icon(Icons.tune_rounded),
-                  label: '건물·하중',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.analytics_outlined),
-                  selectedIcon: Icon(Icons.analytics_rounded),
-                  label: 'KDS·QA',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.file_download_outlined),
-                  selectedIcon: Icon(Icons.file_download_rounded),
-                  label: '내보내기',
-                ),
-              ],
+      floatingActionButton: (isMobile && _mobileTab == 0 && !hideChrome)
+          ? FloatingActionButton(
+              heroTag: 'mobileQuickFieldFab',
+              tooltip: '현장 빠른 작업',
+              backgroundColor: const Color(0xFF0EA5E9),
+              foregroundColor: Colors.white,
+              elevation: 4,
+              onPressed: _openMobileQuickFieldSheet,
+              child: const Icon(Icons.bolt_rounded, size: 24),
             )
+          : null,
+      bottomNavigationBar: (isMobile && !hideChrome)
+          ? _buildMobileNavigationBar()
           : null,
     );
   }
 
+  Widget _buildMobileNavigationBar() {
+    final overstressed = _result.qaQc.overstressedMemberCount;
+    final warnings = _result.qaQc.warningMemberCount;
+    final pointLoadsCount = _config.pointLoads.length;
+
+    return NavigationBar(
+      backgroundColor: const Color(0xFF0E1627),
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
+      selectedIndex: _mobileTab,
+      onDestinationSelected: (i) {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _mobileTab = i;
+          if (i != 0) _mobileImmersive3D = false;
+        });
+      },
+      destinations: [
+        const NavigationDestination(
+          icon: Icon(Icons.view_in_ar_outlined),
+          selectedIcon: Icon(Icons.view_in_ar_rounded),
+          label: '3D 해석뷰',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible: pointLoadsCount > 0,
+            backgroundColor: const Color(0xFF0EA5E9),
+            label: Text('$pointLoadsCount'),
+            child: const Icon(Icons.tune_outlined),
+          ),
+          selectedIcon: Badge(
+            isLabelVisible: pointLoadsCount > 0,
+            backgroundColor: const Color(0xFF0EA5E9),
+            label: Text('$pointLoadsCount'),
+            child: const Icon(Icons.tune_rounded),
+          ),
+          label: '건물·하중',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible: overstressed > 0 || warnings > 0,
+            backgroundColor: overstressed > 0
+                ? const Color(0xFFEF4444)
+                : const Color(0xFFF59E0B),
+            label: Text(
+              overstressed > 0 ? '$overstressed' : '$warnings',
+            ),
+            child: const Icon(Icons.analytics_outlined),
+          ),
+          selectedIcon: Badge(
+            isLabelVisible: overstressed > 0 || warnings > 0,
+            backgroundColor: overstressed > 0
+                ? const Color(0xFFEF4444)
+                : const Color(0xFFF59E0B),
+            label: Text(
+              overstressed > 0 ? '$overstressed' : '$warnings',
+            ),
+            child: const Icon(Icons.analytics_rounded),
+          ),
+          label: 'KDS·QA',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.file_download_outlined),
+          selectedIcon: Icon(Icons.file_download_rounded),
+          label: '내보내기',
+        ),
+      ],
+    );
+  }
+
   PreferredSizeWidget _buildAppBar(bool isDesktop, bool isTablet) {
+    final isMobile = !isDesktop && !isTablet;
     final statusColor = StressColormap.statusColor(_result.maxCodeRatio);
     final hasUpdate = _latestUpdateCheck?.hasUpdate == true;
 
@@ -260,15 +427,15 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         preferredSize: const Size.fromHeight(1),
         child: Container(height: 1, color: const Color(0xFF1E2D4A)),
       ),
-      titleSpacing: 14,
+      titleSpacing: isMobile ? 10 : 14,
       title: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Image.asset(
               'assets/icon/app_icon.png',
-              width: 30,
-              height: 30,
+              width: isMobile ? 28 : 30,
+              height: isMobile ? 28 : 30,
               errorBuilder: (_, _, _) => Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
@@ -283,27 +450,31 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
+                  isMobile
+                      ? 'BIM StressSim'
+                      : '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 14.5,
+                    fontSize: isMobile ? 14 : 14.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.2,
                   ),
                 ),
                 Text(
-                  '${_config.name} • ${_config.material.code} • ${_config.baysX}×${_config.baysY} ${_config.stories}F',
+                  isMobile
+                      ? '${_config.stories}F ${_config.material.code} • ${_config.loadCombination.label.split(':').first}'
+                      : '${_config.name} • ${_config.material.code} • ${_config.baysX}×${_config.baysY} ${_config.stories}F',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFF94A3B8),
-                    fontSize: 11,
+                    fontSize: 10.5,
                   ),
                 ),
               ],
@@ -312,21 +483,32 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         ],
       ),
       actions: [
-        IconButton(
-          tooltip: '실행 취소 (Undo)',
-          onPressed: _undoStack.isEmpty ? null : _undo,
-          icon: const Icon(Icons.undo_rounded, size: 18),
-        ),
-        IconButton(
-          tooltip: '다시 실행 (Redo)',
-          onPressed: _redoStack.isEmpty ? null : _redo,
-          icon: const Icon(Icons.redo_rounded, size: 18),
-        ),
+        if (!isMobile || _undoStack.isNotEmpty)
+          IconButton(
+            tooltip: '실행 취소 (Undo)',
+            visualDensity:
+                isMobile ? VisualDensity.compact : VisualDensity.standard,
+            onPressed: _undoStack.isEmpty ? null : _undo,
+            icon: const Icon(Icons.undo_rounded, size: 18),
+          ),
+        if (!isMobile || _redoStack.isNotEmpty)
+          IconButton(
+            tooltip: '다시 실행 (Redo)',
+            visualDensity:
+                isMobile ? VisualDensity.compact : VisualDensity.standard,
+            onPressed: _redoStack.isEmpty ? null : _redo,
+            icon: const Icon(Icons.redo_rounded, size: 18),
+          ),
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 7 : 8,
+                vertical: 5,
+              ),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               side: BorderSide(
                 color: hasUpdate
                     ? const Color(0xFF38BDF8)
@@ -338,12 +520,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            onPressed: _openVersionDialog,
+            onPressed: () => _openVersionDialog(isMobile: isMobile),
             icon: Icon(
               hasUpdate
                   ? Icons.system_update_alt_rounded
                   : Icons.history_rounded,
-              size: 14,
+              size: 13.5,
             ),
             label: Text(
               isDesktop || isTablet
@@ -362,19 +544,26 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               style: TextButton.styleFrom(
                 backgroundColor: statusColor.withValues(alpha: 0.14),
                 foregroundColor: statusColor,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 8 : 10,
+                  vertical: 6,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                   side: BorderSide(color: statusColor.withValues(alpha: 0.45)),
                 ),
               ),
-              onPressed: _focusCriticalMember,
-              icon: const Icon(Icons.my_location_rounded, size: 15),
+              onPressed: () =>
+                  _focusCriticalMember(openSheetOnMobile: isMobile),
+              icon: const Icon(Icons.my_location_rounded, size: 14),
               label: Text(
                 isDesktop || isTablet
                     ? '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})'
                     : _result.criticalMember!.tag,
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                style:
+                    const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -485,6 +674,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onSelectMember: (id) => setState(() => _selectedMemberId = id),
           onOptionsChanged: (o) => setState(() => _viewOptions = o),
           onMemberOverrideChanged: _handleMemberOverride,
+          onQuickLoadComboChanged: (lc) =>
+              _updateConfig(_config.copyWith(loadCombination: lc)),
+          onOpenMemberSheet: () => _openMobileMemberSheet(),
+          immersiveMode: _mobileImmersive3D,
+          onToggleImmersiveMode: () {
+            HapticFeedback.lightImpact();
+            setState(() => _mobileImmersive3D = !_mobileImmersive3D);
+          },
         ),
         BuildingConfigPanel(
           config: _config,

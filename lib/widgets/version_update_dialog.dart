@@ -14,6 +14,7 @@ class VersionUpdateDialog extends StatefulWidget {
   final ValueChanged<ProjectRevision> onRestoreRevision;
   final ValueChanged<ProjectRevision> onPromoteRevision;
   final ValueChanged<UpdateCheckResult> onUpdateChecked;
+  final bool asBottomSheet;
 
   const VersionUpdateDialog({
     super.key,
@@ -24,6 +25,7 @@ class VersionUpdateDialog extends StatefulWidget {
     required this.onRestoreRevision,
     required this.onPromoteRevision,
     required this.onUpdateChecked,
+    this.asBottomSheet = false,
   });
 
   @override
@@ -85,8 +87,155 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenW = MediaQuery.of(context).size.width;
-    final dialogW = screenW > 640 ? 580.0 : screenW * 0.92;
+    final screenSize = MediaQuery.of(context).size;
+    final dialogW = screenSize.width > 640 ? 580.0 : screenSize.width * 0.92;
+    final compactTabs = screenSize.width < 460;
+
+    final body = Column(
+      children: [
+        if (widget.asBottomSheet)
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10, bottom: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF334155),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        // Header with custom app icon
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF131E35),
+            borderRadius: widget.asBottomSheet
+                ? BorderRadius.zero
+                : const BorderRadius.vertical(top: Radius.circular(14)),
+            border: const Border(bottom: BorderSide(color: Color(0xFF24344F))),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/icon/app_icon.png',
+                  width: 36,
+                  height: 36,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.domain_rounded,
+                    color: Color(0xFF38BDF8),
+                    size: 30,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '버전 관리 · 자동 업데이트',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${AppVersionInfo.appName} ${AppVersionInfo.displayVersion} • ${AutoUpdaterService.currentPlatformLabel}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
+              ),
+            ],
+          ),
+        ),
+
+        // Segmented Tabs
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: SegmentedButton<int>(
+            showSelectedIcon: !compactTabs,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: const Color(0xFF0B1120),
+              selectedBackgroundColor: const Color(0xFF38BDF8),
+              selectedForegroundColor: const Color(0xFF0A0F1C),
+              foregroundColor: const Color(0xFFCBD5E1),
+              side: const BorderSide(color: Color(0xFF24344F)),
+            ),
+            segments: [
+              ButtonSegment(
+                value: 0,
+                icon: compactTabs
+                    ? null
+                    : const Icon(Icons.system_update_alt_rounded, size: 15),
+                label: Text(
+                  compactTabs ? '업데이트' : '자동 업데이트',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              ButtonSegment(
+                value: 1,
+                icon: compactTabs
+                    ? null
+                    : const Icon(Icons.history_rounded, size: 15),
+                label: Text(
+                  compactTabs ? '리비전' : '모델 리비전',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              ButtonSegment(
+                value: 2,
+                icon: compactTabs
+                    ? null
+                    : const Icon(Icons.article_outlined, size: 15),
+                label: const Text('변경 이력', style: TextStyle(fontSize: 11.5)),
+              ),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+
+        Expanded(
+          child: switch (_tab) {
+            0 => _buildAutoUpdateTab(context),
+            1 => _buildRevisionTab(context),
+            _ => _buildChangelogTab(),
+          },
+        ),
+      ],
+    );
+
+    if (widget.asBottomSheet) {
+      return SafeArea(
+        top: false,
+        child: Container(
+          height: screenSize.height * 0.84,
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border(
+              top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+            ),
+          ),
+          child: body,
+        ),
+      );
+    }
 
     return Dialog(
       backgroundColor: const Color(0xFF0F172A),
@@ -97,107 +246,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       child: SizedBox(
         width: dialogW,
         height: 540,
-        child: Column(
-          children: [
-            // Header with custom app icon
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
-              decoration: const BoxDecoration(
-                color: Color(0xFF131E35),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-                border: Border(bottom: BorderSide(color: Color(0xFF24344F))),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      'assets/icon/app_icon.png',
-                      width: 36,
-                      height: 36,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.domain_rounded,
-                        color: Color(0xFF38BDF8),
-                        size: 30,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '버전 관리 · 자동 업데이트',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          '${AppVersionInfo.appName} ${AppVersionInfo.displayVersion} • ${AutoUpdaterService.currentPlatformLabel}',
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
-                  ),
-                ],
-              ),
-            ),
-
-            // Segmented Tabs
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-              child: SegmentedButton<int>(
-                style: SegmentedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: const Color(0xFF0B1120),
-                  selectedBackgroundColor: const Color(0xFF38BDF8),
-                  selectedForegroundColor: const Color(0xFF0A0F1C),
-                  foregroundColor: const Color(0xFFCBD5E1),
-                  side: const BorderSide(color: Color(0xFF24344F)),
-                ),
-                segments: const [
-                  ButtonSegment(
-                    value: 0,
-                    icon: Icon(Icons.system_update_alt_rounded, size: 15),
-                    label: Text('자동 업데이트', style: TextStyle(fontSize: 11.5)),
-                  ),
-                  ButtonSegment(
-                    value: 1,
-                    icon: Icon(Icons.history_rounded, size: 15),
-                    label: Text('모델 리비전', style: TextStyle(fontSize: 11.5)),
-                  ),
-                  ButtonSegment(
-                    value: 2,
-                    icon: Icon(Icons.article_outlined, size: 15),
-                    label: Text('변경 이력', style: TextStyle(fontSize: 11.5)),
-                  ),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (s) => setState(() => _tab = s.first),
-              ),
-            ),
-
-            Expanded(
-              child: switch (_tab) {
-                0 => _buildAutoUpdateTab(context),
-                1 => _buildRevisionTab(context),
-                _ => _buildChangelogTab(),
-              },
-            ),
-          ],
-        ),
+        child: body,
       ),
     );
   }
