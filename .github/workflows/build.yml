@@ -1,11 +1,20 @@
-name: Cross-Platform Build v3.0 (Rust FFI + Flutter Win/Linux/macOS/Android)
+name: Cross-Platform Build & Release (Rust FFI + Flutter Win/Linux/macOS/Android)
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag to publish (e.g. v3.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
   test:
@@ -100,3 +109,46 @@ jobs:
         with:
           name: bim-stress-sim-v3-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+  publish-release:
+    name: Package & Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    needs: [ build-linux, build-windows, build-macos, build-android ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package cross-platform release archives & checksums
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+        run: |
+          mkdir -p dist
+          (cd artifacts/bim-stress-sim-v3-windows-x64 && zip -rq ../../dist/BIM-StressSim-3D-${TAG}-windows-x64.zip .)
+          mkdir -p macos_stage/BIM_StressSim_3D.app
+          cp -a artifacts/bim-stress-sim-v3-macos/Contents macos_stage/BIM_StressSim_3D.app/
+          chmod +x macos_stage/BIM_StressSim_3D.app/Contents/MacOS/*
+          (cd macos_stage && zip -rqy ../dist/BIM-StressSim-3D-${TAG}-macos-universal.zip BIM_StressSim_3D.app)
+          chmod +x artifacts/bim-stress-sim-v3-linux-x64/bim_stress_sim
+          tar -czf dist/BIM-StressSim-3D-${TAG}-linux-x64.tar.gz -C artifacts/bim-stress-sim-v3-linux-x64 .
+          cp artifacts/bim-stress-sim-v3-android-apk/app-release.apk dist/BIM-StressSim-3D-${TAG}-android.apk
+          (cd dist && sha256sum BIM-StressSim-3D-${TAG}-* > SHA256SUMS.txt)
+          ls -lh dist/
+      - name: Create or update GitHub Release with all 4 platform assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+        run: |
+          NOTES_FLAG="--generate-notes"
+          if [ -f "docs/release_notes_${TAG}.md" ]; then
+            NOTES_FLAG="--notes-file docs/release_notes_${TAG}.md"
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* \
+              --title "BIM StressSim 3D ${TAG} (Windows / macOS / Linux / Android)" \
+              --latest \
+              ${NOTES_FLAG}
+          fi
