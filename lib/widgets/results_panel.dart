@@ -20,6 +20,8 @@ class AnalysisResultsPanel extends StatefulWidget {
   final VoidCallback? onClearBaseline;
   final bool showExportOnly;
   final bool showAnalyticsOnly;
+  final Widget? plainLanguageBanner;
+  final VoidCallback? onExportPdfReport;
 
   const AnalysisResultsPanel({
     super.key,
@@ -31,6 +33,8 @@ class AnalysisResultsPanel extends StatefulWidget {
     this.onClearBaseline,
     this.showExportOnly = false,
     this.showAnalyticsOnly = false,
+    this.plainLanguageBanner,
+    this.onExportPdfReport,
   });
 
   @override
@@ -99,6 +103,10 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
       children: [
+        if (widget.plainLanguageBanner != null) ...[
+          widget.plainLanguageBanner!,
+          const SizedBox(height: 10),
+        ],
         // 1. Before / After Design Comparison Card
         _card(
           title: '보강 전/후 대안 비교 (What-if)',
@@ -680,6 +688,24 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               ),
             ],
           ),
+          if (widget.onExportPdfReport != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0EA5E9),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+                onPressed: widget.onExportPdfReport,
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+                label: const Text(
+                  'A4 정식 PDF 구조검토서 발급 & 공유 (2D 히트맵 · KDS 41 · 서명란)',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
           if (_exportFormat == _ExportFormat.midasApi) ...[
             const SizedBox(height: 6),
             OutlinedButton.icon(

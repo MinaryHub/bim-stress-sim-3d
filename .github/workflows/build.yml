@@ -92,11 +92,14 @@ jobs:
           path: build/macos/Build/Products/Release/bim_stress_sim.app
 
   build-android:
-    name: Build Android APK
+    name: Build Android APK (with Rust FFI arm64-v8a)
     needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -104,6 +107,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Cross-compile Rust FFI native library for Android arm64-v8a
+        run: |
+          NDK_ROOT=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$NDK_ROOT" ]; then
+            LINKER="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+            if [ -x "$LINKER" ]; then
+              CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER" cargo build --release --target aarch64-linux-android --manifest-path native/fem_core_rs/Cargo.toml
+              mkdir -p android/app/src/main/jniLibs/arm64-v8a
+              cp native/fem_core_rs/target/aarch64-linux-android/release/libfem_core_rs.so android/app/src/main/jniLibs/arm64-v8a/
+              ls -lh android/app/src/main/jniLibs/arm64-v8a/libfem_core_rs.so
+            fi
+          fi
       - name: Decode permanent Android release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

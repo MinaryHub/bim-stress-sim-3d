@@ -26,15 +26,47 @@ typedef _SolveBandedDart = int Function(
   int bw,
 );
 
-/// Cross-platform Dart FFI bridge to native Rust `fem_core_rs` SIMD Banded Cholesky solver.
+typedef _SolveModalNative = Int32 Function(
+  Pointer<Double> aBand,
+  Pointer<Double> massDiag,
+  Pointer<Double> outFreqsHz,
+  Pointer<Double> outModes,
+  Int32 n,
+  Int32 bw,
+  Int32 numModes,
+  Int32 maxIter,
+);
+typedef _SolveModalDart = int Function(
+  Pointer<Double> aBand,
+  Pointer<Double> massDiag,
+  Pointer<Double> outFreqsHz,
+  Pointer<Double> outModes,
+  int n,
+  int bw,
+  int numModes,
+  int maxIter,
+);
+
+class NativeModalSolution {
+  final List<double> frequenciesHz;
+  final List<Float64List> modeShapes;
+  const NativeModalSolution({
+    required this.frequenciesHz,
+    required this.modeShapes,
+  });
+}
+
+/// Cross-platform Dart FFI bridge to native Rust `fem_core_rs` SIMD Banded Cholesky & Modal solver.
 class RustFfiSolver {
   static bool _initialized = false;
   static bool _available = false;
+  static bool _hasModal = false;
   static int _abiVersion = 0;
 
   static late final _AllocDart _alloc;
   static late final _FreeDart _free;
   static late final _SolveBandedDart _solveBanded;
+  static _SolveModalDart? _solveModal;
 
   static void _ensureLoaded() {
     if (_initialized) return;
@@ -54,6 +86,17 @@ class RustFfiSolver {
             lib.lookupFunction<_SolveBandedNative, _SolveBandedDart>(
           'solve_banded_spd_f64',
         );
+        if (_abiVersion >= 400) {
+          try {
+            _solveModal =
+                lib.lookupFunction<_SolveModalNative, _SolveModalDart>(
+              'solve_modal_banded_f64',
+            );
+            _hasModal = true;
+          } catch (_) {
+            _hasModal = false;
+          }
+        }
         _available = _abiVersion >= 300;
         if (_available) return;
       } catch (_) {
@@ -105,7 +148,10 @@ class RustFfiSolver {
 
   static String get engineLabel {
     _ensureLoaded();
-    return _available ? 'Rust FFI Native (v3.0)' : 'Dart Banded FEM';
+    if (!_available) return 'Dart Banded FEM';
+    return _abiVersion >= 400
+        ? 'Rust FFI Native (v4.0 Modal+Plate)'
+        : 'Rust FFI Native (v3.0)';
   }
 
   /// Solves A * x = rhs in native Rust. Returns null if native library is unavailable.
@@ -137,4 +183,47 @@ class RustFfiSolver {
       _free(outPtr, n);
     }
   }
+
+  /// Solves lowest `numModes` natural frequencies (Hz) & mode shapes in native Rust.
+  static NativeModalSolution? solveModalBanded(
+    Float64List kBand,
+    Float64List massDiag,
+    int n,
+    int bw, {
+    int numModes = 3,
+    int maxIter = 80,
+  }) {
+    _ensureLoaded();
+    final fn = _solveModal;
+    if (!_available || !_hasModal || fn == null || n <= 0) return null;
+
+    final kLen = kBand.length;
+    final mModes = numModes.clamp(1, n);
+    final kPtr = _alloc(kLen);
+    final mPtr = _alloc(n);
+    final fPtr = _alloc(mModes);
+    final modesPtr = _alloc(mModes * n);
+
+    try {
+      kPtr.asTypedList(kLen).setAll(0, kBand);
+      mPtr.asTypedList(n).setAll(0, massDiag);
+
+      final converged = fn(kPtr, mPtr, fPtr, modesPtr, n, bw, mModes, maxIter);
+      if (converged <= 0) return null;
+
+      final freqs = List<double>.from(fPtr.asTypedList(converged));
+      final rawModes = modesPtr.asTypedList(converged * n);
+      final shapes = <Float64List>[];
+      for (int i = 0; i < converged; i++) {
+        shapes.add(Float64List.fromList(rawModes.sublist(i * n, (i + 1) * n)));
+      }
+      return NativeModalSolution(frequenciesHz: freqs, modeShapes: shapes);
+    } finally {
+      _free(kPtr, kLen);
+      _free(mPtr, n);
+      _free(fPtr, mModes);
+      _free(modesPtr, mModes * n);
+    }
+  }
 }
+

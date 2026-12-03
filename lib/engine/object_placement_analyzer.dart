@@ -7,6 +7,21 @@ import 'fem_solver.dart';
 /// pushes the building structure toward its KDS 41 critical threshold (100%),
 /// and computes the exact remaining weight margin (kg).
 class ObjectPlacementAnalyzer {
+  static List<ObjectThresholdAssessment> evaluateAll({
+    required BuildingConfig config,
+    required SimulationResult currentResult,
+  }) {
+    return config.placedObjects
+        .map(
+          (obj) => assess(
+            config: config,
+            currentResult: currentResult,
+            target: obj,
+          ),
+        )
+        .toList();
+  }
+
   static ObjectThresholdAssessment assess({
     required BuildingConfig config,
     required SimulationResult currentResult,

@@ -10,7 +10,7 @@ void main() {
   group('Phase 3 Enterprise Verification (Rust FFI, Q4 Shear Wall, Seismic/Wind, P-Delta, IFC 4.3)', () {
     test('Rust FFI native library loads and matches pure Dart FEM solver to 1e-6 precision', () {
       expect(RustFfiSolver.isAvailable, isTrue);
-      expect(RustFfiSolver.abiVersion, equals(300));
+      expect(RustFfiSolver.abiVersion, greaterThanOrEqualTo(300));
 
       final cfg = BuildingPresets.rcOffice5F.copyWith(
         loadCombination: LoadCombinationType.ulsSeismicX,

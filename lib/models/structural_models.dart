@@ -4,6 +4,7 @@ import 'object_placement_models.dart';
 import 'phase3_models.dart';
 export 'object_placement_models.dart';
 export 'phase3_models.dart';
+export 'phase4_models.dart';
 
 /// Structural system type aligned with KDS 41.
 enum StructuralSystem {

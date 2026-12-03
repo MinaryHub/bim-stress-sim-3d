@@ -57,6 +57,27 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.close).first);
     await tester.pumpAndSettle();
+
+    // 4. Verify Non-Expert Plain-Language Guide ("비전문가 쉬운 해석") expands cleanly
+    expect(find.textContaining('비전문가 쉬운 판정:'), findsOneWidget);
+    await tester.tap(find.textContaining('쉬운 비유('));
+    await tester.pumpAndSettle();
+    expect(find.text('핵심 안전 지표 (일상 비유로 쉽게 보기)'), findsOneWidget);
+
+    // 5. Open Commercial Engineering Lab (Plate FEM / Modal / Envelope / Moving Path)
+    await tester.tap(find.text('정밀해석실'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2D Mindlin-Reissner Q4 판요소'), findsOneWidget);
+    await tester.tap(find.text('고유치·진동'));
+    await tester.pumpAndSettle();
+    expect(find.text('바닥 수직 고유진동수'), findsOneWidget);
+    await tester.tap(find.text('전조합 포락'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('LC1~LC7 전체 조합 일괄 해석 실행'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('지배 하중조합:'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.pumpAndSettle();
   });
 
   testWidgets(

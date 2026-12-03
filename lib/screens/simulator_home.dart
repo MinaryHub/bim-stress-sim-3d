@@ -2,10 +2,19 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/auto_updater.dart';
+import '../engine/envelope_and_path_analyzer.dart';
 import '../engine/fem_solver.dart';
+import '../engine/file_saver.dart';
+import '../engine/modal_vibration_analyzer.dart';
+import '../engine/object_placement_analyzer.dart';
+import '../engine/pdf_report_generator.dart';
+import '../engine/plain_language_explainer.dart';
+import '../engine/plate_slab_fem.dart';
+import '../engine/project_store.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import '../widgets/commercial_suite_panel.dart';
 import '../widgets/config_panel.dart';
 import '../widgets/mobile_sheets.dart';
 import '../widgets/object_blueprint_panel.dart';
@@ -37,6 +46,24 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   Uint8List? _blueprintImageBytes;
   String? _blueprintFileName;
 
+  // Phase 4 Commercial & Non-Expert Explainer state
+  bool _easyExplainMode = true;
+  UnitSystem _unitSystem = UnitSystem.si;
+  List<SlabOpening> _slabOpenings = const [];
+  double _equipmentRpm = 0.0;
+  double _loadScaleMultiplier = 1.0;
+  BlueprintCalibration _calibration = const BlueprintCalibration();
+  bool _exportingPdf = false;
+  bool _workspaceSavedOnce = false;
+
+  late List<ObjectThresholdAssessment> _objectAssessments;
+  late PlateSlabFemResult _plateResult;
+  late ModalVibrationResult _modalResult;
+  late PlainLanguageReport _plainReport;
+  EnvelopeAnalysisResult? _envelopeResult;
+  MovingPathAnalysisResult? _movingPathResult;
+  List<ObjectClearanceWarning> _clearanceWarnings = const [];
+
   // Undo / Redo engineering state stack
   final List<BuildingConfig> _undoStack = [];
   final List<BuildingConfig> _redoStack = [];
@@ -52,6 +79,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     _config = BuildingPresets.rcOffice5F;
     _result = StructuralFemSolver.solve(_config);
     _resultNotifier = ValueNotifier<SimulationResult>(_result);
+    _recomputeCommercialAnalytics(_config, _result);
     _revisions.add(
       ProjectRevisionManager.createRevision(
         existing: _revisions,
@@ -61,6 +89,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       ),
     );
     if (widget.enableAutoUpdateCheckOnStart) {
+      _restoreWorkspaceQuietly();
       _checkUpdateQuietly();
     }
   }
@@ -71,6 +100,96 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     super.dispose();
   }
 
+  void _recomputeCommercialAnalytics(
+    BuildingConfig cfg,
+    SimulationResult solved,
+  ) {
+    final targetFloor = cfg.placedObjects.isNotEmpty
+        ? cfg.placedObjects.last.floor.clamp(1, cfg.stories)
+        : (_viewOptions.floorFilter ?? (cfg.stories >= 3 ? 3 : 1))
+            .clamp(1, cfg.stories);
+
+    _objectAssessments = ObjectPlacementAnalyzer.evaluateAll(
+      config: cfg,
+      currentResult: solved,
+    );
+    _plateResult = PlateSlabFemSolver.solveFloorSlab(
+      config: cfg,
+      targetFloor: targetFloor,
+      openings: _slabOpenings,
+      nx: 10,
+      ny: 8,
+    );
+    _modalResult = ModalVibrationAnalyzer.analyze(
+      config: cfg,
+      plateResult: _plateResult,
+      equipmentOperatingRpm: _equipmentRpm,
+    );
+    _clearanceWarnings = EnvelopeAndPathAnalyzer.checkObjectClearances(
+      cfg.placedObjects,
+    );
+    _plainReport = PlainLanguageExplainer.explain(
+      result: solved,
+      objectAssessments: _objectAssessments,
+      plateResult: _plateResult,
+      modalResult: _modalResult,
+      envelopeResult: _envelopeResult,
+      movingPathResult: _movingPathResult,
+      clearanceWarnings: _clearanceWarnings,
+    );
+  }
+
+  Future<void> _restoreWorkspaceQuietly() async {
+    final saved = await ProjectWorkspaceStore.loadWorkspace();
+    if (!mounted || saved == null) return;
+    try {
+      final cfgMap = saved['config'];
+      if (cfgMap is Map<String, dynamic>) {
+        final restoredCfg = BuildingConfig.fromJson(cfgMap);
+        final rawOpenings = saved['openings'];
+        final restoredOpenings = rawOpenings is List
+            ? rawOpenings
+                .whereType<Map<String, dynamic>>()
+                .map(SlabOpening.fromJson)
+                .toList()
+            : <SlabOpening>[];
+        final easyMode = (saved['easyExplainMode'] as bool?) ?? true;
+        final unitIdx = ((saved['unitSystemIndex'] as num?) ?? 0).toInt();
+        final restoredUnit = UnitSystem
+            .values[unitIdx.clamp(0, UnitSystem.values.length - 1)];
+
+        final solved = StructuralFemSolver.solve(restoredCfg);
+        setState(() {
+          _slabOpenings = restoredOpenings;
+          _easyExplainMode = easyMode;
+          _unitSystem = restoredUnit;
+          _config = restoredCfg;
+          _result = solved;
+          _resultNotifier.value = solved;
+          _recomputeCommercialAnalytics(restoredCfg, solved);
+        });
+      }
+    } catch (_) {
+      // Ignore corrupt workspace cache cleanly
+    }
+  }
+
+  void _persistWorkspaceQuietly() {
+    if (!widget.enableAutoUpdateCheckOnStart) return;
+    ProjectWorkspaceStore.saveWorkspace({
+      'version': AppVersionInfo.currentVersion,
+      'savedAt': DateTime.now().toIso8601String(),
+      'config': _config.toJson(),
+      'openings': _slabOpenings.map((o) => o.toJson()).toList(),
+      'easyExplainMode': _easyExplainMode,
+      'unitSystemIndex': _unitSystem.index,
+    }).then((ok) {
+      if (ok && mounted && !_workspaceSavedOnce) {
+        setState(() => _workspaceSavedOnce = true);
+      }
+    });
+  }
+
   Future<void> _checkUpdateQuietly() async {
     final res = await AutoUpdaterService.checkForUpdate();
     if (!mounted) return;
@@ -78,7 +197,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   }
 
   void _updateConfig(BuildingConfig next, {bool recordUndo = true}) {
-    final solved = StructuralFemSolver.solve(next);
+    final effectiveNext = _loadScaleMultiplier == 1.0
+        ? next
+        : next.copyWith(
+            placedObjects: next.placedObjects
+                .map((o) => o.copyWith(weightKg: o.weightKg * _loadScaleMultiplier))
+                .toList(),
+          );
+    final solved = StructuralFemSolver.solve(effectiveNext);
     setState(() {
       if (recordUndo) {
         _undoStack.add(_config);
@@ -88,6 +214,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       _config = next;
       _result = solved;
       _resultNotifier.value = solved;
+      _envelopeResult = null;
+      _movingPathResult = null;
       if (_selectedMemberId != null &&
           !solved.members.any((m) => m.id == _selectedMemberId)) {
         _selectedMemberId = null;
@@ -96,7 +224,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           _viewOptions.floorFilter! > next.stories) {
         _viewOptions = _viewOptions.copyWith(clearFloorFilter: true);
       }
+      _recomputeCommercialAnalytics(effectiveNext, solved);
     });
+    _persistWorkspaceQuietly();
   }
 
   void _undo() {
@@ -298,6 +428,236 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
+  Future<void> _exportCommercialPdfReport() async {
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
+    try {
+      final env = _envelopeResult ??
+          EnvelopeAndPathAnalyzer.solveAllCombosEnvelope(_config);
+      if (mounted && _envelopeResult == null) {
+        setState(() {
+          _envelopeResult = env;
+          _recomputeCommercialAnalytics(_config, _result);
+        });
+      }
+      final pdfBytes = CommercialPdfReportGenerator.generateReportBytes(
+        result: _result,
+        objectAssessments: _objectAssessments,
+        plainReport: _plainReport,
+        plateResult: _plateResult,
+        modalResult: _modalResult,
+        envelopeResult: env,
+        movingPathResult: _movingPathResult,
+        openings: _slabOpenings,
+      );
+      final fileName =
+          'BIM_StressSim_Safety_Report_v${AppVersionInfo.currentVersion}_${DateTime.now().millisecondsSinceEpoch % 100000}.pdf';
+      final savedPath = await saveBinaryFileNative(fileName, pdfBytes);
+      if (savedPath != null) {
+        await shareOrOpenExportedFile(savedPath, mimeType: 'application/pdf');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedPath != null
+                ? 'A4 정식 PDF 구조검토서 발급 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB): $savedPath'
+                : 'PDF 생성 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB · 웹에서는 데스크톱/모바일 앱에서 저장)',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
+  }
+
+  void _movePrimaryObjectNearColumn() {
+    if (_config.placedObjects.isEmpty) return;
+    final primary = _config.placedObjects.first;
+    final colPos = ObjectPlacementAnalyzer.nearestColumnPosition(
+      _config,
+      primary.xM,
+      primary.yM,
+      primary.widthM,
+      primary.depthM,
+    );
+    final updated = _config.placedObjects
+        .map(
+          (o) => o.id == primary.id
+              ? o.copyWith(xM: colPos.$1, yM: colPos.$2)
+              : o,
+        )
+        .toList();
+    _updateConfig(_config.copyWith(placedObjects: updated));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('장비를 가장 가까운 기둥 옆 안전 위치로 이동했습니다.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _addSpreaderPlateToPrimary() {
+    if (_config.placedObjects.isEmpty) return;
+    final primary = _config.placedObjects.first;
+    final updated = _config.placedObjects
+        .map(
+          (o) => o.id == primary.id
+              ? o.copyWith(
+                  widthM: (o.widthM + 0.6).clamp(0.4, _config.totalWidthX),
+                  depthM: (o.depthM + 0.6).clamp(0.4, _config.totalDepthY),
+                )
+              : o,
+        )
+        .toList();
+    _updateConfig(_config.copyWith(placedObjects: updated));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('장비 하부에 +60cm 하중분산 강판을 적용해 바닥 뚫림 위험을 낮췄습니다.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _runAllComboEnvelope() {
+    final env = EnvelopeAndPathAnalyzer.solveAllCombosEnvelope(_config);
+    setState(() {
+      _envelopeResult = env;
+      _recomputeCommercialAnalytics(_config, _result);
+    });
+  }
+
+  void _runMovingPathCheck() {
+    if (_config.placedObjects.isEmpty) return;
+    final obj = _config.placedObjects.last;
+    final pathRes = EnvelopeAndPathAnalyzer.analyzeMovingPath(
+      config: _config,
+      object: obj,
+      waypoints: [
+        const PathWaypoint(xM: 1.0, yM: 1.0, label: '화물 반입구'),
+        PathWaypoint(
+          xM: (obj.xM * 0.5 + 0.5).clamp(0.8, _config.totalWidthX - 0.8),
+          yM: (obj.yM * 0.5 + 0.5).clamp(0.8, _config.totalDepthY - 0.8),
+          label: '중간 이동구간',
+        ),
+        PathWaypoint(xM: obj.xM, yM: obj.yM, label: '최종 설치 위치'),
+      ],
+      openings: _slabOpenings,
+      sampleSteps: 8,
+    );
+    setState(() {
+      _movingPathResult = pathRes;
+      _recomputeCommercialAnalytics(_config, _result);
+    });
+  }
+
+  Future<void> _openCommercialLab({bool isMobile = false}) async {
+    Future<void> showLab(WidgetBuilder builder) {
+      if (isMobile) {
+        return showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: builder,
+        );
+      }
+      return showDialog<void>(context: context, builder: builder);
+    }
+
+    await showLab(
+      (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => CommercialEngineeringLabDialog(
+          config: _config,
+          currentResult: _result,
+          plateResult: _plateResult,
+          modalResult: _modalResult,
+          envelopeResult: _envelopeResult,
+          movingPathResult: _movingPathResult,
+          openings: _slabOpenings,
+          clearanceWarnings: _clearanceWarnings,
+          calibration: _calibration,
+          unitSystem: _unitSystem,
+          equipmentRpm: _equipmentRpm,
+          isolatedFloor: _viewOptions.floorFilter,
+          sectionCutXRatio: _viewOptions.sectionCutXRatio,
+          loadScaleMultiplier: _loadScaleMultiplier,
+          asBottomSheet: isMobile,
+          onOpeningsChanged: (next) {
+            setState(() {
+              _slabOpenings = next;
+              _recomputeCommercialAnalytics(_config, _result);
+            });
+            _persistWorkspaceQuietly();
+            setModalState(() {});
+          },
+          onEquipmentRpmChanged: (rpm) {
+            setState(() {
+              _equipmentRpm = rpm;
+              _recomputeCommercialAnalytics(_config, _result);
+            });
+            setModalState(() {});
+          },
+          onRunAllComboEnvelope: () {
+            _runAllComboEnvelope();
+            setModalState(() {});
+          },
+          onRunMovingPathCheck: () {
+            _runMovingPathCheck();
+            setModalState(() {});
+          },
+          onSelectCombo: (lc) {
+            _updateConfig(_config.copyWith(loadCombination: lc));
+            setModalState(() {});
+          },
+          onIsolatedFloorChanged: (fl) {
+            setState(() {
+              _viewOptions = fl == null
+                  ? _viewOptions.copyWith(clearFloorFilter: true)
+                  : _viewOptions.copyWith(floorFilter: fl);
+              _recomputeCommercialAnalytics(_config, _result);
+            });
+            setModalState(() {});
+          },
+          onSectionCutXChanged: (ratio) {
+            setState(() {
+              _viewOptions = _viewOptions.copyWith(sectionCutXRatio: ratio);
+            });
+            setModalState(() {});
+          },
+          onLoadScaleChanged: (mult) {
+            setState(() => _loadScaleMultiplier = mult);
+            _updateConfig(_config, recordUndo: false);
+            setModalState(() {});
+          },
+          onCalibrationChanged: (cal) {
+            setState(() => _calibration = cal);
+            setModalState(() {});
+          },
+          onExportPdfReport: _exportCommercialPdfReport,
+        ),
+      ),
+    );
+  }
+
+  Widget? _buildPlainLanguageBanner({bool isMobile = false}) {
+    if (!_easyExplainMode) return null;
+    return PlainLanguageGuidePanel(
+      report: _plainReport,
+      primaryAssessment:
+          _objectAssessments.isNotEmpty ? _objectAssessments.first : null,
+      unitSystem: _unitSystem,
+      onMoveNearColumn:
+          _config.placedObjects.isNotEmpty ? _movePrimaryObjectNearColumn : null,
+      onAddSpreaderPlate:
+          _config.placedObjects.isNotEmpty ? _addSpreaderPlateToPrimary : null,
+      onExportPdfReport: _exportCommercialPdfReport,
+      onOpenEngineeringLab: () => _openCommercialLab(isMobile: isMobile),
+      exportingPdf: _exportingPdf,
+      initiallyExpanded: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
@@ -306,45 +666,56 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final isMobile = !isDesktop && !isTablet;
     final hideChrome = isMobile && _mobileImmersive3D && _mobileTab == 0;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0F1C),
-      appBar: hideChrome ? null : _buildAppBar(isDesktop, isTablet),
-      endDrawer: isTablet
-          ? Drawer(
-              width: 355,
-              backgroundColor: const Color(0xFF0D1424),
-              child: SafeArea(
-                child: AnalysisResultsPanel(
-                  result: _result,
-                  selectedMemberId: _selectedMemberId,
-                  baseline: _baseline,
-                  onCaptureBaseline: _captureBaseline,
-                  onClearBaseline: () => setState(() => _baseline = null),
-                  onSelectMember: (id) =>
-                      setState(() => _selectedMemberId = id),
-                ),
-              ),
-            )
-          : null,
-      body: isDesktop
-          ? _buildDesktopBody()
-          : isTablet
-              ? _buildTabletBody()
-              : _buildMobileBody(),
-      floatingActionButton: (isMobile && _mobileTab == 0 && !hideChrome)
-          ? FloatingActionButton(
-              heroTag: 'mobileQuickFieldFab',
-              tooltip: '현장 빠른 작업',
-              backgroundColor: const Color(0xFF0EA5E9),
-              foregroundColor: Colors.white,
-              elevation: 4,
-              onPressed: _openMobileQuickFieldSheet,
-              child: const Icon(Icons.bolt_rounded, size: 24),
-            )
-          : null,
-      bottomNavigationBar: (isMobile && !hideChrome)
-          ? _buildMobileNavigationBar()
-          : null,
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): _undo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): _redo,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0A0F1C),
+          appBar: hideChrome ? null : _buildAppBar(isDesktop, isTablet),
+          endDrawer: isTablet
+              ? Drawer(
+                  width: 355,
+                  backgroundColor: const Color(0xFF0D1424),
+                  child: SafeArea(
+                    child: AnalysisResultsPanel(
+                      result: _result,
+                      selectedMemberId: _selectedMemberId,
+                      baseline: _baseline,
+                      onCaptureBaseline: _captureBaseline,
+                      onClearBaseline: () => setState(() => _baseline = null),
+                      onSelectMember: (id) =>
+                          setState(() => _selectedMemberId = id),
+                      plainLanguageBanner: _buildPlainLanguageBanner(),
+                      onExportPdfReport: _exportCommercialPdfReport,
+                    ),
+                  ),
+                )
+              : null,
+          body: isDesktop
+              ? _buildDesktopBody()
+              : isTablet
+                  ? _buildTabletBody()
+                  : _buildMobileBody(),
+          floatingActionButton: (isMobile && _mobileTab == 0 && !hideChrome)
+              ? FloatingActionButton(
+                  heroTag: 'mobileQuickFieldFab',
+                  tooltip: '현장 빠른 작업',
+                  backgroundColor: const Color(0xFF0EA5E9),
+                  foregroundColor: Colors.white,
+                  elevation: 4,
+                  onPressed: _openMobileQuickFieldSheet,
+                  child: const Icon(Icons.bolt_rounded, size: 24),
+                )
+              : null,
+          bottomNavigationBar: (isMobile && !hideChrome)
+              ? _buildMobileNavigationBar()
+              : null,
+        ),
+      ),
     );
   }
 
@@ -503,6 +874,106 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         ],
       ),
       actions: [
+        if (isDesktop)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Tooltip(
+              message: '단위계 전환 (SI / 공학 tonf / US kip)',
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  side: const BorderSide(color: Color(0xFF283B5E)),
+                  foregroundColor: const Color(0xFF94A3B8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: () {
+                  setState(() {
+                    _unitSystem = UnitSystem.values[
+                        (_unitSystem.index + 1) % UnitSystem.values.length];
+                  });
+                  _persistWorkspaceQuietly();
+                },
+                child: Text(
+                  _unitSystem == UnitSystem.si
+                      ? 'SI'
+                      : _unitSystem == UnitSystem.metricTonf
+                          ? 'tonf'
+                          : 'US',
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        if (isDesktop || isTablet)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: _easyExplainMode
+                    ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                    : Colors.transparent,
+                side: BorderSide(
+                  color: _easyExplainMode
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF283B5E),
+                ),
+                foregroundColor: _easyExplainMode
+                    ? const Color(0xFF34D399)
+                    : const Color(0xFFCBD5E1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () {
+                setState(() => _easyExplainMode = !_easyExplainMode);
+                _persistWorkspaceQuietly();
+              },
+              icon: const Icon(Icons.lightbulb_outline_rounded, size: 13.5),
+              label: Text(
+                _easyExplainMode ? '쉬운 설명 ON' : '쉬운 설명',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: isMobile
+              ? IconButton(
+                  tooltip: '정밀해석실 (판요소·진동·포락·이동경로)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _openCommercialLab(isMobile: true),
+                  icon: const Icon(
+                    Icons.science_outlined,
+                    size: 19,
+                    color: Color(0xFF38BDF8),
+                  ),
+                )
+              : OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: const BorderSide(color: Color(0xFF38BDF8)),
+                    foregroundColor: const Color(0xFF38BDF8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: () => _openCommercialLab(isMobile: false),
+                  icon: const Icon(Icons.science_outlined, size: 13.5),
+                  label: const Text(
+                    '정밀해석실',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+        ),
         if (!isMobile || _undoStack.isNotEmpty)
           IconButton(
             tooltip: '실행 취소 (Undo)',
@@ -700,10 +1171,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onSelectMember: (id) => setState(() => _selectedMemberId = id),
             onOptionsChanged: (o) => setState(() => _viewOptions = o),
             onMemberOverrideChanged: _handleMemberOverride,
+            openings: _slabOpenings,
+            movingPathResult: _movingPathResult,
           ),
         ),
         SizedBox(
-          width: 345,
+          width: 350,
           child: Container(
             decoration: const BoxDecoration(
               color: Color(0xFF0C1322),
@@ -716,6 +1189,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               onCaptureBaseline: _captureBaseline,
               onClearBaseline: () => setState(() => _baseline = null),
               onSelectMember: (id) => setState(() => _selectedMemberId = id),
+              plainLanguageBanner: _buildPlainLanguageBanner(isMobile: false),
+              onExportPdfReport: _exportCommercialPdfReport,
             ),
           ),
         ),
@@ -744,6 +1219,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onSelectMember: (id) => setState(() => _selectedMemberId = id),
             onOptionsChanged: (o) => setState(() => _viewOptions = o),
             onMemberOverrideChanged: _handleMemberOverride,
+            openings: _slabOpenings,
+            movingPathResult: _movingPathResult,
           ),
         ),
       ],
@@ -769,6 +1246,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             HapticFeedback.lightImpact();
             setState(() => _mobileImmersive3D = !_mobileImmersive3D);
           },
+          openings: _slabOpenings,
+          movingPathResult: _movingPathResult,
         ),
         ObjectBlueprintPanel(
           config: _config,
@@ -797,6 +1276,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onCaptureBaseline: _captureBaseline,
           onClearBaseline: () => setState(() => _baseline = null),
           showAnalyticsOnly: true,
+          plainLanguageBanner: _buildPlainLanguageBanner(isMobile: true),
+          onExportPdfReport: _exportCommercialPdfReport,
           onSelectMember: (id) {
             setState(() {
               _selectedMemberId = id;
@@ -810,6 +1291,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           baseline: _baseline,
           onSelectMember: (id) => setState(() => _selectedMemberId = id),
           showExportOnly: true,
+          onExportPdfReport: _exportCommercialPdfReport,
         ),
       ],
     );

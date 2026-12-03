@@ -8,12 +8,13 @@ import '../engine/file_loader.dart';
 import '../engine/ifc_importer.dart';
 import '../engine/mgt_importer.dart';
 import '../engine/object_placement_analyzer.dart';
+import '../engine/pdf_blueprint_parser.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
 
 /// Unified "Blueprint Specs & 3D Object Placement Threshold Simulator" panel.
 /// Lets users:
-/// 1. Import a building blueprint (.dxf/.ifc/.mgt/.bims/image) OR click linked blueprint structural specs to apply immediately.
+/// 1. Import a building blueprint (.pdf/.dxf/.ifc/.mgt/.bims/image) OR click linked blueprint structural specs to apply immediately.
 /// 2. Place a physical 3D object with custom floor, weight (kg/ton), footprint size (W×D×H), and tap/drag position on a 2D floor plan.
 /// 3. See exact KDS 41 critical threshold proximity (%), before→after stress deltas, and exact remaining allowable weight (kg).
 class ObjectBlueprintPanel extends StatefulWidget {
@@ -43,6 +44,7 @@ class ObjectBlueprintPanel extends StatefulWidget {
 
 class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
   String? _selectedObjectId;
+  List<ExtractedBlueprintSpec> _autoExtractedSpecs = const [];
 
   PlacedObjectSpec? get _activeObject {
     final objs = widget.config.placedObjects;
@@ -101,6 +103,25 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       return;
     }
 
+    if (picked.isPdf) {
+      final extracted = BlueprintScheduleParser.extractSpecsFromBytesOrText(
+        bytes: picked.rawBytes,
+        sourceFileName: picked.name,
+      );
+      if (extracted.isNotEmpty) {
+        setState(() {
+          _autoExtractedSpecs = extracted;
+        });
+      }
+      widget.onBlueprintImageChanged(picked.imageBytes, picked.name);
+      _snack(
+        extracted.isNotEmpty
+            ? 'PDF 도면(${picked.name}) 로드 완료 · 구조 사양 ${extracted.length}건 자동 인식됨'
+            : 'PDF 도면(${picked.name}) 로드 완료 (2점 축척 보정 가능)',
+      );
+      return;
+    }
+
     if (picked.isImage && picked.imageBytes != null) {
       widget.onBlueprintImageChanged(picked.imageBytes, picked.name);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,6 +134,15 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     }
 
     final text = picked.textContent ?? '';
+    final extracted = BlueprintScheduleParser.extractSpecsFromBytesOrText(
+      text: text,
+      sourceFileName: picked.name,
+    );
+    if (extracted.isNotEmpty) {
+      setState(() {
+        _autoExtractedSpecs = extracted;
+      });
+    }
     _applyImportedBlueprintText(picked.extension, picked.name, text);
   }
 
@@ -147,7 +177,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
         _snack('프로젝트 파일($fileName) 불러오기 완료');
       } else {
-        _snack('지원 형식(.dxf, .ifc, .mgt, .bims, .png, .jpg)을 선택하세요.');
+        _snack('지원 형식(.pdf, .dxf, .ifc, .mgt, .bims, .png, .jpg)을 선택하세요.');
       }
     } catch (e) {
       _snack('도면 파싱 실패: $e');
@@ -373,6 +403,38 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   child: const Text('이미지 해제', style: TextStyle(fontSize: 10.5)),
                 ),
               ],
+            ),
+          ],
+          if (_autoExtractedSpecs.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _subLabel('도면(PDF/DXF)에서 자동 인식된 구조 사양 (클릭하여 즉시 반영)'),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _autoExtractedSpecs
+                  .map(
+                    (spec) => ActionChip(
+                      avatar: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 13,
+                        color: Color(0xFF38BDF8),
+                      ),
+                      label: Text(
+                        spec.label,
+                        style: const TextStyle(fontSize: 10.5, color: Colors.white),
+                      ),
+                      backgroundColor: const Color(0xFF172540),
+                      side: const BorderSide(color: Color(0xFF38BDF8)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        widget.onConfigChanged(spec.applyTo(cfg));
+                        _snack('도면 사양 반영: ${spec.label}');
+                      },
+                    ),
+                  )
+                  .toList(),
             ),
           ],
           const SizedBox(height: 10),

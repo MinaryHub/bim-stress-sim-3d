@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '3.3.1';
-  static const int buildNumber = 7;
+  static const String currentVersion = '4.0.0';
+  static const int buildNumber = 8;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,18 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.0.0',
+      date: '2026-12-03',
+      title: 'Commercial Edition — 비전문가 쉬운 해석 · 판요소 FEM · 진동·포락·이동경로 · A4 PDF 보고서',
+      highlights: [
+        '비전문가 쉬운 해석 가이드: 0~100점 안전점수, 신호등 판정, 일상 비유(동전 두께 처짐·엘리베이터 정원·하이힐 뚫림), 원터치 해결책 & 초보자 용어 사전',
+        '2D Mindlin-Reissner Q4 판요소(Plate Shell) 슬래브 FEM + 바닥 개구부(계단실·ELV·반입구) 응력 집중 해석',
+        'Rust FFI v4.0 고유치(Modal) 솔버(Android arm64-v8a 포함) & AISC DG11 바닥 진동·회전장비(RPM) 공진 진단',
+        'LC1~LC7 전 하중조합 자동 포락(Envelope) · 장비 반입 이동경로(Moving Load Path) · 3D 단면 절단(Section Cut) · 다중 사물 이격거리 검사',
+        '발주처/현장 제출용 A4 2페이지 정식 PDF 구조검토서(벡터 2D 히트맵·차트·KDS 근거·서명란), Android SAF PDF 도면 불러오기/자동 일람표 인식, 로컬 자동저장 & 단위계(SI/tonf/US) 전환',
+      ],
+    ),
     ChangelogEntry(
       version: 'v3.3.1',
       date: '2026-12-03',

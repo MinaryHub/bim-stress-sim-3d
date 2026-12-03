@@ -1,10 +1,19 @@
 import 'dart:typed_data';
 
-/// Web stub (no dart:ffi) - automatically falls back to pure Dart FEM solver.
+class NativeModalSolution {
+  final List<double> frequenciesHz;
+  final List<Float64List> modeShapes;
+  const NativeModalSolution({
+    required this.frequenciesHz,
+    required this.modeShapes,
+  });
+}
+
+/// Web fallback stub (dart:ffi unavailable in browsers).
 class RustFfiSolver {
   static bool get isAvailable => false;
-  static String get engineLabel => 'Dart Banded FEM';
   static int get abiVersion => 0;
+  static String get engineLabel => 'Dart Banded FEM (Web)';
 
   static Float64List? solveBandedSpd(
     Float64List aBand,
@@ -12,5 +21,15 @@ class RustFfiSolver {
     int n,
     int bw,
   ) =>
+      null;
+
+  static NativeModalSolution? solveModalBanded(
+    Float64List kBand,
+    Float64List massDiag,
+    int n,
+    int bw, {
+    int numModes = 3,
+    int maxIter = 80,
+  }) =>
       null;
 }

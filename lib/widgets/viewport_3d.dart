@@ -26,6 +26,7 @@ class Viewport3DOptions {
   final bool showPointLoads;
   final bool showGridLabels;
   final int? floorFilter;
+  final double sectionCutXRatio; // 0.25..1.0 (1.0 = full building)
 
   const Viewport3DOptions({
     this.metric = VisualizationMetric.codeCheckRatio,
@@ -36,6 +37,7 @@ class Viewport3DOptions {
     this.showPointLoads = true,
     this.showGridLabels = true,
     this.floorFilter,
+    this.sectionCutXRatio = 1.0,
   });
 
   Viewport3DOptions copyWith({
@@ -48,6 +50,7 @@ class Viewport3DOptions {
     bool? showGridLabels,
     int? floorFilter,
     bool clearFloorFilter = false,
+    double? sectionCutXRatio,
   }) {
     return Viewport3DOptions(
       metric: metric ?? this.metric,
@@ -58,6 +61,7 @@ class Viewport3DOptions {
       showPointLoads: showPointLoads ?? this.showPointLoads,
       showGridLabels: showGridLabels ?? this.showGridLabels,
       floorFilter: clearFloorFilter ? null : (floorFilter ?? this.floorFilter),
+      sectionCutXRatio: sectionCutXRatio ?? this.sectionCutXRatio,
     );
   }
 }
@@ -75,6 +79,8 @@ class StructuralViewport3D extends StatefulWidget {
   final VoidCallback? onOpenMemberSheet;
   final bool immersiveMode;
   final VoidCallback? onToggleImmersiveMode;
+  final List<SlabOpening> openings;
+  final MovingPathAnalysisResult? movingPathResult;
 
   const StructuralViewport3D({
     super.key,
@@ -88,6 +94,8 @@ class StructuralViewport3D extends StatefulWidget {
     this.onOpenMemberSheet,
     this.immersiveMode = false,
     this.onToggleImmersiveMode,
+    this.openings = const [],
+    this.movingPathResult,
   });
 
   @override
@@ -271,6 +279,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         selectedMemberId: widget.selectedMemberId,
                         deformAnimFactor: animFactor,
                         hitSegmentsOut: _hitSegments,
+                        openings: widget.openings,
+                        movingPathResult: widget.movingPathResult,
                       ),
                       size: Size.infinite,
                     );
@@ -1265,6 +1275,8 @@ class _Structural3DPainter extends CustomPainter {
   final int? selectedMemberId;
   final double deformAnimFactor;
   final List<_HitSegment> hitSegmentsOut;
+  final List<SlabOpening> openings;
+  final MovingPathAnalysisResult? movingPathResult;
 
   _Structural3DPainter({
     required this.result,
@@ -1276,6 +1288,8 @@ class _Structural3DPainter extends CustomPainter {
     required this.selectedMemberId,
     required this.deformAnimFactor,
     required this.hitSegmentsOut,
+    this.openings = const [],
+    this.movingPathResult,
   });
 
   @override
@@ -1485,8 +1499,13 @@ class _Structural3DPainter extends CustomPainter {
     // 2b. High-Resolution 8x8 Bilinear Interpolated Floor Slabs + Iso-Stress Contour Lines + 3D Slab Deck Thickness
     if (options.showSlabs) {
       final slabThkM = (cfg.slabThicknessMm / 1000.0).clamp(0.14, 0.38);
+      final sectionCutX = cfg.totalWidthX * options.sectionCutXRatio + 0.05;
       for (final slab in result.slabs) {
         if (options.floorFilter != null && slab.floor != options.floorFilter) {
+          continue;
+        }
+        if (options.sectionCutXRatio < 0.99 &&
+            ((slab.x0 + slab.x1) * 0.5) > sectionCutX) {
           continue;
         }
         final hasPatch = cfg.patchLoads.any(
@@ -1660,12 +1679,17 @@ class _Structural3DPainter extends CustomPainter {
         : 0.0;
     final diagHeightWorld = math.min(cfg.storyHeightM * 0.42, 1.8);
 
+    final sectionCutXMembers = cfg.totalWidthX * options.sectionCutXRatio + 0.05;
     for (final m in result.members) {
       if (options.floorFilter != null && m.floor != options.floorFilter) {
         continue;
       }
       final n1 = result.nodes[m.startNodeId];
       final n2 = result.nodes[m.endNodeId];
+      if (options.sectionCutXRatio < 0.99 &&
+          ((n1.x + n2.x) * 0.5) > sectionCutXMembers) {
+        continue;
+      }
       final w1 = Vec3(n1.x, n1.y, n1.z);
       final w2 = Vec3(n2.x, n2.y, n2.z);
 
@@ -2292,6 +2316,117 @@ class _Structural3DPainter extends CustomPainter {
             labelAnchor + Offset(66.0 * sideSign, 0),
             '${obj.name} • $weightLabel (${obj.widthM.toStringAsFixed(1)}×${obj.depthM.toStringAsFixed(1)}m)',
             boxColor,
+          );
+        }),
+      );
+    }
+
+    // 2i. 3D Floor Slab Openings (Stairwell / ELV / Hoistway Cutouts)
+    for (final op in openings) {
+      final floorsToDraw = op.floor == 0
+          ? List<int>.generate(cfg.stories, (i) => i + 1)
+          : [op.floor.clamp(1, cfg.stories)];
+      for (final fl in floorsToDraw) {
+        if (options.floorFilter != null && fl != options.floorFilter) continue;
+        final zFl = gz[fl] + 0.03;
+        final ox0 = (op.xM - op.widthM * 0.5).clamp(0.0, cfg.totalWidthX);
+        final ox1 = (op.xM + op.widthM * 0.5).clamp(0.0, cfg.totalWidthX);
+        final oy0 = (op.yM - op.depthM * 0.5).clamp(0.0, cfg.totalDepthY);
+        final oy1 = (op.yM + op.depthM * 0.5).clamp(0.0, cfg.totalDepthY);
+        final cPt = project(Vec3(op.xM, op.yM, zFl));
+        commands.add(
+          _DrawCommand(cPt.depth - 0.15, (c) {
+            final q0 = project(Vec3(ox0, oy0, zFl)).screen;
+            final q1 = project(Vec3(ox1, oy0, zFl)).screen;
+            final q2 = project(Vec3(ox1, oy1, zFl)).screen;
+            final q3 = project(Vec3(ox0, oy1, zFl)).screen;
+            drawQuad(c, q0, q1, q2, q3, const Color(0xFF020617).withValues(alpha: 0.85));
+            final borderP = Paint()
+              ..color = const Color(0xFFEF4444).withValues(alpha: 0.9)
+              ..strokeWidth = 1.6;
+            c.drawLine(q0, q1, borderP);
+            c.drawLine(q1, q2, borderP);
+            c.drawLine(q2, q3, borderP);
+            c.drawLine(q3, q0, borderP);
+            // Crosshatch void indicator
+            final hatchP = Paint()
+              ..color = const Color(0xFFEF4444).withValues(alpha: 0.45)
+              ..strokeWidth = 1.0;
+            c.drawLine(q0, q2, hatchP);
+            c.drawLine(q1, q3, hatchP);
+          }),
+        );
+      }
+    }
+
+    // 2j. 3D Equipment Moving Load Path Trail (Color-Coded Safety Route)
+    final mPath = movingPathResult;
+    if (mPath != null && mPath.steps.length >= 2) {
+      final fl = mPath.floor.clamp(1, cfg.stories);
+      if (options.floorFilter == null || options.floorFilter == fl) {
+        final zFl = gz[fl] + 0.08;
+        commands.add(
+          _DrawCommand(-5e8, (c) {
+            for (int i = 0; i < mPath.steps.length - 1; i++) {
+              final s0 = mPath.steps[i];
+              final s1 = mPath.steps[i + 1];
+              final p0 = project(Vec3(s0.xM, s0.yM, zFl)).screen;
+              final p1 = project(Vec3(s1.xM, s1.yM, zFl)).screen;
+              final segColor = s1.isDanger
+                  ? const Color(0xFFEF4444)
+                  : s1.isCaution
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFF10B981);
+              c.drawLine(
+                p0,
+                p1,
+                Paint()
+                  ..color = segColor
+                  ..strokeWidth = 3.2
+                  ..strokeCap = StrokeCap.round,
+              );
+            }
+            for (final st in mPath.steps) {
+              final pt = project(Vec3(st.xM, st.yM, zFl)).screen;
+              final dotCol = st.isDanger
+                  ? const Color(0xFFEF4444)
+                  : st.isCaution
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFF10B981);
+              c.drawCircle(pt, 4.0, Paint()..color = dotCol);
+              c.drawCircle(
+                pt,
+                4.0,
+                Paint()
+                  ..color = Colors.white
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 1.0,
+              );
+            }
+          }),
+        );
+      }
+    }
+
+    // 2k. Translucent 3D Section Cut Plane Indicator (when sectionCutXRatio < 1.0)
+    if (options.sectionCutXRatio < 0.99) {
+      final cutX = cfg.totalWidthX * options.sectionCutXRatio;
+      final zTop = cfg.totalHeightZ + 0.6;
+      commands.add(
+        _DrawCommand(-4e8, (c) {
+          final p0 = project(Vec3(cutX, -0.4, 0.0)).screen;
+          final p1 = project(Vec3(cutX, cfg.totalDepthY + 0.4, 0.0)).screen;
+          final p2 = project(Vec3(cutX, cfg.totalDepthY + 0.4, zTop)).screen;
+          final p3 = project(Vec3(cutX, -0.4, zTop)).screen;
+          drawQuad(c, p0, p1, p2, p3, const Color(0xFF38BDF8).withValues(alpha: 0.09));
+          _drawDashedPolyline(
+            c,
+            [p0, p1, p2, p3, p0],
+            Paint()
+              ..color = const Color(0xFF38BDF8).withValues(alpha: 0.85)
+              ..strokeWidth = 1.4,
+            dashLen: 6.0,
+            gapLen: 4.0,
           );
         }),
       );
