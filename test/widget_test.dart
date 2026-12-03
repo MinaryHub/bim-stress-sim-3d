@@ -5,7 +5,7 @@ import 'package:bim_stress_sim/main.dart';
 
 void main() {
   testWidgets(
-      'Desktop CAE 3-pane v3.1 layout renders, opens version manager, and switches presets',
+      'Desktop CAE 3-pane layout supports blueprint specs, object threshold dashboard, detail config & version manager',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -18,27 +18,45 @@ void main() {
     expect(find.text('BEP QA/QC 검증 게이트 (Gate 1~3)'), findsOneWidget);
     expect(find.text('보강 전/후 대안 비교 (What-if)'), findsOneWidget);
     expect(find.text('코어 전단벽 (2D Q4 Shell) 전단 검토'), findsOneWidget);
+
+    // 1. Click a blueprint linked structural spec chip (250mm slab) & place MRI object
+    expect(find.text('1. 건물 도면 불러오기 & 도면 사양 클릭 반영'), findsOneWidget);
+    await tester.tap(find.text('250mm'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.textContaining('MRI 의료장비').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('MRI 의료장비').first);
+    await tester.pumpAndSettle();
+
+    // Verify real-time threshold proximity dashboard appears immediately
+    await tester.ensureVisible(find.text('임계치(100%) 한계'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('임계치 근접도 실시간 진단'), findsOneWidget);
+    expect(find.text('임계치(100%) 한계'), findsOneWidget);
+
+    // 2. Switch left sidebar to 구조 설정 and verify IFC 4.3 importer button
+    await tester.tap(find.text('구조 설정'));
+    await tester.pumpAndSettle();
     expect(find.text('IFC 4.3'), findsOneWidget);
 
-    // Open Version & Auto-Update Manager Dialog
+    // 3. Open Version & Auto-Update Manager Dialog
     await tester.tap(find.textContaining('v3.2.0 • 리비전'));
     await tester.pumpAndSettle();
     expect(find.text('버전 관리 · 자동 업데이트'), findsOneWidget);
 
-    // Switch to Model Revision tab and commit a new revision
     await tester.tap(find.text('모델 리비전'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('현재 BIM 모델 리비전 저장'));
     await tester.pumpAndSettle();
     expect(find.textContaining('P02'), findsWidgets);
 
-    // Close dialog
     await tester.tap(find.byIcon(Icons.close).first);
     await tester.pumpAndSettle();
   });
 
   testWidgets(
-      'Android Mobile navigation bar, quick pills, immersive 3D, field FAB & member sheet work cleanly',
+      'Android Mobile navigation bar, object/blueprint tab, quick pills, immersive 3D & member sheet work cleanly',
       (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
@@ -47,8 +65,9 @@ void main() {
     await tester.pumpWidget(const BimStressSimApp(enableAutoUpdateCheck: false));
     await tester.pumpAndSettle();
 
-    // Bottom navigation bar destinations
+    // 5 Bottom navigation bar destinations
     expect(find.text('3D 해석뷰'), findsOneWidget);
+    expect(find.text('사물·도면'), findsOneWidget);
     expect(find.text('건물·하중'), findsOneWidget);
     expect(find.text('KDS·QA'), findsOneWidget);
     expect(find.text('내보내기'), findsOneWidget);
@@ -69,28 +88,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3D 해석뷰'), findsOneWidget);
 
-    // Open Mobile Quick Field Action Sheet via FAB and place a quick point load
-    await tester.tap(find.byTooltip('현장 빠른 작업'));
+    // Switch to Mobile '사물·도면' tab and place an object
+    await tester.tap(find.text('사물·도면'));
     await tester.pumpAndSettle();
-    expect(find.text('모바일 현장 빠른 작업'), findsOneWidget);
-    await tester.ensureVisible(find.text('3D 모델 중앙에 집중하중 즉시 배치'));
-    await tester.tap(find.text('3D 모델 중앙에 집중하중 즉시 배치'));
+    expect(find.text('1. 건물 도면 불러오기 & 도면 사양 클릭 반영'), findsOneWidget);
+    await tester.ensureVisible(find.textContaining('MRI 의료장비').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('MRI 의료장비').first);
     await tester.pumpAndSettle();
 
-    // Tap critical member pill in AppBar to open Mobile Member Inspector Bottom Sheet
-    await tester.tap(find.byIcon(Icons.my_location_rounded));
+    // Tap critical member pill in AppBar to jump to 3D and open Mobile Member Sheet
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.my_location_rounded),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('원터치 단면 보강 · 개별 변경'), findsOneWidget);
-    expect(find.text('단면 1단계 보강'), findsOneWidget);
     await tester.ensureVisible(find.text('단면 1단계 보강'));
     await tester.tap(find.text('단면 1단계 보강'));
     await tester.pumpAndSettle();
 
-    // Dismiss member bottom sheet
     Navigator.of(tester.element(find.text('원터치 단면 보강 · 개별 변경'))).pop();
     await tester.pumpAndSettle();
-
-    // Non-overlapping Mobile Selected Member Dock should be visible
     expect(find.text('상세·보강'), findsOneWidget);
 
     // Switch bottom navigation tabs

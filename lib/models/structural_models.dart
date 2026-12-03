@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'object_placement_models.dart';
 import 'phase3_models.dart';
+export 'object_placement_models.dart';
 export 'phase3_models.dart';
 
 /// Structural system type aligned with KDS 41.
@@ -783,6 +785,7 @@ class BuildingConfig {
   final List<ShearWallSpec> shearWalls;
   final LateralLoadConfig lateralConfig;
   final List<RfiPinSpec> rfiPins;
+  final List<PlacedObjectSpec> placedObjects;
 
   const BuildingConfig({
     required this.name,
@@ -801,7 +804,7 @@ class BuildingConfig {
     required this.liveLoadKNm2,
     required this.includeSelfWeight,
     required this.loadCombination,
-    required this.pointLoads,
+    this.pointLoads = const [],
     this.lineLoads = const [],
     this.patchLoads = const [],
     this.memberOverrides = const {},
@@ -809,6 +812,7 @@ class BuildingConfig {
     this.shearWalls = const [],
     this.lateralConfig = const LateralLoadConfig(),
     this.rfiPins = const [],
+    this.placedObjects = const [],
   });
 
   int get baysX => spansX.length;
@@ -892,6 +896,7 @@ class BuildingConfig {
     List<ShearWallSpec>? shearWalls,
     LateralLoadConfig? lateralConfig,
     List<RfiPinSpec>? rfiPins,
+    List<PlacedObjectSpec>? placedObjects,
   }) {
     List<double> nextSpansX = spansX ?? List<double>.from(this.spansX);
     if (spanXM != null) {
@@ -989,6 +994,18 @@ class BuildingConfig {
         )
         .toList();
 
+    final clampedObjects = (placedObjects ?? this.placedObjects)
+        .map(
+          (o) => o.copyWith(
+            floor: o.floor.clamp(1, nStories),
+            xM: o.xM.clamp(0.0, maxX),
+            yM: o.yM.clamp(0.0, maxY),
+            widthM: o.widthM.clamp(0.2, maxX),
+            depthM: o.depthM.clamp(0.2, maxY),
+          ),
+        )
+        .toList();
+
     return BuildingConfig(
       name: name ?? this.name,
       system: system ?? this.system,
@@ -1014,11 +1031,12 @@ class BuildingConfig {
       shearWalls: clampedWalls,
       lateralConfig: lateralConfig ?? this.lateralConfig,
       rfiPins: clampedRfis,
+      placedObjects: clampedObjects,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': '3.0',
+        'schemaVersion': '3.3',
         'name': name,
         'system': system.name,
         'spansX': spansX,
@@ -1044,6 +1062,7 @@ class BuildingConfig {
         'shearWalls': shearWalls.map((e) => e.toJson()).toList(),
         'lateralConfig': lateralConfig.toJson(),
         'rfiPins': rfiPins.map((e) => e.toJson()).toList(),
+        'placedObjects': placedObjects.map((e) => e.toJson()).toList(),
       };
 
   factory BuildingConfig.fromJson(Map<String, dynamic> json) {
@@ -1116,6 +1135,9 @@ class BuildingConfig {
           : const LateralLoadConfig(),
       rfiPins: ((json['rfiPins'] as List<dynamic>?) ?? [])
           .map((e) => RfiPinSpec.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      placedObjects: ((json['placedObjects'] as List<dynamic>?) ?? [])
+          .map((e) => PlacedObjectSpec.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }

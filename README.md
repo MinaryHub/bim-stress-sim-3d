@@ -20,6 +20,22 @@
 | :---: | :---: |
 | ![Android Mobile Member Sheet](screenshots/05_android_mobile_member_sheet.png) | ![Android Mobile Quick Field Sheet](screenshots/06_android_mobile_quick_field_sheet.png) |
 
+| 특정 층 사물(중량·사이즈) 배치 & 임계치 근접도 실시간 진단 |
+| :---: |
+| ![Object Placement & Threshold Proximity](screenshots/07_object_placement_threshold_desktop.png) |
+
+## 특정 층 사물(중량·사이즈) 배치 & 도면 사양 클릭 반영
+
+- **건물 도면 불러오기 & 도면 연계 구조 사양 원클릭 반영** (`lib/widgets/object_blueprint_panel.dart`, `lib/engine/file_loader_io.dart`)
+  - 실제 `.dxf` / `.ifc` / `.mgt` / `.bims` 및 도면 이미지(`.png`/`.jpg`) 불러오기 지원
+  - 실무 구조도면 템플릿 4종(`S-101` 업무시설 RC, `S-201` 지식산업센터 공장동, `S-301` 상가 리모델링, `S-401` 철골 물류동) 및 **도면 일람표 사양 태그(재료 강도, 슬래브 두께, 주보/기둥 규격, 설계활하중, 층수·스팬) 클릭 즉시 반영**
+- **특정 층 3D 사물 배치 (중량 · 사이즈 · 2D 평면 드래그)** (`lib/models/object_placement_models.dart`, `lib/widgets/viewport_3d.dart`)
+  - MRI(4.5t)·AI 서버랙(1.8t)·CNC/프레스(8t)·대형 수조(12t)·ESS/금고(3.2t)·냉동기(6.5t) 원클릭 배치 및 중량(`kg`/`t`/`kN`), 가로×세로×높이(`m`), 접지 면압(`kN/m²`·`kg/m²`) 실시간 계산
+  - 2D 도면 평면 배치도에서 탭·드래그로 위치 이동 시 3D 뷰포트의 반투명 사물 박스 및 3×3 접지하중 FEM 해석이 즉시 연동
+- **KDS 41 임계치 근접도(%) & 한계 중량 역산 대시보드** (`lib/engine/object_placement_analyzer.dart`)
+  - 4대 구조 임계치(접지 둘레 $b_0$ 기반 **슬래브 펀칭전단**, **슬래브 국부 휨·면압**, **지지 보 KDS 41**, **지지 기둥 PMM**)의 배치 전→후 변화 및 임계치(100%) 근접률·잔여 여유율(%) 표시
+  - 현재 층·위치·사이즈 기준 **임계치(100%) 도달 한계 중량(kg)** 및 **추가 적재 가능 여유 중량** 실시간 역산, `기둥 인접부 이동`·`하중분산판(+0.6m)` 원터치 최적화 지원
+
 ## 모바일 UI 전용 기능 (Android / 모바일 웹)
 
 - **3D 퀵 뷰 & 하중 필 바** (`lib/widgets/viewport_3d.dart`)

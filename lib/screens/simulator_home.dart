@@ -8,6 +8,7 @@ import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import '../widgets/config_panel.dart';
 import '../widgets/mobile_sheets.dart';
+import '../widgets/object_blueprint_panel.dart';
 import '../widgets/results_panel.dart';
 import '../widgets/version_update_dialog.dart';
 import '../widgets/viewport_3d.dart';
@@ -31,7 +32,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   Viewport3DOptions _viewOptions = const Viewport3DOptions();
   int? _selectedMemberId;
   int _mobileTab = 0;
+  int _leftPanelMode = 0; // 0: 사물·도면 배치, 1: 상세 구조설정
   bool _mobileImmersive3D = false;
+  Uint8List? _blueprintImageBytes;
+  String? _blueprintFileName;
 
   // Undo / Redo engineering state stack
   final List<BuildingConfig> _undoStack = [];
@@ -348,6 +352,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final overstressed = _result.qaQc.overstressedMemberCount;
     final warnings = _result.qaQc.warningMemberCount;
     final pointLoadsCount = _config.pointLoads.length;
+    final placedObjectsCount = _config.placedObjects.length;
 
     return NavigationBar(
       backgroundColor: const Color(0xFF0E1627),
@@ -366,6 +371,21 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           icon: Icon(Icons.view_in_ar_outlined),
           selectedIcon: Icon(Icons.view_in_ar_rounded),
           label: '3D 해석뷰',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible: placedObjectsCount > 0,
+            backgroundColor: const Color(0xFFF59E0B),
+            label: Text('$placedObjectsCount'),
+            child: const Icon(Icons.inventory_2_outlined),
+          ),
+          selectedIcon: Badge(
+            isLabelVisible: placedObjectsCount > 0,
+            backgroundColor: const Color(0xFFF59E0B),
+            label: Text('$placedObjectsCount'),
+            child: const Icon(Icons.inventory_2_rounded),
+          ),
+          label: '사물·도면',
         ),
         NavigationDestination(
           icon: Badge(
@@ -582,22 +602,90 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
+  Widget _buildLeftSidebarContent() {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E172A),
+            border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
+          ),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: const Color(0xFF0A0F1C),
+              selectedBackgroundColor: const Color(0xFF0EA5E9),
+              selectedForegroundColor: Colors.white,
+              foregroundColor: const Color(0xFFCBD5E1),
+              side: const BorderSide(color: Color(0xFF24344F)),
+            ),
+            segments: [
+              ButtonSegment(
+                value: 0,
+                icon: const Icon(Icons.inventory_2_outlined, size: 14),
+                label: Text(
+                  _config.placedObjects.isEmpty
+                      ? '사물·도면'
+                      : '사물·도면(${_config.placedObjects.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              const ButtonSegment(
+                value: 1,
+                icon: Icon(Icons.tune_rounded, size: 14),
+                label: Text(
+                  '구조 설정',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+            selected: {_leftPanelMode},
+            onSelectionChanged: (s) => setState(() => _leftPanelMode = s.first),
+          ),
+        ),
+        Expanded(
+          child: _leftPanelMode == 0
+              ? ObjectBlueprintPanel(
+                  config: _config,
+                  result: _result,
+                  blueprintImageBytes: _blueprintImageBytes,
+                  blueprintFileName: _blueprintFileName,
+                  onConfigChanged: _updateConfig,
+                  onBlueprintImageChanged: (bytes, name) {
+                    setState(() {
+                      _blueprintImageBytes = bytes;
+                      _blueprintFileName = name;
+                    });
+                  },
+                )
+              : BuildingConfigPanel(
+                  config: _config,
+                  viewOptions: _viewOptions,
+                  onConfigChanged: _updateConfig,
+                  onViewOptionsChanged: (o) => setState(() => _viewOptions = o),
+                ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildDesktopBody() {
     return Row(
       children: [
         SizedBox(
-          width: 330,
+          width: 365,
           child: Container(
             decoration: const BoxDecoration(
               color: Color(0xFF0C1322),
               border: Border(right: BorderSide(color: Color(0xFF1E2D4A))),
             ),
-            child: BuildingConfigPanel(
-              config: _config,
-              viewOptions: _viewOptions,
-              onConfigChanged: _updateConfig,
-              onViewOptionsChanged: (o) => setState(() => _viewOptions = o),
-            ),
+            child: _buildLeftSidebarContent(),
           ),
         ),
         Expanded(
@@ -635,18 +723,13 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     return Row(
       children: [
         SizedBox(
-          width: 300,
+          width: 335,
           child: Container(
             decoration: const BoxDecoration(
               color: Color(0xFF0C1322),
               border: Border(right: BorderSide(color: Color(0xFF1E2D4A))),
             ),
-            child: BuildingConfigPanel(
-              config: _config,
-              viewOptions: _viewOptions,
-              onConfigChanged: _updateConfig,
-              onViewOptionsChanged: (o) => setState(() => _viewOptions = o),
-            ),
+            child: _buildLeftSidebarContent(),
           ),
         ),
         Expanded(
@@ -682,6 +765,20 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             HapticFeedback.lightImpact();
             setState(() => _mobileImmersive3D = !_mobileImmersive3D);
           },
+        ),
+        ObjectBlueprintPanel(
+          config: _config,
+          result: _result,
+          blueprintImageBytes: _blueprintImageBytes,
+          blueprintFileName: _blueprintFileName,
+          onConfigChanged: _updateConfig,
+          onBlueprintImageChanged: (bytes, name) {
+            setState(() {
+              _blueprintImageBytes = bytes;
+              _blueprintFileName = name;
+            });
+          },
+          onFocus3DView: () => setState(() => _mobileTab = 0),
         ),
         BuildingConfigPanel(
           config: _config,

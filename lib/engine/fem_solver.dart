@@ -268,6 +268,13 @@ class StructuralFemSolver {
       return nBays - 1;
     }
 
+    final globalF = Float64List(totalDof);
+    // KDS 41 20 00 direct shear-transfer zone within distance d from column face
+    final colDirectRadius = math.max(
+      config.columnSection.widthM * 0.5 + config.beamXSection.heightM,
+      0.90,
+    );
+
     void distributeFloorPointLoad(
       int floor,
       double px,
@@ -277,6 +284,20 @@ class StructuralFemSolver {
       if (factoredP <= 1e-9) return;
       final bx = findBay(gx, px);
       final by = findBay(gy, py);
+
+      // Direct column-head load transfer: loads landing directly over a column
+      // transfer axially to the column node instead of creating spurious beam shear.
+      final nearIx = (px - gx[bx]).abs() <= (gx[bx + 1] - px).abs() ? bx : bx + 1;
+      final nearIy = (py - gy[by]).abs() <= (gy[by + 1] - py).abs() ? by : by + 1;
+      final distToCol = math.sqrt(
+        math.pow(px - gx[nearIx], 2) + math.pow(py - gy[nearIy], 2),
+      );
+      if (distToCol <= colDirectRadius) {
+        final colNode = nodeIdx(nearIx, nearIy, floor);
+        globalF[colNode * 6 + 2] -= factoredP;
+        return;
+      }
+
       final lx = config.spansX[bx];
       final ly = config.spansY[by];
       final localX = (px - gx[bx]).clamp(0.0, lx);
@@ -328,7 +349,6 @@ class StructuralFemSolver {
     final storySeismicWeightKN = List<double>.filled(config.stories, 0.0);
     double frameVolumeM3 = 0.0;
     double wallVolumeM3 = 0.0;
-    final globalF = Float64List(totalDof);
 
     // 3a. Column & Beam self-weight
     for (final el in elements) {
@@ -443,6 +463,28 @@ class StructuralFemSolver {
       totalFactoredGravityKN += factoredP;
       storySeismicWeightKN[floor - 1] += pl.isLiveLoad ? 0.25 * pl.loadKN : pl.loadKN;
       distributeFloorPointLoad(floor, px, py, factoredP);
+    }
+
+    // 3c-2. Placed 3D Objects (real weight & width×depth footprint distributed over 3x3 sub-patch grid)
+    for (final obj in config.placedObjects) {
+      final floor = obj.floor.clamp(1, config.stories);
+      final factor = obj.isLiveLoad ? lFac : dFac;
+      final wKN = obj.weightKN;
+      final factoredP = factor * wKN;
+      if (factoredP <= 1e-9) continue;
+      totalPointLoadKN += wKN;
+      totalFactoredGravityKN += factoredP;
+      storySeismicWeightKN[floor - 1] += obj.isLiveLoad ? 0.25 * wKN : wKN;
+
+      const offsets = [-1.0 / 3.0, 0.0, 1.0 / 3.0];
+      final subP = factoredP / 9.0;
+      for (final ox in offsets) {
+        for (final oy in offsets) {
+          final sx = (obj.xM + ox * obj.widthM).clamp(0.0, config.totalWidthX);
+          final sy = (obj.yM + oy * obj.depthM).clamp(0.0, config.totalDepthY);
+          distributeFloorPointLoad(floor, sx, sy, subP);
+        }
+      }
     }
 
     // 3d. Line loads
@@ -1612,6 +1654,18 @@ class StructuralFemSolver {
                 p.yM <= y1 + 0.01;
           }).toList();
 
+          final panelObjects = config.placedObjects.where((o) {
+            final ox0 = o.xM - o.widthM * 0.5;
+            final ox1 = o.xM + o.widthM * 0.5;
+            final oy0 = o.yM - o.depthM * 0.5;
+            final oy1 = o.yM + o.depthM * 0.5;
+            return o.floor == floor &&
+                ox1 >= x0 - 0.01 &&
+                ox0 <= x1 + 0.01 &&
+                oy1 >= y0 - 0.01 &&
+                oy0 <= y1 + 0.01;
+          }).toList();
+
           final panelLines = config.lineLoads.where((l) => l.floor == floor).toList();
 
           double peakStressMPa = baseStressMPa;
@@ -1622,6 +1676,20 @@ class StructuralFemSolver {
             final fac = pl.isLiveLoad ? combo.liveFactor : combo.deadFactor;
             final pFac = fac * pl.loadKN;
             final ratio = pFac / math.max(phiVnEquipKN, 1.0);
+            if (ratio > maxPunching) maxPunching = ratio;
+          }
+
+          for (final obj in panelObjects) {
+            final fac = obj.isLiveLoad ? combo.liveFactor : combo.deadFactor;
+            final pFac = fac * obj.weightKN;
+            final c1 = math.max(obj.widthM, obj.depthM);
+            final c2 = math.max(math.min(obj.widthM, obj.depthM), 0.1);
+            final beta = c1 / c2;
+            final vcObj =
+                math.min(0.33, 0.17 * (1.0 + 2.0 / beta)) * math.sqrt(fckSlab);
+            final b0Obj = 2.0 * ((c1 + dSlab) + (c2 + dSlab));
+            final phiVnObjKN = 0.75 * vcObj * b0Obj * dSlab * 1000.0;
+            final ratio = pFac / math.max(phiVnObjKN, 1.0);
             if (ratio > maxPunching) maxPunching = ratio;
           }
 
@@ -1650,6 +1718,33 @@ class StructuralFemSolver {
                   peakStressMPa = baseStressMPa + pStress;
                 }
                 final extraDefl = (0.0065 * pFac * ls * ls / dFlex) * 1000.0;
+                if (baseDeflMm + extraDefl > peakDeflMm) {
+                  peakDeflMm = baseDeflMm + extraDefl;
+                }
+              }
+
+              for (final obj in panelObjects) {
+                final fac = obj.isLiveLoad ? combo.liveFactor : combo.deadFactor;
+                final pFac = fac * obj.weightKN;
+                if (pFac <= 0) continue;
+                final dx = worldX - obj.xM;
+                final dy = worldY - obj.yM;
+                final footprintDiag =
+                    math.sqrt(obj.widthM * obj.widthM + obj.depthM * obj.depthM);
+                final sigmaR = math.max(0.24 * ls, 0.55 * footprintDiag);
+                final kernel =
+                    math.exp(-(dx * dx + dy * dy) / (2.0 * sigmaR * sigmaR));
+                // Footprint dispersion factor: larger footprint area lowers local bending peak
+                final spreadFactor =
+                    1.0 / (1.0 + obj.footprintAreaM2 / (0.18 * ls * ls));
+                final pStress =
+                    (0.28 * pFac * spreadFactor / (hM * hM)) / 1000.0;
+                localStress += pStress * kernel;
+                if (baseStressMPa + pStress > peakStressMPa) {
+                  peakStressMPa = baseStressMPa + pStress;
+                }
+                final extraDefl =
+                    (0.0065 * pFac * spreadFactor * ls * ls / dFlex) * 1000.0;
                 if (baseDeflMm + extraDefl > peakDeflMm) {
                   peakDeflMm = baseDeflMm + extraDefl;
                 }

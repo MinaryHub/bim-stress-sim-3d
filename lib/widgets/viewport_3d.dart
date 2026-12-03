@@ -1687,6 +1687,142 @@ class _Structural3DPainter extends CustomPainter {
       );
     }
 
+    // 2h. Placed 3D Objects (real width × depth × height solid box + footprint + weight badge)
+    for (final obj in cfg.placedObjects) {
+      if (options.floorFilter != null && obj.floor != options.floorFilter) {
+        continue;
+      }
+      final z0 = gz[obj.floor.clamp(1, cfg.stories)];
+      final z1 = z0 + obj.heightM;
+      final x0 = (obj.xM - obj.widthM * 0.5).clamp(0.0, cfg.totalWidthX);
+      final x1 = (obj.xM + obj.widthM * 0.5).clamp(0.0, cfg.totalWidthX);
+      final y0 = (obj.yM - obj.depthM * 0.5).clamp(0.0, cfg.totalDepthY);
+      final y1 = (obj.yM + obj.depthM * 0.5).clamp(0.0, cfg.totalDepthY);
+
+      final b0 = project(Vec3(x0, y0, z0));
+      final b1 = project(Vec3(x1, y0, z0));
+      final b2 = project(Vec3(x1, y1, z0));
+      final b3 = project(Vec3(x0, y1, z0));
+      final t0 = project(Vec3(x0, y0, z1));
+      final t1 = project(Vec3(x1, y0, z1));
+      final t2 = project(Vec3(x1, y1, z1));
+      final t3 = project(Vec3(x0, y1, z1));
+      final topCenter = project(Vec3(obj.xM, obj.yM, z1 + 0.55));
+      final avgDepth =
+          (b0.depth + b1.depth + b2.depth + b3.depth + t0.depth + t2.depth) /
+              6.0;
+
+      // Color box according to max slab punching/stress on that bay
+      double localRatio = result.maxCodeRatio;
+      for (final s in result.slabs) {
+        if (s.floor == obj.floor &&
+            obj.xM >= s.x0 - 0.05 &&
+            obj.xM <= s.x1 + 0.05 &&
+            obj.yM >= s.y0 - 0.05 &&
+            obj.yM <= s.y1 + 0.05) {
+          localRatio = math.max(s.punchingShearRatio, s.stressRatio);
+          break;
+        }
+      }
+      final boxColor = localRatio > 1.0
+          ? const Color(0xFFEF4444)
+          : localRatio >= 0.80
+              ? const Color(0xFFF59E0B)
+              : const Color(0xFF38BDF8);
+
+      commands.add(
+        _DrawCommand(avgDepth - 0.15, (c) {
+          void fillQuad(Offset p0, Offset p1, Offset p2, Offset p3, Color col) {
+            final path = Path()
+              ..moveTo(p0.dx, p0.dy)
+              ..lineTo(p1.dx, p1.dy)
+              ..lineTo(p2.dx, p2.dy)
+              ..lineTo(p3.dx, p3.dy)
+              ..close();
+            c.drawPath(path, Paint()..color = col);
+          }
+
+          // Footprint highlight on slab
+          fillQuad(
+            b0.screen,
+            b1.screen,
+            b2.screen,
+            b3.screen,
+            boxColor.withValues(alpha: 0.42),
+          );
+          // 4 translucent vertical faces
+          fillQuad(
+            b0.screen,
+            b1.screen,
+            t1.screen,
+            t0.screen,
+            boxColor.withValues(alpha: 0.24),
+          );
+          fillQuad(
+            b1.screen,
+            b2.screen,
+            t2.screen,
+            t1.screen,
+            boxColor.withValues(alpha: 0.30),
+          );
+          fillQuad(
+            b2.screen,
+            b3.screen,
+            t3.screen,
+            t2.screen,
+            boxColor.withValues(alpha: 0.22),
+          );
+          fillQuad(
+            b3.screen,
+            b0.screen,
+            t0.screen,
+            t3.screen,
+            boxColor.withValues(alpha: 0.26),
+          );
+          // Top face
+          fillQuad(
+            t0.screen,
+            t1.screen,
+            t2.screen,
+            t3.screen,
+            boxColor.withValues(alpha: 0.50),
+          );
+
+          // Crisp wireframe edges
+          final edgePaint = Paint()
+            ..color = boxColor.withValues(alpha: 0.95)
+            ..strokeWidth = 1.6;
+          final edges = [
+            (b0.screen, b1.screen),
+            (b1.screen, b2.screen),
+            (b2.screen, b3.screen),
+            (b3.screen, b0.screen),
+            (t0.screen, t1.screen),
+            (t1.screen, t2.screen),
+            (t2.screen, t3.screen),
+            (t3.screen, t0.screen),
+            (b0.screen, t0.screen),
+            (b1.screen, t1.screen),
+            (b2.screen, t2.screen),
+            (b3.screen, t3.screen),
+          ];
+          for (final e in edges) {
+            c.drawLine(e.$1, e.$2, edgePaint);
+          }
+
+          final weightLabel = obj.weightKg >= 1000
+              ? '${obj.weightTon.toStringAsFixed(1)}t'
+              : '${obj.weightKg.toStringAsFixed(0)}kg';
+          _drawPillBadge(
+            c,
+            topCenter.screen,
+            '${obj.name} • $weightLabel (${obj.widthM.toStringAsFixed(1)}×${obj.depthM.toStringAsFixed(1)}m)',
+            boxColor,
+          );
+        }),
+      );
+    }
+
     // 3. Depth-sorted Painter's Algorithm
     commands.sort((a, b) => b.depth.compareTo(a.depth));
     for (final cmd in commands) {
