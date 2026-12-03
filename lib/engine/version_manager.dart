@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '3.2.0';
-  static const int buildNumber = 5;
+  static const String currentVersion = '3.3.0';
+  static const int buildNumber = 6;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,17 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v3.3.0',
+      date: '2026-12-03',
+      title: '특정 층 사물 배치·임계치 진단 · 도면 사양 클릭 반영 · 정밀 3D/2D 시각화',
+      highlights: [
+        '건물 도면 파일(.dxf/.ifc/.mgt/.bims/도면 이미지) 불러오기 및 도면 연계 구조 사양(재료·슬래브·보·기둥·활하중·층수/스팬) 원클릭 반영',
+        '특정 층 사물(중량 kg/t · 사이즈 W×D×H) 2D 평면 드래그 배치 및 3×3 접지하중 3D FEM 해석',
+        'KDS 41 임계치(100%) 근접도 실시간 대시보드, 한계 중량(kg) 역산, 기둥 인접부 이동·하중분산판(+0.6m) 원터치 최적화',
+        '정밀 3D 솔리드 셰이딩·X-Ray 투시·해석선 모드, 8×8 슬래브 등응력선(Iso-Stress Contours), 3D 기초 패드, 층고 데이텀, KDS 41 b0 펀칭전단 링 & CAD급 2D 평면도',
+      ],
+    ),
     ChangelogEntry(
       version: 'v3.2.0',
       date: '2026-12-03',

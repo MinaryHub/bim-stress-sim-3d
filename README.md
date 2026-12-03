@@ -2,7 +2,7 @@
   <img src="assets/icon/app_icon.png" alt="BIM StressSim 3D Icon" width="120" />
 </p>
 
-# BIM StressSim 3D v3.2 — 엔터프라이즈 건축 구조 응력 시뮬레이터
+# BIM StressSim 3D v3.3 — 엔터프라이즈 건축 구조 응력 시뮬레이터
 
 **Windows · Linux · macOS · Android · Web** 단일 코드베이스(Flutter + Rust FFI) 엔터프라이즈 크로스플랫폼 3D 건축 구조 해석 및 BIM 연동 플랫폼입니다.
 
