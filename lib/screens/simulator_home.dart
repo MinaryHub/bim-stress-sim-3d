@@ -611,16 +611,18 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             color: Color(0xFF0E172A),
             border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
           ),
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: const Color(0xFF0A0F1C),
-              selectedBackgroundColor: const Color(0xFF0EA5E9),
-              selectedForegroundColor: Colors.white,
-              foregroundColor: const Color(0xFFCBD5E1),
-              side: const BorderSide(color: Color(0xFF24344F)),
-            ),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                backgroundColor: const Color(0xFF0A0F1C),
+                selectedBackgroundColor: const Color(0xFF0EA5E9),
+                selectedForegroundColor: Colors.white,
+                foregroundColor: const Color(0xFFCBD5E1),
+                side: const BorderSide(color: Color(0xFF24344F)),
+              ),
             segments: [
               ButtonSegment(
                 value: 0,
@@ -645,8 +647,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 ),
               ),
             ],
-            selected: {_leftPanelMode},
-            onSelectionChanged: (s) => setState(() => _leftPanelMode = s.first),
+              selected: {_leftPanelMode},
+              onSelectionChanged: (s) =>
+                  setState(() => _leftPanelMode = s.first),
+            ),
           ),
         ),
         Expanded(

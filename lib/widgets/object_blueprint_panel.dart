@@ -1454,7 +1454,7 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const pad = 22.0;
+    const pad = 24.0;
     final drawW = math.max(size.width - pad * 2, 10.0);
     final drawH = math.max(size.height - pad * 2, 10.0);
     final totalX = math.max(config.totalWidthX, 1.0);
@@ -1466,57 +1466,207 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
     Offset toScreen(double xM, double yM) =>
         Offset(ox + xM * scale, oy + (totalY - yM) * scale);
 
-    // 1. Slab bay heatmaps for this floor
+    // 1. High-resolution bilinearly interpolated 10x10 slab stress heatmap + iso-stress contours
+    const subN = 10;
     for (final s in result.slabs) {
       if (s.floor != floor) continue;
-      final p0 = toScreen(s.x0, s.y1);
-      final p1 = toScreen(s.x1, s.y0);
-      final rect = Rect.fromPoints(p0, p1);
-      final bayRatio = math.max(s.stressRatio, s.punchingShearRatio);
-      final col = StressColormap.statusColor(bayRatio);
-      canvas.drawRect(rect, Paint()..color = col.withValues(alpha: 0.14));
+      final dx = (s.x1 - s.x0) / subN;
+      final dy = (s.y1 - s.y0) / subN;
+
+      double sampleSlab(double u, double v) {
+        final gxF = (u * 3.0).clamp(0.0, 3.0);
+        final gyF = (v * 3.0).clamp(0.0, 3.0);
+        final ix0 = gxF.floor().clamp(0, 2);
+        final iy0 = gyF.floor().clamp(0, 2);
+        final tx = gxF - ix0;
+        final ty = gyF - iy0;
+        final r00 = s.contourRatios[iy0][ix0];
+        final r10 = s.contourRatios[iy0][ix0 + 1];
+        final r01 = s.contourRatios[iy0 + 1][ix0];
+        final r11 = s.contourRatios[iy0 + 1][ix0 + 1];
+        final top = r00 * (1.0 - tx) + r10 * tx;
+        final bot = r01 * (1.0 - tx) + r11 * tx;
+        return top * (1.0 - ty) + bot * ty;
+      }
+
+      final vals = List.generate(
+        subN + 1,
+        (iy) => List.generate(subN + 1, (ix) => sampleSlab(ix / subN, iy / subN)),
+      );
+
+      for (int iy = 0; iy < subN; iy++) {
+        for (int ix = 0; ix < subN; ix++) {
+          final xA = s.x0 + ix * dx;
+          final yA = s.y0 + iy * dy;
+          final avgR = 0.25 *
+              (vals[iy][ix] +
+                  vals[iy][ix + 1] +
+                  vals[iy + 1][ix + 1] +
+                  vals[iy + 1][ix]);
+          final rect = Rect.fromPoints(
+            toScreen(xA, yA + dy),
+            toScreen(xA + dx, yA),
+          );
+          canvas.drawRect(
+            rect,
+            Paint()..color = StressColormap.sample(avgR).withValues(alpha: 0.28),
+          );
+        }
+      }
+
+      // Iso-stress contour lines (등응력선)
+      for (final level in const [0.35, 0.55, 0.75, 0.95]) {
+        final isoPaint = Paint()
+          ..color = StressColormap.sample(level).withValues(alpha: 0.72)
+          ..strokeWidth = level >= 0.75 ? 1.1 : 0.7;
+        for (int iy = 0; iy < subN; iy++) {
+          for (int ix = 0; ix < subN; ix++) {
+            final v0 = vals[iy][ix];
+            final v1 = vals[iy][ix + 1];
+            final v2 = vals[iy + 1][ix + 1];
+            final v3 = vals[iy + 1][ix];
+            final xA = s.x0 + ix * dx;
+            final yA = s.y0 + iy * dy;
+            final p0 = toScreen(xA, yA);
+            final p1 = toScreen(xA + dx, yA);
+            final p2 = toScreen(xA + dx, yA + dy);
+            final p3 = toScreen(xA, yA + dy);
+
+            final hits = <Offset>[];
+            void check(double va, double vb, Offset pa, Offset pb) {
+              if ((va < level && vb >= level) || (vb < level && va >= level)) {
+                final d = (vb - va).abs();
+                final t = d < 1e-6 ? 0.5 : (level - va) / (vb - va);
+                hits.add(Offset.lerp(pa, pb, t.clamp(0.0, 1.0))!);
+              }
+            }
+
+            check(v0, v1, p0, p1);
+            check(v1, v2, p1, p2);
+            check(v2, v3, p2, p3);
+            check(v3, v0, p3, p0);
+            if (hits.length >= 2) {
+              canvas.drawLine(hits[0], hits[1], isoPaint);
+            }
+          }
+        }
+      }
     }
 
-    // 2. Structural grid & beams
+    // 2. Subtle architectural 1.5m sub-grid + double-line structural girders
+    final subPaint = Paint()
+      ..color = const Color(0xFF334155).withValues(alpha: 0.22)
+      ..strokeWidth = 0.5;
+    for (double x = 0; x <= totalX + 0.01; x += 2.0) {
+      canvas.drawLine(toScreen(x, 0), toScreen(x, totalY), subPaint);
+    }
+    for (double y = 0; y <= totalY + 0.01; y += 2.0) {
+      canvas.drawLine(toScreen(0, y), toScreen(totalX, y), subPaint);
+    }
+
     final gx = config.gridX;
     final gy = config.gridY;
-    final beamPaint = Paint()
-      ..color = const Color(0xFF334155)
-      ..strokeWidth = 1.6;
+    final girderOuter = Paint()
+      ..color = const Color(0xFF475569).withValues(alpha: 0.78)
+      ..strokeWidth = 3.2;
+    final girderCenter = Paint()
+      ..color = const Color(0xFF94A3B8).withValues(alpha: 0.45)
+      ..strokeWidth = 0.7;
     for (final x in gx) {
-      canvas.drawLine(toScreen(x, 0), toScreen(x, totalY), beamPaint);
+      final a = toScreen(x, 0);
+      final b = toScreen(x, totalY);
+      canvas.drawLine(a, b, girderOuter);
+      canvas.drawLine(a, b, girderCenter);
     }
     for (final y in gy) {
-      canvas.drawLine(toScreen(0, y), toScreen(totalX, y), beamPaint);
+      final a = toScreen(0, y);
+      final b = toScreen(totalX, y);
+      canvas.drawLine(a, b, girderOuter);
+      canvas.drawLine(a, b, girderCenter);
     }
 
-    // Grid labels
+    // 3. Core Shear Walls on this floor (thick cyan architectural wall bars)
+    for (final sw in result.shearWalls) {
+      if (sw.floor != floor) continue;
+      final a = toScreen(sw.x0, sw.y0);
+      final b = toScreen(sw.x1, sw.y1);
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.85)
+          ..strokeWidth = 5.0
+          ..strokeCap = StrokeCap.square,
+      );
+    }
+
+    // 4. Grid bubbles + real architectural span dimensions
     for (int i = 0; i < gx.length; i++) {
       final p = toScreen(gx[i], 0);
-      _drawText(canvas, 'X${i + 1}', Offset(p.dx, p.dy + 9));
+      _drawText(canvas, 'X${i + 1}', Offset(p.dx, p.dy + 11), bold: true);
+      if (i < gx.length - 1) {
+        final mid = toScreen((gx[i] + gx[i + 1]) * 0.5, totalY);
+        _drawText(
+          canvas,
+          '${config.spansX[i].toStringAsFixed(1)}m',
+          Offset(mid.dx, mid.dy - 9),
+          color: const Color(0xFF64748B),
+        );
+      }
     }
     for (int j = 0; j < gy.length; j++) {
       final p = toScreen(0, gy[j]);
       _drawText(
         canvas,
         String.fromCharCode(65 + (j % 26)),
-        Offset(p.dx - 11, p.dy),
+        Offset(p.dx - 12, p.dy),
+        bold: true,
       );
-    }
-
-    // 3. Columns (squares at grid intersections)
-    final colPaint = Paint()..color = const Color(0xFF38BDF8);
-    for (final x in gx) {
-      for (final y in gy) {
-        final c = toScreen(x, y);
-        canvas.drawRect(
-          Rect.fromCenter(center: c, width: 5.5, height: 5.5),
-          colPaint,
+      if (j < gy.length - 1) {
+        final mid = toScreen(totalX, (gy[j] + gy[j + 1]) * 0.5);
+        _drawText(
+          canvas,
+          '${config.spansY[j].toStringAsFixed(1)}m',
+          Offset(mid.dx + 12, mid.dy),
+          color: const Color(0xFF64748B),
         );
       }
     }
 
-    // 4. All placed objects on this floor
+    // 5. Structural Columns (solid concrete/steel blocks with crisp outline)
+    for (final x in gx) {
+      for (final y in gy) {
+        final c = toScreen(x, y);
+        final r = Rect.fromCenter(center: c, width: 6.5, height: 6.5);
+        canvas.drawRect(r, Paint()..color = const Color(0xFF38BDF8));
+        canvas.drawRect(
+          r,
+          Paint()
+            ..color = const Color(0xFF0A1120)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+      }
+    }
+
+    // 6. Existing point loads on this floor (bullseye markers)
+    for (final pl in config.pointLoads) {
+      if (pl.floor != floor) continue;
+      final pt = toScreen(pl.xM, pl.yM);
+      canvas.drawCircle(
+        pt,
+        4.5,
+        Paint()..color = const Color(0xFFFF4D6D).withValues(alpha: 0.3),
+      );
+      canvas.drawCircle(
+        pt,
+        2.2,
+        Paint()..color = const Color(0xFFFF4D6D),
+      );
+    }
+
+    // 7. Placed Objects + KDS 41 b0 punching shear dashed ring + crosshair coordinate guides
+    final dSlabM = math.max((config.slabThicknessMm / 1000.0) - 0.03, 0.14);
     for (final obj in config.placedObjects) {
       if (obj.floor != floor) continue;
       final isSel = obj.id == activeObject.id;
@@ -1526,10 +1676,62 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
       final y1 = (obj.yM + obj.depthM * 0.5).clamp(0.0, totalY);
       final rect = Rect.fromPoints(toScreen(x0, y1), toScreen(x1, y0));
       final col = isSel ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8);
+
+      // Crosshair coordinate guides for selected object
+      if (isSel) {
+        final guidePaint = Paint()
+          ..color = col.withValues(alpha: 0.35)
+          ..strokeWidth = 0.8;
+        final centerScr = toScreen(obj.xM, obj.yM);
+        canvas.drawLine(
+          Offset(ox, centerScr.dy),
+          Offset(ox + totalX * scale, centerScr.dy),
+          guidePaint,
+        );
+        canvas.drawLine(
+          Offset(centerScr.dx, oy),
+          Offset(centerScr.dx, oy + totalY * scale),
+          guidePaint,
+        );
+
+        // KDS 41 b0 punching shear critical perimeter (d/2 outside footprint)
+        final bx0 = (x0 - dSlabM * 0.5).clamp(0.0, totalX);
+        final bx1 = (x1 + dSlabM * 0.5).clamp(0.0, totalX);
+        final by0 = (y0 - dSlabM * 0.5).clamp(0.0, totalY);
+        final by1 = (y1 + dSlabM * 0.5).clamp(0.0, totalY);
+        final punchRect = Rect.fromPoints(toScreen(bx0, by1), toScreen(bx1, by0));
+        canvas.drawRect(
+          punchRect,
+          Paint()..color = col.withValues(alpha: 0.14),
+        );
+        canvas.drawRect(
+          punchRect,
+          Paint()
+            ..color = col.withValues(alpha: 0.72)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.0,
+        );
+      }
+
+      // Equipment footprint box with diagonal CAD hatch
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-        Paint()..color = col.withValues(alpha: isSel ? 0.45 : 0.25),
+        Paint()..color = col.withValues(alpha: isSel ? 0.50 : 0.25),
       );
+      canvas.save();
+      canvas.clipRect(rect);
+      final hatchPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..strokeWidth = 0.7;
+      for (double s = -rect.height; s < rect.width + rect.height; s += 5.5) {
+        canvas.drawLine(
+          Offset(rect.left + s, rect.bottom),
+          Offset(rect.left + s + rect.height, rect.top),
+          hatchPaint,
+        );
+      }
+      canvas.restore();
+
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(3)),
         Paint()
@@ -1559,8 +1761,9 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
         text: text,
         style: TextStyle(
           color: color,
-          fontSize: 9,
+          fontSize: 8.5,
           fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
       textDirection: TextDirection.ltr,

@@ -20,9 +20,18 @@
 | :---: | :---: |
 | ![Android Mobile Member Sheet](screenshots/05_android_mobile_member_sheet.png) | ![Android Mobile Quick Field Sheet](screenshots/06_android_mobile_quick_field_sheet.png) |
 
-| 특정 층 사물(중량·사이즈) 배치 & 임계치 근접도 실시간 진단 |
-| :---: |
-| ![Object Placement & Threshold Proximity](screenshots/07_object_placement_threshold_desktop.png) |
+| 특정 층 사물(중량·사이즈) 배치 & CAD 2D 평면도 | 정밀 3D X-Ray 투시 모드 (내부 사물 · `b0` 펀칭 링) |
+| :---: | :---: |
+| ![Object Placement & Threshold Proximity](screenshots/07_object_placement_threshold_desktop.png) | ![Desktop X-Ray Mode](screenshots/08_desktop_xray_mode.png) |
+
+## 정밀 3D/2D 구조 시각화 엔진 (`정밀 3D` · `X-Ray 투시` · `해석선`)
+
+- **방향성 3D 볼류메트릭 솔리드 렌더링** (`lib/widgets/viewport_3d.dart`)
+  - 실제 단면 치수를 반영한 3D 기둥·다구간 응력 그라데이션 보(휨/전단 포락선 따라 색상 연속 변화), 지반 3D 콘크리트 기초 패드 + 앰비언트 그림자, 층고 데이텀(`1F`~`RF +20.7m`) 및 스팬 치수 표시
+- **고해상도 8×8 슬래브 컨투어 & 등응력선(Iso-Stress Contours)** (`lib/widgets/viewport_3d.dart`, `lib/widgets/object_blueprint_panel.dart`)
+  - 이중선형 보간(Bilinear Interpolation) + Marching Squares **등응력선(35%·55%·75%·95%)** 및 3D 슬래브 두께 스커트
+- **장비 3D 섀시 + KDS 41 `b0` 펀칭전단 임계 둘레 링 & CAD급 2D 배치도**
+  - 배치 사물 하부 강재 베이스·상부 패널 디테일·점선 `b0` 펀칭전단 임계 둘레·전면부 각도형 콜아웃 지시선 및 2D 평면도 등응력선/해치/치수선 연동
 
 ## 특정 층 사물(중량·사이즈) 배치 & 도면 사양 클릭 반영
 
