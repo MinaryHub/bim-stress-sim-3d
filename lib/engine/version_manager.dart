@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '3.1.0';
-  static const int buildNumber = 4;
+  static const String currentVersion = '3.2.0';
+  static const int buildNumber = 5;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,17 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v3.2.0',
+      date: '2026-12-03',
+      title: '모바일 UI 전용 기능 대폭 강화 — 퀵 뷰 바 · 전체화면 3D · 원터치 보강 시트',
+      highlights: [
+        '모바일 3D 퀵 뷰 & 하중 필 바(검토비/BMD/SFD/처짐/지진Ex/변형/슬래브/하중표시) 및 전체화면 3D 집중 보기 모드',
+        'KDS 41 휨/전단/PMM 진행률 바 · 원터치 단면 1단계 보강/축소 · 3D RFI 핀 등록 바텀시트 및 비겹침 선택 부재 도크',
+        '모바일 현장 빠른 작업 FAB(4종 프리셋 캐러셀, LC1~LC7 하중조합, 장비 집중하중/RFI 즉시 배치, 기준안·리비전 저장)',
+        '더블 탭 카메라 리셋, 확대된 모바일 부재 터치 반경(26px), 햅틱 피드백, 터치 제스처 가이드 및 하단 탭 실시간 배지',
+      ],
+    ),
     ChangelogEntry(
       version: 'v3.1.0',
       date: '2026-12-03',
