@@ -1,7 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'version_manager.dart';
+
+enum PackageInstallStatus {
+  started,
+  permissionRequired,
+  unsupported,
+  failed,
+}
 
 class ReleaseAssetInfo {
   final String name;
@@ -47,6 +56,12 @@ class UpdateCheckResult {
 
 /// Cross-platform (Windows / macOS / Linux / Android) GitHub Releases Auto-Updater.
 class AutoUpdaterService {
+  static const MethodChannel _androidChannel = MethodChannel(
+    'com.bimstress.bim_stress_sim/updater',
+  );
+
+  static bool get isAndroid => Platform.isAndroid;
+
   static String get currentPlatformLabel {
     if (Platform.isWindows) return 'Windows x64';
     if (Platform.isMacOS) return 'macOS';
@@ -167,10 +182,11 @@ class AutoUpdaterService {
     void Function(double progress)? onProgress,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    File? outFile;
     try {
       final dir = await _updatesDirectory();
       final outPath = '${dir.path}${Platform.pathSeparator}${asset.name}';
-      final outFile = File(outPath);
+      outFile = File(outPath);
 
       final req = await client.getUrl(Uri.parse(asset.downloadUrl));
       req.headers.set(
@@ -194,18 +210,64 @@ class AutoUpdaterService {
       }
       await sink.flush();
       await sink.close();
+      if (received <= 0) {
+        if (await outFile.exists()) await outFile.delete();
+        return null;
+      }
       onProgress?.call(1.0);
       return outPath;
     } catch (_) {
+      if (outFile != null && await outFile.exists()) {
+        try {
+          await outFile.delete();
+        } catch (_) {}
+      }
       return null;
     } finally {
       client.close(force: true);
     }
   }
 
+  /// Installs or opens a downloaded release package (invokes Android PackageInstaller via FileProvider).
+  static Future<PackageInstallStatus> installDownloadedPackage(
+    String filePath,
+  ) async {
+    if (Platform.isAndroid) {
+      try {
+        final status = await _androidChannel.invokeMethod<String>(
+          'installApk',
+          {'path': filePath},
+        );
+        if (status == 'started') return PackageInstallStatus.started;
+        if (status == 'permission_required') {
+          return PackageInstallStatus.permissionRequired;
+        }
+        return PackageInstallStatus.failed;
+      } catch (_) {
+        return PackageInstallStatus.failed;
+      }
+    }
+    final opened = await openLocation(filePath);
+    return opened ? PackageInstallStatus.started : PackageInstallStatus.failed;
+  }
+
   /// Opens a downloaded folder/file or URL using the OS default handler.
   static Future<bool> openLocation(String target) async {
     try {
+      if (Platform.isAndroid) {
+        if (target.startsWith('http://') || target.startsWith('https://')) {
+          final opened = await _androidChannel.invokeMethod<bool>(
+            'openUrl',
+            {'url': target},
+          );
+          return opened ?? false;
+        }
+        if (target.toLowerCase().endsWith('.apk')) {
+          final status = await installDownloadedPackage(target);
+          return status == PackageInstallStatus.started;
+        }
+        return false;
+      }
       if (Platform.isWindows) {
         await Process.start('cmd', ['/c', 'start', '', target]);
         return true;
@@ -225,11 +287,15 @@ class AutoUpdaterService {
   static Future<Directory> _updatesDirectory() async {
     Directory dir;
     if (Platform.isAndroid) {
-      dir = Directory('/storage/emulated/0/Download/BIM_StressSim_Updates');
+      String? nativeDir;
       try {
-        if (!await dir.exists()) await dir.create(recursive: true);
-        return dir;
+        nativeDir = await _androidChannel.invokeMethod<String>('getUpdatesDir');
       } catch (_) {
+        nativeDir = null;
+      }
+      if (nativeDir != null && nativeDir.isNotEmpty) {
+        dir = Directory(nativeDir);
+      } else {
         dir = Directory('${Directory.systemTemp.path}/BIM_StressSim_Updates');
       }
     } else {
@@ -249,3 +315,4 @@ class AutoUpdaterService {
     return dir;
   }
 }
+

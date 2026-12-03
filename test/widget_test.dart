@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:bim_stress_sim/engine/version_manager.dart';
 import 'package:bim_stress_sim/main.dart';
 
 void main() {
@@ -14,7 +15,10 @@ void main() {
     await tester.pumpWidget(const BimStressSimApp(enableAutoUpdateCheck: false));
     await tester.pumpAndSettle();
 
-    expect(find.text('BIM StressSim 3D v3.3.0'), findsOneWidget);
+    expect(
+      find.text('BIM StressSim 3D v${AppVersionInfo.currentVersion}'),
+      findsOneWidget,
+    );
     expect(find.text('BEP QA/QC 검증 게이트 (Gate 1~3)'), findsOneWidget);
     expect(find.text('보강 전/후 대안 비교 (What-if)'), findsOneWidget);
     expect(find.text('코어 전단벽 (2D Q4 Shell) 전단 검토'), findsOneWidget);
@@ -41,7 +45,7 @@ void main() {
     expect(find.text('IFC 4.3'), findsOneWidget);
 
     // 3. Open Version & Auto-Update Manager Dialog
-    await tester.tap(find.textContaining('v3.3.0 • 리비전'));
+    await tester.tap(find.textContaining('v${AppVersionInfo.currentVersion} • 리비전'));
     await tester.pumpAndSettle();
     expect(find.text('버전 관리 · 자동 업데이트'), findsOneWidget);
 

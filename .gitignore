@@ -49,3 +49,9 @@ app.*.map.json
 
 # Rust native FFI build output
 /native/fem_core_rs/target/
+
+# Android release signing keys (never commit)
+*.jks
+*.keystore
+android/key.properties
+android/app/release.jks

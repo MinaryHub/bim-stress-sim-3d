@@ -1,5 +1,12 @@
 import 'version_manager.dart';
 
+enum PackageInstallStatus {
+  started,
+  permissionRequired,
+  unsupported,
+  failed,
+}
+
 class ReleaseAssetInfo {
   final String name;
   final String downloadUrl;
@@ -44,6 +51,7 @@ class UpdateCheckResult {
 
 /// Web fallback stub for AutoUpdaterService.
 class AutoUpdaterService {
+  static bool get isAndroid => false;
   static String get currentPlatformLabel => 'Web Browser';
 
   static Future<UpdateCheckResult> checkForUpdate() async {
@@ -67,5 +75,11 @@ class AutoUpdaterService {
     return null;
   }
 
+  static Future<PackageInstallStatus> installDownloadedPackage(
+    String filePath,
+  ) async =>
+      PackageInstallStatus.unsupported;
+
   static Future<bool> openLocation(String target) async => false;
 }
+

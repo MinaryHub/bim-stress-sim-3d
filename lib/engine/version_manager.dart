@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '3.3.0';
-  static const int buildNumber = 6;
+  static const String currentVersion = '3.3.1';
+  static const int buildNumber = 7;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,16 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v3.3.1',
+      date: '2026-12-03',
+      title: 'Android 인앱 APK 업데이트 및 고정 릴리스 서명(Release Signing) 지원',
+      highlights: [
+        '영구 Android 릴리스 키스토어 서명 구성 적용 — 향후 버전 간 앱 삭제 없이 덮어쓰기 업데이트 지원',
+        'Android 10~15 Scoped Storage 전용 다운로드 경로 + FileProvider 기반 [APK 바로 설치] 네이티브 연동 추가',
+        'INTERNET / REQUEST_INSTALL_PACKAGES 권한 및 "알 수 없는 앱 설치" 권한 안내 자동 연결',
+      ],
+    ),
     ChangelogEntry(
       version: 'v3.3.0',
       date: '2026-12-03',

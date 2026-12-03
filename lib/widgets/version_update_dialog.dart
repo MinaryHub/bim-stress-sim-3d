@@ -36,8 +36,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
   int _tab = 0; // 0: 자동 업데이트, 1: ISO 19650 리비전 관리, 2: 변경 이력
   bool _checking = false;
   bool _downloading = false;
+  bool _installing = false;
   double _downloadProgress = 0.0;
   String? _downloadedPath;
+  String? _installStatusMessage;
+  bool _installIsWarning = false;
   UpdateCheckResult? _updateResult;
 
   final _noteCtrl = TextEditingController();
@@ -71,6 +74,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       _downloading = true;
       _downloadProgress = 0.0;
       _downloadedPath = null;
+      _installStatusMessage = null;
+      _installIsWarning = false;
     });
     final path = await AutoUpdaterService.downloadAsset(
       asset,
@@ -82,6 +87,42 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
     setState(() {
       _downloading = false;
       _downloadedPath = path;
+      if (path == null) {
+        _installStatusMessage = '패키지 다운로드에 실패했습니다. 네트워크 상태를 확인하거나 브라우저에서 직접 받아주세요.';
+        _installIsWarning = true;
+      }
+    });
+  }
+
+  Future<void> _installDownloadedPackage() async {
+    final path = _downloadedPath;
+    if (path == null || _installing) return;
+    setState(() {
+      _installing = true;
+      _installStatusMessage = null;
+      _installIsWarning = false;
+    });
+    final status = await AutoUpdaterService.installDownloadedPackage(path);
+    if (!mounted) return;
+    setState(() {
+      _installing = false;
+      switch (status) {
+        case PackageInstallStatus.started:
+          _installStatusMessage = AutoUpdaterService.isAndroid
+              ? 'Android 패키지 설치 화면을 열었습니다. 안내에 따라 업데이트를 완료하세요.'
+              : '다운로드한 업데이트 패키지를 열었습니다.';
+          _installIsWarning = false;
+        case PackageInstallStatus.permissionRequired:
+          _installStatusMessage =
+              '설치 권한 필요: 방금 열린 Android 설정에서 "이 출처 허용(알 수 없는 앱 설치)"을 켠 뒤, 다시 [APK 바로 설치]를 눌러주세요.';
+          _installIsWarning = true;
+        case PackageInstallStatus.unsupported:
+        case PackageInstallStatus.failed:
+          _installStatusMessage = AutoUpdaterService.isAndroid
+              ? 'APK 설치 화면을 실행하지 못했습니다. [브라우저에서 열기]로 GitHub Releases에서 직접 다운로드해 설치해주세요.'
+              : '파일을 열지 못했습니다. 위 경로에서 직접 실행해주세요.';
+          _installIsWarning = true;
+      }
     });
   }
 
@@ -407,9 +448,63 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     '다운로드 완료: $_downloadedPath',
                     style: const TextStyle(color: Color(0xFF10B981), fontSize: 11),
                   ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _installing ? null : _installDownloadedPackage,
+                      icon: Icon(
+                        AutoUpdaterService.isAndroid
+                            ? Icons.install_mobile_rounded
+                            : Icons.folder_open_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        _installing
+                            ? '설치 화면 여는 중...'
+                            : AutoUpdaterService.isAndroid
+                                ? 'APK 바로 설치 (업데이트)'
+                                : '다운로드 패키지 열기',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_installStatusMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: (_installIsWarning
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF10B981))
+                          .withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (_installIsWarning
+                                ? const Color(0xFFF59E0B)
+                                : const Color(0xFF10B981))
+                            .withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Text(
+                      _installStatusMessage!,
+                      style: TextStyle(
+                        color: _installIsWarning
+                            ? const Color(0xFFFDE68A)
+                            : const Color(0xFFA7F3D0),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -425,7 +520,6 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                       icon: const Icon(Icons.link_rounded, size: 14),
                       label: const Text('릴리스 URL 복사', style: TextStyle(fontSize: 11)),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () =>
                           AutoUpdaterService.openLocation(upd.releasePageUrl),
@@ -434,6 +528,13 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     ),
                   ],
                 ),
+                if (AutoUpdaterService.isAndroid) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    '※ v3.3.0 이하(임시 서명) 버전이 설치된 경우 1회 기존 앱 삭제 후 새 APK를 설치해야 하며, v3.3.1부터는 고정 릴리스 서명으로 삭제 없이 바로 업데이트됩니다.',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                  ),
+                ],
               ],
             ],
           ),
