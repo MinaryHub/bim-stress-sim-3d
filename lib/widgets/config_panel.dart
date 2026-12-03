@@ -1,0 +1,1719 @@
+import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/dxf_importer.dart';
+import '../engine/ifc_importer.dart';
+import '../engine/mgt_importer.dart';
+import '../models/structural_models.dart';
+import 'viewport_3d.dart';
+
+/// Building geometry (uniform & variable spans/heights), DXF/IFC/MGT/BIMS import,
+/// KDS 41 gravity & lateral loads, Q4 shear walls, RFI pins, and 3D viewport controls.
+class BuildingConfigPanel extends StatelessWidget {
+  final BuildingConfig config;
+  final Viewport3DOptions viewOptions;
+  final ValueChanged<BuildingConfig> onConfigChanged;
+  final ValueChanged<Viewport3DOptions> onViewOptionsChanged;
+
+  const BuildingConfigPanel({
+    super.key,
+    required this.config,
+    required this.viewOptions,
+    required this.onConfigChanged,
+    required this.onViewOptionsChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        // 1. Model Presets + Real Blueprint/Model Importers (IFC 4.3 / DXF / .mgt / .bims)
+        _sectionCard(
+          title: '건축물 프리셋 및 도면·BIM 가져오기',
+          icon: Icons.apartment_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: BuildingPresets.all.map((preset) {
+                  final selected = preset.name == config.name;
+                  return ChoiceChip(
+                    label: Text(
+                      preset.name,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? const Color(0xFF0A0F1C)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: const Color(0xFF38BDF8),
+                    backgroundColor: const Color(0xFF172238),
+                    side: BorderSide(
+                      color: selected
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF283957),
+                    ),
+                    onSelected: (_) => onConfigChanged(preset),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  OutlinedButton.icon(
+                    style: _compactOutlineStyle,
+                    onPressed: () => _showIfcImportDialog(context),
+                    icon: const Icon(Icons.view_in_ar_rounded, size: 14),
+                    label: const Text('IFC 4.3', style: TextStyle(fontSize: 11)),
+                  ),
+                  OutlinedButton.icon(
+                    style: _compactOutlineStyle,
+                    onPressed: () => _showDxfImportDialog(context),
+                    icon: const Icon(Icons.grid_on_rounded, size: 14),
+                    label: const Text('DXF 도면', style: TextStyle(fontSize: 11)),
+                  ),
+                  OutlinedButton.icon(
+                    style: _compactOutlineStyle,
+                    onPressed: () => _showMgtImportDialog(context),
+                    icon: const Icon(Icons.upload_file_rounded, size: 14),
+                    label: const Text('midas .mgt', style: TextStyle(fontSize: 11)),
+                  ),
+                  OutlinedButton.icon(
+                    style: _compactOutlineStyle,
+                    onPressed: () => _showJsonImportDialog(context),
+                    icon: const Icon(Icons.folder_open_rounded, size: 14),
+                    label: const Text('저장 .bims', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 2. KDS 41 Load Combination & 3D Visualization (including BMD / SFD)
+        _sectionCard(
+          title: 'KDS 41 하중조합 및 3D 다이어그램',
+          icon: Icons.layers_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _dropdownField<LoadCombinationType>(
+                label: '하중조합 (Load Combination)',
+                value: config.loadCombination,
+                items: LoadCombinationType.values
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(c.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(config.copyWith(loadCombination: v));
+                  }
+                },
+              ),
+              const SizedBox(height: 4),
+              Text(
+                config.loadCombination.description,
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+              ),
+              const SizedBox(height: 10),
+              _dropdownField<VisualizationMetric>(
+                label: '3D 컬러 컨투어 / 부재력도 (BMD·SFD)',
+                value: viewOptions.metric,
+                items: VisualizationMetric.values
+                    .map(
+                      (m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(m.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onViewOptionsChanged(viewOptions.copyWith(metric: v));
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  _togglePill(
+                    '슬래브 컨투어',
+                    viewOptions.showSlabs,
+                    (v) => onViewOptionsChanged(viewOptions.copyWith(showSlabs: v)),
+                  ),
+                  _togglePill(
+                    '변형도 오버레이',
+                    viewOptions.showDeformed,
+                    (v) => onViewOptionsChanged(viewOptions.copyWith(showDeformed: v)),
+                  ),
+                  _togglePill(
+                    '내부하중 표시',
+                    viewOptions.showPointLoads,
+                    (v) => onViewOptionsChanged(viewOptions.copyWith(showPointLoads: v)),
+                  ),
+                ],
+              ),
+              if (viewOptions.showDeformed && !viewOptions.metric.isDiagramMode) ...[
+                const SizedBox(height: 6),
+                _sliderRow(
+                  label: '변형 배율',
+                  valueLabel: '${viewOptions.deformationScale.toStringAsFixed(0)}x',
+                  value: viewOptions.deformationScale,
+                  min: 10,
+                  max: 250,
+                  divisions: 24,
+                  onChanged: (v) =>
+                      onViewOptionsChanged(viewOptions.copyWith(deformationScale: v)),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 3. Internal Loads (Floor + Point + Wall Line + Bay Patch Loads)
+        _sectionCard(
+          title: '내부 하중 (바닥 · 집중 · 선하중 · 구역)',
+          icon: Icons.arrow_downward_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _dropdownField<OccupancyType>(
+                label: '건축물 용도 (KDS 41 12 00)',
+                value: config.occupancy,
+                items: OccupancyType.values
+                    .map(
+                      (o) => DropdownMenuItem(
+                        value: o,
+                        child: Text(
+                          '${o.label} (${o.defaultLiveLoadKNm2.toStringAsFixed(1)} kN/m²)',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(
+                      config.copyWith(
+                        occupancy: v,
+                        liveLoadKNm2: v.defaultLiveLoadKNm2,
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _sliderRow(
+                label: '바닥 활하중 (LL)',
+                valueLabel: '${config.liveLoadKNm2.toStringAsFixed(1)} kN/m²',
+                value: config.liveLoadKNm2,
+                min: 0.5,
+                max: 15.0,
+                divisions: 29,
+                onChanged: (v) => onConfigChanged(config.copyWith(liveLoadKNm2: v)),
+              ),
+              _sliderRow(
+                label: '추가 고정하중 (마감·설비 SDL)',
+                valueLabel: '${config.sdlKNm2.toStringAsFixed(1)} kN/m²',
+                value: config.sdlKNm2,
+                min: 0.5,
+                max: 8.0,
+                divisions: 15,
+                onChanged: (v) => onConfigChanged(config.copyWith(sdlKNm2: v)),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '구조체 자중(Self-Weight) 자동 반영',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  Switch(
+                    value: config.includeSelfWeight,
+                    activeThumbColor: const Color(0xFF38BDF8),
+                    onChanged: (v) =>
+                        onConfigChanged(config.copyWith(includeSelfWeight: v)),
+                  ),
+                ],
+              ),
+              const Divider(height: 14, color: Color(0xFF24344F)),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  FilledButton.tonalIcon(
+                    style: _compactFilledStyle,
+                    onPressed: () => _showAddPointLoadDialog(context),
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 14),
+                    label: const Text('장비 집중', style: TextStyle(fontSize: 11)),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: _compactFilledStyle,
+                    onPressed: () => _showAddLineLoadDialog(context),
+                    icon: const Icon(Icons.linear_scale_rounded, size: 14),
+                    label: const Text('벽체 선하중', style: TextStyle(fontSize: 11)),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: _compactFilledStyle,
+                    onPressed: () => _showAddPatchLoadDialog(context),
+                    icon: const Icon(Icons.dashboard_customize_outlined, size: 14),
+                    label: const Text('구역 할증', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (config.pointLoads.isEmpty &&
+                  config.lineLoads.isEmpty &&
+                  config.patchLoads.isEmpty)
+                const Text(
+                  '특수 내부하중이 없습니다. 위 버튼으로 중량 장비, 조적벽 선하중, 전산실/기계실 구역하중을 추가하세요.',
+                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                ),
+              ...config.pointLoads.map(
+                (pl) => _specialLoadTile(
+                  color: pl.isLiveLoad
+                      ? const Color(0xFFFF4D6D)
+                      : const Color(0xFFFB923C),
+                  title: pl.label,
+                  subtitle:
+                      '집중 ${pl.floor}F • (${pl.xM.toStringAsFixed(1)}, ${pl.yM.toStringAsFixed(1)}m) • ${pl.loadKN.toStringAsFixed(0)} kN',
+                  onDelete: () => onConfigChanged(
+                    config.copyWith(
+                      pointLoads:
+                          config.pointLoads.where((e) => e.id != pl.id).toList(),
+                    ),
+                  ),
+                ),
+              ),
+              ...config.lineLoads.map(
+                (ll) => _specialLoadTile(
+                  color: const Color(0xFFF59E0B),
+                  title: ll.label,
+                  subtitle:
+                      '선하중 ${ll.floor}F • L=${ll.lengthM.toStringAsFixed(1)}m • ${ll.loadKNm.toStringAsFixed(1)} kN/m',
+                  onDelete: () => onConfigChanged(
+                    config.copyWith(
+                      lineLoads:
+                          config.lineLoads.where((e) => e.id != ll.id).toList(),
+                    ),
+                  ),
+                ),
+              ),
+              ...config.patchLoads.map(
+                (pa) => _specialLoadTile(
+                  color: const Color(0xFFC084FC),
+                  title: pa.label,
+                  subtitle:
+                      '구역 ${pa.floor}F • Bay(${pa.bayX + 1},${pa.bayY + 1}) • +${pa.extraLoadKNm2.toStringAsFixed(1)} kN/m²',
+                  onDelete: () => onConfigChanged(
+                    config.copyWith(
+                      patchLoads:
+                          config.patchLoads.where((e) => e.id != pa.id).toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 3b. Phase 3: Seismic/Wind Lateral, P-Delta, Core Shear Walls (Q4 Shell) & 3D RFI
+        _sectionCard(
+          title: '지진·풍 횡하중 · P-Delta · 코어 전단벽 · RFI',
+          icon: Icons.waves_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _sliderRow(
+                label: '지진구역계수 (KDS 41 S)',
+                valueLabel: '${config.lateralConfig.seismicZoneFactor.toStringAsFixed(2)} g',
+                value: config.lateralConfig.seismicZoneFactor,
+                min: 0.14,
+                max: 0.28,
+                divisions: 14,
+                onChanged: (v) => onConfigChanged(
+                  config.copyWith(
+                    lateralConfig:
+                        config.lateralConfig.copyWith(seismicZoneFactor: v),
+                  ),
+                ),
+              ),
+              _sliderRow(
+                label: '반응수정계수 (R)',
+                valueLabel: config.lateralConfig.responseModR.toStringAsFixed(1),
+                value: config.lateralConfig.responseModR,
+                min: 3.0,
+                max: 8.0,
+                divisions: 10,
+                onChanged: (v) => onConfigChanged(
+                  config.copyWith(
+                    lateralConfig: config.lateralConfig.copyWith(responseModR: v),
+                  ),
+                ),
+              ),
+              _sliderRow(
+                label: '기본풍속 (V0, 서울 26~부산 40)',
+                valueLabel: '${config.lateralConfig.basicWindSpeedMs.toStringAsFixed(0)} m/s',
+                value: config.lateralConfig.basicWindSpeedMs,
+                min: 22,
+                max: 44,
+                divisions: 22,
+                onChanged: (v) => onConfigChanged(
+                  config.copyWith(
+                    lateralConfig:
+                        config.lateralConfig.copyWith(basicWindSpeedMs: v),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'P-Delta 2차 기하비선형 효과 반영',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  Switch(
+                    value: config.lateralConfig.enablePDelta,
+                    activeThumbColor: const Color(0xFF38BDF8),
+                    onChanged: (v) => onConfigChanged(
+                      config.copyWith(
+                        lateralConfig:
+                            config.lateralConfig.copyWith(enablePDelta: v),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 14, color: Color(0xFF24344F)),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  FilledButton.tonalIcon(
+                    style: _compactFilledStyle,
+                    onPressed: () {
+                      final nextIdx = config.shearWalls.length + 1;
+                      final isY = nextIdx.isEven;
+                      final newWall = ShearWallSpec(
+                        id: 'SW-$nextIdx',
+                        label: isY ? '코어 전단벽 (Y)' : '코어 전단벽 (X)',
+                        axis: isY ? WallAxis.alongY : WallAxis.alongX,
+                        gridLineIndex:
+                            isY ? (config.baysX ~/ 2) : (config.baysY ~/ 2),
+                        bayIndex: isY
+                            ? (config.baysY ~/ 2).clamp(0, config.baysY - 1)
+                            : (config.baysX ~/ 2).clamp(0, config.baysX - 1),
+                        fromFloor: 1,
+                        toFloor: config.stories,
+                        thicknessMm: 300,
+                      );
+                      onConfigChanged(
+                        config.copyWith(
+                          shearWalls: [...config.shearWalls, newWall],
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.view_column_rounded, size: 14),
+                    label: const Text('전단벽 추가', style: TextStyle(fontSize: 11)),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: _compactFilledStyle,
+                    onPressed: () => _showAddRfiDialog(context),
+                    icon: const Icon(Icons.flag_outlined, size: 14),
+                    label: const Text('3D RFI 핀', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ...config.shearWalls.map(
+                (w) => _specialLoadTile(
+                  color: const Color(0xFF38BDF8),
+                  title: '${w.label} (${w.thicknessMm.toStringAsFixed(0)}mm)',
+                  subtitle:
+                      'Q4 Shell • ${w.fromFloor}F~${w.toFloor}F • Grid ${w.gridLineIndex + 1}, Bay ${w.bayIndex + 1}',
+                  onDelete: () => onConfigChanged(
+                    config.copyWith(
+                      shearWalls:
+                          config.shearWalls.where((e) => e.id != w.id).toList(),
+                    ),
+                  ),
+                ),
+              ),
+              ...config.rfiPins.map(
+                (r) => _specialLoadTile(
+                  color: r.resolved
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFFFACC15),
+                  title: '${r.id}: ${r.title}',
+                  subtitle:
+                      '${r.floor}F • (${r.xM.toStringAsFixed(1)}, ${r.yM.toStringAsFixed(1)}m) • ${r.resolved ? "해결됨" : "검토중"}',
+                  onDelete: () => onConfigChanged(
+                    config.copyWith(
+                      rfiPins:
+                          config.rfiPins.where((e) => e.id != r.id).toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 4. Geometry (Uniform + Variable Spans/Story Heights) & Section/Material
+        _sectionCard(
+          title: '골조 형상(가변 경간) · 단면 · KDS 재료',
+          icon: Icons.architecture_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      config.hasVariableSpans
+                          ? '가변 스팬/층고 적용 중 (${config.baysX}×${config.baysY}, ${config.stories}F)'
+                          : '균일 그리드 (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  OutlinedButton.icon(
+                    style: _compactOutlineStyle,
+                    onPressed: () => _showVariableGridDialog(context),
+                    icon: const Icon(Icons.edit_note_rounded, size: 14),
+                    label: const Text('개별 스팬·층고', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _sliderRow(
+                label: '지상 층수 (Stories)',
+                valueLabel: '${config.stories}층 (${config.totalHeightZ.toStringAsFixed(1)}m)',
+                value: config.stories.toDouble(),
+                min: 1,
+                max: 8,
+                divisions: 7,
+                onChanged: (v) =>
+                    onConfigChanged(config.copyWith(stories: v.round())),
+              ),
+              _sliderRow(
+                label: 'X 방향 경간 수',
+                valueLabel:
+                    '${config.baysX}경간 (${config.totalWidthX.toStringAsFixed(1)}m)',
+                value: config.baysX.toDouble(),
+                min: 1,
+                max: 5,
+                divisions: 4,
+                onChanged: (v) =>
+                    onConfigChanged(config.copyWith(baysX: v.round())),
+              ),
+              _sliderRow(
+                label: 'Y 방향 경간 수',
+                valueLabel:
+                    '${config.baysY}경간 (${config.totalDepthY.toStringAsFixed(1)}m)',
+                value: config.baysY.toDouble(),
+                min: 1,
+                max: 4,
+                divisions: 3,
+                onChanged: (v) =>
+                    onConfigChanged(config.copyWith(baysY: v.round())),
+              ),
+              _sliderRow(
+                label: '기준 X 스팬 (일괄)',
+                valueLabel: '${config.spanXM.toStringAsFixed(1)} m',
+                value: config.spanXM,
+                min: 4.0,
+                max: 12.0,
+                divisions: 16,
+                onChanged: (v) => onConfigChanged(config.copyWith(spanXM: v)),
+              ),
+              _sliderRow(
+                label: '기준 Y 스팬 (일괄)',
+                valueLabel: '${config.spanYM.toStringAsFixed(1)} m',
+                value: config.spanYM,
+                min: 4.0,
+                max: 12.0,
+                divisions: 16,
+                onChanged: (v) => onConfigChanged(config.copyWith(spanYM: v)),
+              ),
+              _sliderRow(
+                label: '슬래브 두께 (펀칭전단 영향)',
+                valueLabel: '${config.slabThicknessMm.toStringAsFixed(0)} mm',
+                value: config.slabThicknessMm,
+                min: 120,
+                max: 300,
+                divisions: 18,
+                onChanged: (v) =>
+                    onConfigChanged(config.copyWith(slabThicknessMm: v)),
+              ),
+              if (!config.material.isSteel)
+                _sliderRow(
+                  label: 'RC 철근비 (SD400 ρ)',
+                  valueLabel: '${(config.rcRebarRatio * 100).toStringAsFixed(2)}%',
+                  value: config.rcRebarRatio,
+                  min: 0.008,
+                  max: 0.030,
+                  divisions: 22,
+                  onChanged: (v) =>
+                      onConfigChanged(config.copyWith(rcRebarRatio: v)),
+                ),
+              const SizedBox(height: 8),
+              _dropdownField<MaterialSpec>(
+                label: '구조 재료 (KS DB)',
+                value: config.material,
+                items: MaterialSpec.catalog
+                    .map(
+                      (m) => DropdownMenuItem(
+                        value: m,
+                        child: Text(m.name, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(
+                      config.copyWith(
+                        material: v,
+                        system: v.isSteel
+                            ? StructuralSystem.steel
+                            : StructuralSystem.rc,
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _dropdownField<SectionSpec>(
+                label: '기본 기둥 단면 (Column)',
+                value: config.columnSection,
+                items: SectionSpec.columnCatalog
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(config.copyWith(columnSection: v));
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _dropdownField<SectionSpec>(
+                label: '기본 X-거더 단면 (Beam-X)',
+                value: config.beamXSection,
+                items: SectionSpec.beamCatalog
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(config.copyWith(beamXSection: v));
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _dropdownField<SectionSpec>(
+                label: '기본 Y-보 단면 (Beam-Y)',
+                value: config.beamYSection,
+                items: SectionSpec.beamCatalog
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s.label, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(config.copyWith(beamYSection: v));
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _dropdownField<SupportType>(
+                label: '기초 지점 경계조건',
+                value: config.supportType,
+                items: SupportType.values
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    onConfigChanged(config.copyWith(supportType: v));
+                  }
+                },
+              ),
+              if (config.memberOverrides.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '개별 편집 부재: ${config.memberOverrides.length}개 적용 중',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      onPressed: () =>
+                          onConfigChanged(config.copyWith(memberOverrides: const {})),
+                      child: const Text(
+                        '모두 초기화',
+                        style: TextStyle(fontSize: 11, color: Color(0xFFF87171)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static final ButtonStyle _compactOutlineStyle = OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    visualDensity: VisualDensity.compact,
+    side: const BorderSide(color: Color(0xFF2E4266)),
+    foregroundColor: const Color(0xFFCBD5E1),
+  );
+
+  static final ButtonStyle _compactFilledStyle = FilledButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    visualDensity: VisualDensity.compact,
+  );
+
+  Widget _specialLoadTile({
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onDelete,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1627),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF23324D)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 26,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFF87171)),
+            onPressed: onDelete,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showVariableGridDialog(BuildContext context) async {
+    final xCtrl = TextEditingController(
+      text: config.spansX.map((e) => e.toStringAsFixed(1)).join(', '),
+    );
+    final yCtrl = TextEditingController(
+      text: config.spansY.map((e) => e.toStringAsFixed(1)).join(', '),
+    );
+    final zCtrl = TextEditingController(
+      text: config.storyHeights.map((e) => e.toStringAsFixed(1)).join(', '),
+    );
+
+    List<double>? parseList(String raw, double minV, double maxV, int maxCount) {
+      final parts = raw
+          .split(RegExp(r'[,\s]+'))
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+      if (parts.isEmpty) return null;
+      final out = <double>[];
+      for (final p in parts.take(maxCount)) {
+        final v = double.tryParse(p);
+        if (v == null || v < minV || v > maxV) return null;
+        out.add(v);
+      }
+      return out;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D33),
+        title: const Text(
+          '비정형 가변 스팬 · 층고 개별 편집',
+          style: TextStyle(color: Colors.white, fontSize: 15.5),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                '쉼표(,)로 구분해 경간별·층별 치수(m)를 입력하세요. (예: 1층 로비 5.4m, 기준층 3.9m)',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: xCtrl,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'X 방향 경간 스팬들 (m, 최대 6경간)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: yCtrl,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Y 방향 경간 스팬들 (m, 최대 5경간)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: zCtrl,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: '1F → NF 층고 목록 (m, 최대 10층)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('적용 및 재해석'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true) {
+      final sx = parseList(xCtrl.text, 2.5, 16.0, 6);
+      final sy = parseList(yCtrl.text, 2.5, 16.0, 5);
+      final sz = parseList(zCtrl.text, 2.5, 8.0, 10);
+      if (sx != null && sy != null && sz != null) {
+        onConfigChanged(
+          config.copyWith(
+            spansX: sx,
+            spansY: sy,
+            storyHeights: sz,
+            memberOverrides: const {},
+          ),
+        );
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('입력 형식이 올바르지 않습니다. 숫자(m)를 쉼표로 구분해 주세요.')),
+        );
+      }
+    }
+    xCtrl.dispose();
+    yCtrl.dispose();
+    zCtrl.dispose();
+  }
+
+  Future<void> _showDxfImportDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D33),
+        title: const Text(
+          '2D CAD 설계도 (.dxf) 구조 그리드 불러오기',
+          style: TextStyle(color: Colors.white, fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'ASCII DXF 도면 내용을 붙여넣거나, 내장 한국 건축구조 평면도 샘플(mm 단위 부등경간)을 바로 불러올 수 있습니다.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ctrl.text = DxfPlanImporter.sampleKoreanBlueprintDxf,
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
+                label: const Text('샘플 한국 구조평면도 DXF 채우기 (7.2 / 9.0 / 7.2m)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ctrl,
+                maxLines: 7,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                ),
+                decoration: const InputDecoration(
+                  hintText: '0\nSECTION\n2\nENTITIES...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('DXF 파싱 및 3D 생성'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (text != null && text.trim().isNotEmpty) {
+      try {
+        final dxf = DxfPlanImporter.parseAsciiDxf(text);
+        onConfigChanged(DxfPlanImporter.applyToConfig(config, dxf));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(dxf.summary)));
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('DXF 파싱 오류: $e')));
+        }
+      }
+    }
+  }
+
+  Future<void> _showIfcImportDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D33),
+        title: const Text(
+          'openBIM IFC 4.3 STEP (.ifc) 불러오기',
+          style: TextStyle(color: Colors.white, fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 430,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Revit/Archicad/Tekla에서 내보낸 IFC 4 / IFC 4.3 STEP 텍스트를 붙여넣으면 층고·그리드·코어 전단벽을 자동 추출합니다.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => ctrl.text = Ifc43Importer.sampleKoreanIfc43,
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
+                label: const Text('샘플 강남 업무빌딩 IFC 4.3 채우기 (5F + 코어벽)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ctrl,
+                maxLines: 7,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'ISO-10303-21;\nHEADER;\nFILE_SCHEMA((\'IFC4X3_ADD2\'));...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('IFC 파싱 및 3D 모델링'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (text != null && text.trim().isNotEmpty) {
+      try {
+        final imported = Ifc43Importer.parseStep(text, fallback: config);
+        onConfigChanged(imported.config);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(imported.summary)));
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('IFC 파싱 오류: $e')));
+        }
+      }
+    }
+  }
+
+  Future<void> _showAddRfiDialog(BuildContext context) async {
+    final titleCtrl = TextEditingController(text: '보-기둥 접합부 단면 검토 요청');
+    int floor = (config.stories / 2).ceil().clamp(1, config.stories);
+    double xM = config.totalWidthX * 0.5;
+    double yM = config.totalDepthY * 0.5;
+
+    final added = await showDialog<RfiPinSpec>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF131D33),
+          title: const Text(
+            'ISO 19650 3D RFI 질의 핀 추가',
+            style: TextStyle(color: Colors.white, fontSize: 15),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: 'RFI 이슈 제목',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _sliderRow(
+                  label: '위치 층',
+                  valueLabel: '${floor}F',
+                  value: floor.toDouble(),
+                  min: 1,
+                  max: config.stories.toDouble(),
+                  divisions: config.stories > 1 ? config.stories - 1 : 1,
+                  onChanged: (v) => setModalState(() => floor = v.round()),
+                ),
+                _sliderRow(
+                  label: 'X 좌표',
+                  valueLabel: '${xM.toStringAsFixed(1)} m',
+                  value: xM,
+                  min: 0,
+                  max: config.totalWidthX,
+                  divisions: 20,
+                  onChanged: (v) => setModalState(() => xM = v),
+                ),
+                _sliderRow(
+                  label: 'Y 좌표',
+                  valueLabel: '${yM.toStringAsFixed(1)} m',
+                  value: yM,
+                  min: 0,
+                  max: config.totalDepthY,
+                  divisions: 20,
+                  onChanged: (v) => setModalState(() => yM = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                RfiPinSpec(
+                  id: 'RFI-${(config.rfiPins.length + 1).toString().padLeft(2, '0')}',
+                  title: titleCtrl.text.trim().isEmpty
+                      ? '도면 정합성 질의'
+                      : titleCtrl.text.trim(),
+                  floor: floor,
+                  xM: xM,
+                  yM: yM,
+                ),
+              ),
+              child: const Text('3D 핀 등록'),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleCtrl.dispose();
+    if (added != null) {
+      onConfigChanged(config.copyWith(rfiPins: [...config.rfiPins, added]));
+    }
+  }
+
+  Future<void> _showMgtImportDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D33),
+        title: const Text(
+          'midas Gen (.mgt) 모델 가져오기',
+          style: TextStyle(color: Colors.white, fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'midas Gen에서 내보낸 .mgt 텍스트(*NODE, *MATERIAL, *SECTION, *CONSTRAINT)를 붙여넣으면 3D 골조와 물성을 자동 복원합니다.',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ctrl,
+                maxLines: 8,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                ),
+                decoration: const InputDecoration(
+                  hintText: '*NODE\n  1, 0.0, 0.0, 0.0\n...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('.mgt 불러오기'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (text != null && text.trim().isNotEmpty) {
+      try {
+        final imported = MidasMgtImporter.parse(text, fallback: config);
+        onConfigChanged(imported.config);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'midas .mgt 복원 완료 (절점 ${imported.parsedNodes}개, 요소 ${imported.parsedElements}개)',
+              ),
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('.mgt 파싱 오류: $e')));
+        }
+      }
+    }
+  }
+
+  Future<void> _showJsonImportDialog(BuildContext context) async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D33),
+        title: const Text(
+          '프로젝트 (.bims JSON) 불러오기',
+          style: TextStyle(color: Colors.white, fontSize: 15),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: ctrl,
+            maxLines: 8,
+            style: const TextStyle(
+              color: Colors.white,
+              fontFamily: 'monospace',
+              fontSize: 11,
+            ),
+            decoration: const InputDecoration(
+              hintText: '{ "schemaVersion": "2.0", ... }',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('불러오기'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (text != null && text.trim().isNotEmpty) {
+      try {
+        final map = jsonDecode(text) as Map<String, dynamic>;
+        final loaded = BuildingConfig.fromJson(map);
+        onConfigChanged(loaded);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('프로젝트 "${loaded.name}"을 불러왔습니다.')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('JSON 파싱 오류: $e')));
+        }
+      }
+    }
+  }
+
+  Future<void> _showAddPointLoadDialog(BuildContext context) async {
+    final nameCtrl = TextEditingController(text: '중량 장비 집중하중');
+    int floor = (config.stories / 2).ceil().clamp(1, config.stories);
+    double xM = config.totalWidthX * 0.5;
+    double yM = config.totalDepthY * 0.5;
+    double loadKN = 120.0;
+    bool isLive = true;
+
+    final added = await showDialog<PointLoadSpec>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF131D33),
+          title: const Text(
+            '내부 장비 집중하중 추가',
+            style: TextStyle(color: Colors.white, fontSize: 15.5),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: '장비 / 하중 명칭',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _sliderRow(
+                    label: '적용 층',
+                    valueLabel: '${floor}F',
+                    value: floor.toDouble(),
+                    min: 1,
+                    max: config.stories.toDouble(),
+                    divisions: config.stories > 1 ? config.stories - 1 : 1,
+                    onChanged: (v) => setModalState(() => floor = v.round()),
+                  ),
+                  _sliderRow(
+                    label: '하중 크기 (P)',
+                    valueLabel: '${loadKN.toStringAsFixed(0)} kN',
+                    value: loadKN,
+                    min: 20,
+                    max: 400,
+                    divisions: 38,
+                    onChanged: (v) => setModalState(() => loadKN = v),
+                  ),
+                  _sliderRow(
+                    label: 'X 좌표',
+                    valueLabel: '${xM.toStringAsFixed(1)} m',
+                    value: xM,
+                    min: 0,
+                    max: config.totalWidthX,
+                    divisions: 20,
+                    onChanged: (v) => setModalState(() => xM = v),
+                  ),
+                  _sliderRow(
+                    label: 'Y 좌표',
+                    valueLabel: '${yM.toStringAsFixed(1)} m',
+                    value: yM,
+                    min: 0,
+                    max: config.totalDepthY,
+                    divisions: 20,
+                    onChanged: (v) => setModalState(() => yM = v),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          isLive ? '활하중(LL, 계수 1.6)' : '고정장비(DL, 계수 1.2)',
+                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                      Switch(
+                        value: isLive,
+                        onChanged: (v) => setModalState(() => isLive = v),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                PointLoadSpec(
+                  id: 'PL-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                  label: nameCtrl.text.trim().isEmpty
+                      ? '장비 집중하중'
+                      : nameCtrl.text.trim(),
+                  floor: floor,
+                  xM: xM,
+                  yM: yM,
+                  loadKN: loadKN,
+                  isLiveLoad: isLive,
+                ),
+              ),
+              child: const Text('추가'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    if (added != null) {
+      onConfigChanged(config.copyWith(pointLoads: [...config.pointLoads, added]));
+    }
+  }
+
+  Future<void> _showAddLineLoadDialog(BuildContext context) async {
+    final nameCtrl = TextEditingController(text: '조적벽·칸막이 선하중');
+    int floor = (config.stories / 2).ceil().clamp(1, config.stories);
+    bool alongX = true;
+    double offsetFrac = 0.5;
+    double loadKNm = 15.0;
+
+    final added = await showDialog<LineLoadSpec>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF131D33),
+          title: const Text(
+            '벽체·칸막이 선하중(Line Load) 추가',
+            style: TextStyle(color: Colors.white, fontSize: 15),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: '벽체 / 선하중 명칭',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _sliderRow(
+                  label: '적용 층',
+                  valueLabel: '${floor}F',
+                  value: floor.toDouble(),
+                  min: 1,
+                  max: config.stories.toDouble(),
+                  divisions: config.stories > 1 ? config.stories - 1 : 1,
+                  onChanged: (v) => setModalState(() => floor = v.round()),
+                ),
+                _sliderRow(
+                  label: '선하중 크기 (w)',
+                  valueLabel: '${loadKNm.toStringAsFixed(1)} kN/m',
+                  value: loadKNm,
+                  min: 3,
+                  max: 45,
+                  divisions: 42,
+                  onChanged: (v) => setModalState(() => loadKNm = v),
+                ),
+                _sliderRow(
+                  label: alongX ? 'Y 위치 비율' : 'X 위치 비율',
+                  valueLabel: '${(offsetFrac * 100).toStringAsFixed(0)}%',
+                  value: offsetFrac,
+                  min: 0.0,
+                  max: 1.0,
+                  divisions: 10,
+                  onChanged: (v) => setModalState(() => offsetFrac = v),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      alongX ? '방향: X축 가로 벽체' : '방향: Y축 세로 벽체',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                    Switch(
+                      value: alongX,
+                      onChanged: (v) => setModalState(() => alongX = v),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            FilledButton(
+              onPressed: () {
+                final x1 = alongX ? 0.0 : config.totalWidthX * offsetFrac;
+                final y1 = alongX ? config.totalDepthY * offsetFrac : 0.0;
+                final x2 = alongX
+                    ? config.totalWidthX
+                    : config.totalWidthX * offsetFrac;
+                final y2 = alongX
+                    ? config.totalDepthY * offsetFrac
+                    : config.totalDepthY;
+                Navigator.pop(
+                  ctx,
+                  LineLoadSpec(
+                    id: 'LL-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                    label: nameCtrl.text.trim().isEmpty
+                        ? '벽체 선하중'
+                        : nameCtrl.text.trim(),
+                    floor: floor,
+                    x1M: x1,
+                    y1M: y1,
+                    x2M: x2,
+                    y2M: y2,
+                    loadKNm: loadKNm,
+                    isLiveLoad: false,
+                  ),
+                );
+              },
+              child: const Text('추가'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    if (added != null) {
+      onConfigChanged(config.copyWith(lineLoads: [...config.lineLoads, added]));
+    }
+  }
+
+  Future<void> _showAddPatchLoadDialog(BuildContext context) async {
+    final nameCtrl = TextEditingController(text: '기계실·서고 구역 할증');
+    int floor = (config.stories / 2).ceil().clamp(1, config.stories);
+    int bayX = 0;
+    int bayY = 0;
+    double extraQ = 4.0;
+
+    final added = await showDialog<PatchLoadSpec>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF131D33),
+          title: const Text(
+            '특정 구역(Bay) 부분 면하중 추가',
+            style: TextStyle(color: Colors.white, fontSize: 15),
+          ),
+          content: SizedBox(
+            width: 340,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: '구역 명칭',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _sliderRow(
+                  label: '적용 층',
+                  valueLabel: '${floor}F',
+                  value: floor.toDouble(),
+                  min: 1,
+                  max: config.stories.toDouble(),
+                  divisions: config.stories > 1 ? config.stories - 1 : 1,
+                  onChanged: (v) => setModalState(() => floor = v.round()),
+                ),
+                _sliderRow(
+                  label: 'X 경간 번호 (Bay X)',
+                  valueLabel: '${bayX + 1}번 경간',
+                  value: bayX.toDouble(),
+                  min: 0,
+                  max: (config.baysX - 1).toDouble(),
+                  divisions: config.baysX > 1 ? config.baysX - 1 : 1,
+                  onChanged: (v) => setModalState(() => bayX = v.round()),
+                ),
+                _sliderRow(
+                  label: 'Y 경간 번호 (Bay Y)',
+                  valueLabel: '${bayY + 1}번 경간',
+                  value: bayY.toDouble(),
+                  min: 0,
+                  max: (config.baysY - 1).toDouble(),
+                  divisions: config.baysY > 1 ? config.baysY - 1 : 1,
+                  onChanged: (v) => setModalState(() => bayY = v.round()),
+                ),
+                _sliderRow(
+                  label: '추가 활하중 할증',
+                  valueLabel: '+${extraQ.toStringAsFixed(1)} kN/m²',
+                  value: extraQ,
+                  min: 1.0,
+                  max: 12.0,
+                  divisions: 22,
+                  onChanged: (v) => setModalState(() => extraQ = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                PatchLoadSpec(
+                  id: 'PA-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                  label: nameCtrl.text.trim().isEmpty
+                      ? '구역 할증'
+                      : nameCtrl.text.trim(),
+                  floor: floor,
+                  bayX: bayX,
+                  bayY: bayY,
+                  extraLoadKNm2: extraQ,
+                  isLiveLoad: true,
+                ),
+              ),
+              child: const Text('추가'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    if (added != null) {
+      onConfigChanged(config.copyWith(patchLoads: [...config.patchLoads, added]));
+    }
+  }
+
+  Widget _sectionCard({
+    required String title,
+    required IconData icon,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111A2E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF1F2F4D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: const Color(0xFF38BDF8)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _dropdownField<T>({
+    required String label,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0C1322),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFF263858)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<T>(
+              value: value,
+              isExpanded: true,
+              isDense: true,
+              dropdownColor: const Color(0xFF142038),
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+              items: items,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sliderRow({
+    required String label,
+    required String valueLabel,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              valueLabel,
+              style: const TextStyle(
+                color: Color(0xFF38BDF8),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: const SliderThemeData(
+            trackHeight: 3,
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: RoundSliderOverlayShape(overlayRadius: 12),
+          ),
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions > 0 ? divisions : 1,
+            activeColor: const Color(0xFF38BDF8),
+            inactiveColor: const Color(0xFF23334F),
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _togglePill(String label, bool active, ValueChanged<bool> onChanged) {
+    return FilterChip(
+      label: Text(label, style: const TextStyle(fontSize: 11)),
+      selected: active,
+      selectedColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
+      checkmarkColor: const Color(0xFF38BDF8),
+      backgroundColor: const Color(0xFF0C1322),
+      side: BorderSide(
+        color: active ? const Color(0xFF38BDF8) : const Color(0xFF263858),
+      ),
+      labelStyle: TextStyle(
+        color: active ? const Color(0xFF7DD3FC) : const Color(0xFF94A3B8),
+      ),
+      visualDensity: VisualDensity.compact,
+      onSelected: onChanged,
+    );
+  }
+}

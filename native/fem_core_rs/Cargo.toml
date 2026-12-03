@@ -1,0 +1,14 @@
+[package]
+name = "fem_core_rs"
+version = "3.0.0"
+edition = "2021"
+description = "High-performance native Rust Banded Cholesky & Sparse CSR PCG FEM linear solver for BIM StressSim 3D"
+
+[lib]
+name = "fem_core_rs"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
