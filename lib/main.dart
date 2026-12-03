@@ -8,7 +8,12 @@ void main() {
 }
 
 class BimStressSimApp extends StatelessWidget {
-  const BimStressSimApp({super.key});
+  final bool enableAutoUpdateCheck;
+
+  const BimStressSimApp({
+    super.key,
+    this.enableAutoUpdateCheck = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,12 +33,15 @@ class BimStressSimApp extends StatelessWidget {
         cardColor: const Color(0xFF111A2E),
         fontFamilyFallback: const [
           'Noto Sans KR',
+          'Noto Serif CJK KR',
           'Malgun Gothic',
           'Apple SD Gothic Neo',
           'Roboto',
         ],
       ),
-      home: const SimulatorHomeScreen(),
+      home: SimulatorHomeScreen(
+        enableAutoUpdateCheckOnStart: enableAutoUpdateCheck,
+      ),
     );
   }
 }

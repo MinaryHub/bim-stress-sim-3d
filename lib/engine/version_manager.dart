@@ -1,0 +1,232 @@
+import 'dart:convert';
+
+import '../models/structural_models.dart';
+
+/// Semantic Version (SemVer) parser and comparator.
+class SemVer implements Comparable<SemVer> {
+  final int major;
+  final int minor;
+  final int patch;
+
+  const SemVer(this.major, this.minor, this.patch);
+
+  static SemVer parse(String raw) {
+    final clean = raw.trim().replaceFirst(RegExp(r'^[vV]'), '').split('+').first.split('-').first;
+    final parts = clean.split('.');
+    final maj = parts.isNotEmpty ? (int.tryParse(parts[0]) ?? 0) : 0;
+    final min = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    final pat = parts.length > 2 ? (int.tryParse(parts[2]) ?? 0) : 0;
+    return SemVer(maj, min, pat);
+  }
+
+  @override
+  int compareTo(SemVer other) {
+    if (major != other.major) return major.compareTo(other.major);
+    if (minor != other.minor) return minor.compareTo(other.minor);
+    return patch.compareTo(other.patch);
+  }
+
+  bool operator >(SemVer other) => compareTo(other) > 0;
+  bool operator <(SemVer other) => compareTo(other) < 0;
+  bool operator >=(SemVer other) => compareTo(other) >= 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SemVer &&
+      major == other.major &&
+      minor == other.minor &&
+      patch == other.patch;
+
+  @override
+  int get hashCode => Object.hash(major, minor, patch);
+
+  @override
+  String toString() => '$major.$minor.$patch';
+}
+
+class ChangelogEntry {
+  final String version;
+  final String date;
+  final String title;
+  final List<String> highlights;
+
+  const ChangelogEntry({
+    required this.version,
+    required this.date,
+    required this.title,
+    required this.highlights,
+  });
+}
+
+/// Central application version & changelog registry.
+class AppVersionInfo {
+  static const String appName = 'BIM StressSim 3D';
+  static const String currentVersion = '3.1.0';
+  static const int buildNumber = 4;
+  static const String githubOwner = 'knoxxr';
+  static const String githubRepo = 'bim-stress-sim-3d';
+
+  static SemVer get currentSemVer => SemVer.parse(currentVersion);
+  static String get displayVersion => 'v$currentVersion (Build $buildNumber)';
+  static String get latestReleaseApiUrl =>
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+  static String get releasesWebUrl =>
+      'https://github.com/$githubOwner/$githubRepo/releases';
+
+  static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v3.1.0',
+      date: '2026-12-03',
+      title: '자동 업데이트 · ISO 19650 버전관리 · 커스텀 앱 아이콘',
+      highlights: [
+        'GitHub Releases API 기반 자동 업데이트 확인 및 OS별 패키지 자동 다운로드',
+        'ISO 19650 CDE 상태(WIP S0 / Shared S3 / Published A1) 프로젝트 리비전(P01→C01) 관리·복원·비교',
+        'Windows(.ico), macOS(.appiconset), Linux, Android, Web 전 플랫폼 전용 3D 응력 앱 아이콘 적용',
+        '실제 실행 화면 고해상도 데스크톱/모바일 스크린샷(screenshots/) 추가',
+      ],
+    ),
+    ChangelogEntry(
+      version: 'v3.0.0',
+      date: '2026-12-03',
+      title: 'Phase 3 엔터프라이즈 — Rust FFI · Q4 전단벽 · 지진/풍 · IFC 4.3',
+      highlights: [
+        '네이티브 Rust FFI 고속 FEM 선형 솔버(Banded Cholesky & Sparse CSR PCG)',
+        '2D Q4 평면응력 쉘 코어 전단벽, KDS 41 17 00 지진(Ex/Ey)·풍(Wx) 및 P-Delta 2차 효과',
+        'openBIM IFC 4.3 STEP 파서, midas Gen NX REST API(MAPI-Key) 푸시, 3D RFI 질의 핀',
+      ],
+    ),
+    ChangelogEntry(
+      version: 'v2.0.0',
+      date: '2026-12-03',
+      title: 'Phase 1~2 실무 고도화 — KDS 41 코드체크 · BMD/SFD · DXF/MGT',
+      highlights: [
+        '비정형 가변 스팬·층고, 개별 부재 단면 교체, 2차 보 양단 힌지(End Release)',
+        'KDS 41 20 00 RC(휨·전단·P-M-M·장기처짐) / KDS 41 30 00 강구조(좌굴·LTB·PMM) 코드체크',
+        '3D 휨모멘트도(BMD)/전단력도(SFD), 2D DXF 파서, midas .mgt 양방향 연동, PDF/HTML 보고서',
+      ],
+    ),
+    ChangelogEntry(
+      version: 'v1.0.0',
+      date: '2026-12-02',
+      title: '초기 크로스플랫폼 3D 내부 하중 응력 시뮬레이터 출시',
+      highlights: [
+        'Windows · Linux · macOS · Android 단일 코드베이스 3D 공간 골조 FEM 시뮬레이터',
+        '4종 한국 건축 프리셋, 내부 장비 집중하중, 3D 응력 컨투어 및 BEP QA/QC Gate 1~3',
+      ],
+    ),
+  ];
+}
+
+/// ISO 19650 CDE container status for project model version control.
+enum Iso19650Status {
+  wip('S0', 'WIP (작업 중)'),
+  shared('S3', 'Shared (검토·공유)'),
+  published('A1', 'Published (승인·배포)');
+
+  final String code;
+  final String label;
+  const Iso19650Status(this.code, this.label);
+}
+
+/// Versioned snapshot of a BIM structural model aligned with ISO 19650 BEP Section 4.
+class ProjectRevision {
+  final String revisionCode; // P01, P02 (WIP/Shared), C01, C02 (Published)
+  final Iso19650Status status;
+  final DateTime timestamp;
+  final String author;
+  final String note;
+  final String modelName;
+  final double maxCodeRatio;
+  final double maxDeflectionMm;
+  final int overstressedCount;
+  final double concreteVolumeM3;
+  final double steelWeightTon;
+  final String configJson;
+
+  const ProjectRevision({
+    required this.revisionCode,
+    required this.status,
+    required this.timestamp,
+    required this.author,
+    required this.note,
+    required this.modelName,
+    required this.maxCodeRatio,
+    required this.maxDeflectionMm,
+    required this.overstressedCount,
+    required this.concreteVolumeM3,
+    required this.steelWeightTon,
+    required this.configJson,
+  });
+
+  /// ISO 19650 compliant file name preview for this revision.
+  String get isoFileName =>
+      'PRJ01-STR-BLDA-ZZ-AN-S-0001-${status.code}-$revisionCode.bims';
+
+  BuildingConfig decodeConfig() {
+    final map = jsonDecode(configJson) as Map<String, dynamic>;
+    return BuildingConfig.fromJson(map);
+  }
+
+  ProjectRevision copyWith({
+    String? revisionCode,
+    Iso19650Status? status,
+    String? note,
+  }) {
+    return ProjectRevision(
+      revisionCode: revisionCode ?? this.revisionCode,
+      status: status ?? this.status,
+      timestamp: timestamp,
+      author: author,
+      note: note ?? this.note,
+      modelName: modelName,
+      maxCodeRatio: maxCodeRatio,
+      maxDeflectionMm: maxDeflectionMm,
+      overstressedCount: overstressedCount,
+      concreteVolumeM3: concreteVolumeM3,
+      steelWeightTon: steelWeightTon,
+      configJson: configJson,
+    );
+  }
+}
+
+/// Manages in-memory & serializable ISO 19650 project model revision history.
+class ProjectRevisionManager {
+  static String nextRevisionCode(
+    List<ProjectRevision> existing,
+    Iso19650Status status,
+  ) {
+    final prefix = status == Iso19650Status.published ? 'C' : 'P';
+    int maxNum = 0;
+    for (final rev in existing) {
+      if (rev.revisionCode.startsWith(prefix)) {
+        final n = int.tryParse(rev.revisionCode.substring(1)) ?? 0;
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return '$prefix${(maxNum + 1).toString().padLeft(2, '0')}';
+  }
+
+  static ProjectRevision createRevision({
+    required List<ProjectRevision> existing,
+    required SimulationResult result,
+    required String note,
+    Iso19650Status status = Iso19650Status.wip,
+    String author = '구조엔지니어',
+  }) {
+    final code = nextRevisionCode(existing, status);
+    return ProjectRevision(
+      revisionCode: code,
+      status: status,
+      timestamp: DateTime.now(),
+      author: author,
+      note: note.trim().isEmpty ? '모델 스냅샷 저장' : note.trim(),
+      modelName: result.config.name,
+      maxCodeRatio: result.maxCodeRatio,
+      maxDeflectionMm: result.maxDeflectionMm,
+      overstressedCount: result.qaQc.overstressedMemberCount,
+      concreteVolumeM3: result.takeoff.concreteVolumeM3,
+      steelWeightTon: result.takeoff.steelWeightTon,
+      configJson: jsonEncode(result.config.toJson()),
+    );
+  }
+}

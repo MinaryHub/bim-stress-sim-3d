@@ -1,8 +1,34 @@
-# BIM StressSim 3D v3.0 — 엔터프라이즈 건축 구조 응력 시뮬레이터
+<p align="center">
+  <img src="assets/icon/app_icon.png" alt="BIM StressSim 3D Icon" width="120" />
+</p>
 
-**Windows · Linux · macOS · Android** 단일 코드베이스(Flutter + Rust FFI) 엔터프라이즈 크로스플랫폼 3D 건축 구조 해석 및 BIM 연동 플랫폼입니다.
+# BIM StressSim 3D v3.1 — 엔터프라이즈 건축 구조 응력 시뮬레이터
 
-## v3.0 Phase 3 완료 기능
+**Windows · Linux · macOS · Android · Web** 단일 코드베이스(Flutter + Rust FFI) 엔터프라이즈 크로스플랫폼 3D 건축 구조 해석 및 BIM 연동 플랫폼입니다.
+
+## 스크린샷 (Screenshots)
+
+| 데스크톱 3D 응력 컨투어 & KDS 41 검토 | 버전 관리 · GitHub 자동 업데이트 |
+| :---: | :---: |
+| ![Desktop 3D Stress Contour](screenshots/01_desktop_3d_stress_contour.png) | ![Version & Auto-Update Manager](screenshots/02_version_autoupdate_manager.png) |
+
+| 철골 H형강 프리셋 & KDS 41 30 00 LTB 검토 | Android 모바일 반응형 3D 뷰포트 |
+| :---: | :---: |
+| ![Steel KDS 41 Inspector](screenshots/03_desktop_steel_kds41_inspector.png) | ![Android Mobile 3D View](screenshots/04_android_mobile_3d_view.png) |
+
+## v3.1.0 신규 기능
+
+- **GitHub Releases 기반 자동 업데이트** (`lib/engine/auto_updater.dart`, `lib/engine/auto_updater_io.dart`)
+  - 앱 실행 시 비동기 백그라운드 최신 버전 확인 (`knoxxr/bim-stress-sim-3d` GitHub Releases API)
+  - 현재 OS(Windows `.zip` / macOS `.zip` / Linux `.tar.gz` / Android `.apk`) 전용 패키지 자동 매칭 및 실시간 진행률 스트리밍 다운로드
+  - 다운로드 폴더 및 릴리스 페이지 원클릭 열기 지원
+- **앱 버전 관리 & ISO 19650 프로젝트 모델 리비전 관리** (`lib/engine/version_manager.dart`, `lib/widgets/version_update_dialog.dart`)
+  - SemVer 비교·릴리스 변경 이력(`v1.0.0` ~ `v3.1.0`) 내장 뷰어
+  - ISO 19650 CDE 워크플로우 상태 관리 (`WIP S0` → `Shared S3` → `Published A1`), 리비전 코드 자동 증분(`P01` → `P02` / 공식 발행 `C01`), 스냅샷 원클릭 복원 및 표준 파일명 자동 생성
+- **크로스플랫폼 전용 앱 아이콘 적용** (`assets/icon/app_icon.png`)
+  - Windows(`.ico`), macOS(`.appiconset` 스쿼클), Linux(GTK 창 아이콘), Android(`mipmap-*`), Web(`favicon`/`PWA`) 및 인앱 UI 전체 반영
+
+## 핵심 구조 해석 & BIM 연동 기능 (v3.0+)
 
 - **Rust 네이티브 FFI 고속 FEM 솔버** (`native/fem_core_rs/`, `lib/engine/rust_ffi_solver.dart`)
   - 순수 Rust(`-O3`, LTO) Banded Cholesky SPD 및 Sparse CSR PCG 선형 솔버 (`cdylib`: `.so` / `.dll` / `.dylib`)
@@ -27,7 +53,7 @@
 # 1. Rust 네이티브 FFI 솔버 테스트 및 빌드
 cd native/fem_core_rs && cargo test && cargo build --release && cd ../..
 
-# 2. Flutter 정적 분석 및 전체 18개 검증 테스트
+# 2. Flutter 정적 분석 및 전체 21개 검증 테스트
 flutter analyze && flutter test
 
 # 3. Linux 릴리스 빌드 (+ Rust FFI .so 번들링)

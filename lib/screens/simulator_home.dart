@@ -1,14 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/auto_updater.dart';
 import '../engine/fem_solver.dart';
 import '../engine/stress_colormap.dart';
+import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import '../widgets/config_panel.dart';
 import '../widgets/results_panel.dart';
+import '../widgets/version_update_dialog.dart';
 import '../widgets/viewport_3d.dart';
 
 class SimulatorHomeScreen extends StatefulWidget {
-  const SimulatorHomeScreen({super.key});
+  final bool enableAutoUpdateCheckOnStart;
+
+  const SimulatorHomeScreen({
+    super.key,
+    this.enableAutoUpdateCheckOnStart = true,
+  });
 
   @override
   State<SimulatorHomeScreen> createState() => _SimulatorHomeScreenState();
@@ -26,11 +34,32 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   final List<BuildingConfig> _redoStack = [];
   BaselineSnapshot? _baseline;
 
+  // ISO 19650 Project Revision History & Auto-Updater state
+  final List<ProjectRevision> _revisions = [];
+  UpdateCheckResult? _latestUpdateCheck;
+
   @override
   void initState() {
     super.initState();
     _config = BuildingPresets.rcOffice5F;
     _result = StructuralFemSolver.solve(_config);
+    _revisions.add(
+      ProjectRevisionManager.createRevision(
+        existing: _revisions,
+        result: _result,
+        note: '초기 기준 모델 생성 (RC 5F 코어벽)',
+        status: Iso19650Status.wip,
+      ),
+    );
+    if (widget.enableAutoUpdateCheckOnStart) {
+      _checkUpdateQuietly();
+    }
+  }
+
+  Future<void> _checkUpdateQuietly() async {
+    final res = await AutoUpdaterService.checkForUpdate();
+    if (!mounted) return;
+    setState(() => _latestUpdateCheck = res);
   }
 
   void _updateConfig(BuildingConfig next, {bool recordUndo = true}) {
@@ -95,6 +124,63 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       const SnackBar(
         content: Text('현재 모델이 보강 전 기준안(Baseline)으로 저장되었습니다.'),
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _commitRevision(String note, Iso19650Status status) {
+    final rev = ProjectRevisionManager.createRevision(
+      existing: _revisions,
+      result: _result,
+      note: note,
+      status: status,
+    );
+    setState(() => _revisions.add(rev));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('리비전 ${rev.revisionCode} (${rev.status.code})가 저장되었습니다.'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _promoteRevision(ProjectRevision rev) {
+    final idx = _revisions.indexOf(rev);
+    if (idx < 0) return;
+    final nextCode =
+        ProjectRevisionManager.nextRevisionCode(_revisions, Iso19650Status.published);
+    setState(() {
+      _revisions[idx] = rev.copyWith(
+        revisionCode: nextCode,
+        status: Iso19650Status.published,
+      );
+    });
+  }
+
+  void _restoreRevision(ProjectRevision rev) {
+    final restored = rev.decodeConfig();
+    _updateConfig(restored);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('리비전 ${rev.revisionCode} (${rev.note})로 복원했습니다.'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _openVersionDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => VersionUpdateDialog(
+        currentResult: _result,
+        revisions: _revisions,
+        initialUpdateResult: _latestUpdateCheck,
+        onCommitRevision: _commitRevision,
+        onRestoreRevision: _restoreRevision,
+        onPromoteRevision: _promoteRevision,
+        onUpdateChecked: (r) {
+          if (mounted) setState(() => _latestUpdateCheck = r);
+        },
       ),
     );
   }
@@ -164,6 +250,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
   PreferredSizeWidget _buildAppBar(bool isDesktop, bool isTablet) {
     final statusColor = StressColormap.statusColor(_result.maxCodeRatio);
+    final hasUpdate = _latestUpdateCheck?.hasUpdate == true;
+
     return AppBar(
       backgroundColor: const Color(0xFF0D1526),
       surfaceTintColor: Colors.transparent,
@@ -175,19 +263,24 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       titleSpacing: 14,
       title: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: const Color(0xFF38BDF8).withValues(alpha: 0.5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              'assets/icon/app_icon.png',
+              width: 30,
+              height: 30,
+              errorBuilder: (_, _, _) => Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.domain_rounded,
+                  color: Color(0xFF38BDF8),
+                  size: 18,
+                ),
               ),
-            ),
-            child: const Icon(
-              Icons.domain_rounded,
-              color: Color(0xFF38BDF8),
-              size: 18,
             ),
           ),
           const SizedBox(width: 10),
@@ -195,10 +288,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'BIM StressSim 3D v3.0',
+                Text(
+                  '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -228,6 +321,39 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           tooltip: '다시 실행 (Redo)',
           onPressed: _redoStack.isEmpty ? null : _redo,
           icon: const Icon(Icons.redo_rounded, size: 18),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              side: BorderSide(
+                color: hasUpdate
+                    ? const Color(0xFF38BDF8)
+                    : const Color(0xFF283B5E),
+              ),
+              foregroundColor:
+                  hasUpdate ? const Color(0xFF38BDF8) : const Color(0xFFCBD5E1),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: _openVersionDialog,
+            icon: Icon(
+              hasUpdate
+                  ? Icons.system_update_alt_rounded
+                  : Icons.history_rounded,
+              size: 14,
+            ),
+            label: Text(
+              isDesktop || isTablet
+                  ? (hasUpdate
+                      ? '업데이트 v${_latestUpdateCheck!.latestVersion}'
+                      : 'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})')
+                  : 'v${AppVersionInfo.currentVersion}',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
         ),
         if (_result.criticalMember != null)
           Padding(
