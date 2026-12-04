@@ -2,7 +2,7 @@
   <img src="assets/icon/app_icon.png" alt="BIM StressSim 3D Icon" width="120" />
 </p>
 
-# BIM StressSim 3D v3.3 — 엔터프라이즈 건축 구조 응력 시뮬레이터
+# BIM StressSim 3D v4.1 — 엔터프라이즈 건축 구조 응력 시뮬레이터
 
 **Windows · Linux · macOS · Android · Web** 단일 코드베이스(Flutter + Rust FFI) 엔터프라이즈 크로스플랫폼 3D 건축 구조 해석 및 BIM 연동 플랫폼입니다.
 
@@ -23,6 +23,21 @@
 | 특정 층 사물(중량·사이즈) 배치 & CAD 2D 평면도 | 정밀 3D X-Ray 투시 모드 (내부 사물 · `b0` 펀칭 링) |
 | :---: | :---: |
 | ![Object Placement & Threshold Proximity](screenshots/07_object_placement_threshold_desktop.png) | ![Desktop X-Ray Mode](screenshots/08_desktop_xray_mode.png) |
+
+## v4.1.0 신규 기능 — UX & Performance Update ([릴리스 노트](docs/release_notes_v4.1.0.md))
+
+- **Material 3 디자인 시스템 & 라이트/다크/시스템 테마** (`lib/theme/app_theme.dart`)
+  - 통합 색상·간격 토큰, 컴포넌트 테마 일괄 적용, `Ctrl+Shift+L` 테마 전환(워크스페이스 자동 저장)
+- **백그라운드 FEM 해석** (`lib/engine/analysis_pipeline.dart`)
+  - 골조 FEM·판요소·진동·임계치·쉬운 해석을 `compute()` Isolate에서 실행하고 요청을 병합(마지막 입력 우선) 처리, 실패 시 마지막 정상 모델로 자동 복구
+  - LC1~LC7 포락 및 장비 이동경로도 백그라운드에서 실행
+- **3D 뷰포트 성능·시각화** (`lib/widgets/viewport_3d.dart`)
+  - 카메라 전용 리페인트(드래그 중 위젯 재빌드 없음), Paint/TextPainter 캐시, `drawVertices` 구로 셰이딩 슬래브 히트맵
+  - 눈금형 컬러 범례(0.8 주의선·최대값 마커), 호버 툴팁·선택 글로우, 우클릭/Shift 드래그 화면 이동, 키보드 카메라 조작(`R`, `1`~`4`, `+`/`-`, 방향키)
+- **반응형 워크스페이스** (`lib/screens/simulator_home.dart`)
+  - 데스크톱 접이식 좌/우 패널(`Ctrl+B` / `Ctrl+Alt+B`)과 하단 상태 표시줄, 태블릿 결과 드로어, 모바일 360px 대응
+  - Undo/Redo 50단계, `F1` 단축키 도움말, 해석 중 진행 표시
+- **안정성**: 잘못된 프로젝트 JSON 방어, Rust 결과 NaN 시 Dart 솔버 자동 대체, 다이얼로그 컨트롤러 dispose 시점 오류 및 레이아웃 오버플로 수정
 
 ## 정밀 3D/2D 구조 시각화 엔진 (`정밀 3D` · `X-Ray 투시` · `해석선`)
 
@@ -93,7 +108,7 @@
 # 1. Rust 네이티브 FFI 솔버 테스트 및 빌드
 cd native/fem_core_rs && cargo test && cargo build --release && cd ../..
 
-# 2. Flutter 정적 분석 및 전체 21개 검증 테스트
+# 2. Flutter 정적 분석 및 전체 41개 검증 테스트
 flutter analyze && flutter test
 
 # 3. Linux 릴리스 빌드 (+ Rust FFI .so 번들링)

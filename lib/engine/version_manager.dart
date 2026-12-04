@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.0.0';
-  static const int buildNumber = 8;
+  static const String currentVersion = '4.1.0';
+  static const int buildNumber = 9;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,18 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.1.0',
+      date: '2026-12-04',
+      title: 'UX & Performance Update — Material 3 디자인 시스템 · 백그라운드 해석 · 반응형 워크스페이스',
+      highlights: [
+        'Material 3 디자인 시스템(라이트/다크/시스템 테마 전환), 통일된 색상 토큰·타이포그래피·카드/패널 스타일',
+        'FEM 재해석을 백그라운드 Isolate(compute)로 이전 — 슬라이더·제스처 중에도 UI 끊김 없음, 실패 시 마지막 정상 모델로 자동 복구',
+        '3D 뷰포트: 카메라 전용 리페인트(위젯 재빌드 제거), 구로 셰이딩 슬래브 히트맵, 호버 툴팁·선택 글로우, 눈금형 컬러 범례(0.8 주의선·최대값 마커)',
+        '반응형 워크스페이스: 데스크톱 접이식 좌/우 패널 + 하단 상태 표시줄, 태블릿 결과 드로어, 단축키(Ctrl+Z/Y, Ctrl+B, F1 도움말, R/1~4 카메라) 및 Undo 50단계',
+        '안정성: 잘못된 프로젝트 JSON 방어, Rust 해석 NaN 결과 시 Dart 솔버 자동 대체, 다이얼로그 컨트롤러 dispose 시점 오류·레이아웃 오버플로 수정',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.0.0',
       date: '2026-12-03',
