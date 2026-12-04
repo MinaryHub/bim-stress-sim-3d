@@ -1066,6 +1066,21 @@ class BuildingConfig {
         'placedObjects': placedObjects.map((e) => e.toJson()).toList(),
       };
 
+  /// Parses a list of span / story lengths [m] from untrusted JSON. Non-numeric,
+  /// non-finite or non-positive entries are dropped and lengths are clamped to a
+  /// sane range so the FEM mesh never sees empty grids, zero lengths or NaN.
+  static List<double> _sanitizeLengths(Object? raw, List<double> fallback) {
+    if (raw is! List) return List<double>.of(fallback);
+    final out = <double>[
+      for (final e in raw)
+        if (e is num && e.isFinite && e > 0) e.toDouble().clamp(0.5, 60.0),
+    ];
+    return out.isEmpty ? List<double>.of(fallback) : out;
+  }
+
+  static double _finiteOr(Object? raw, double fallback) =>
+      raw is num && raw.isFinite ? raw.toDouble() : fallback;
+
   factory BuildingConfig.fromJson(Map<String, dynamic> json) {
     final overridesList = (json['memberOverrides'] as List<dynamic>?) ?? [];
     final overridesMap = <String, MemberOverride>{};
@@ -1080,16 +1095,10 @@ class BuildingConfig {
         (e) => e.name == json['system'],
         orElse: () => StructuralSystem.rc,
       ),
-      spansX: ((json['spansX'] as List<dynamic>?) ?? [7.2, 7.2])
-          .map((e) => (e as num).toDouble())
-          .toList(),
-      spansY: ((json['spansY'] as List<dynamic>?) ?? [7.2, 7.2])
-          .map((e) => (e as num).toDouble())
-          .toList(),
-      storyHeights: ((json['storyHeights'] as List<dynamic>?) ?? [4.2, 3.9, 3.9])
-          .map((e) => (e as num).toDouble())
-          .toList(),
-      slabThicknessMm: ((json['slabThicknessMm'] as num?) ?? 180).toDouble(),
+      spansX: _sanitizeLengths(json['spansX'], const [7.2, 7.2]),
+      spansY: _sanitizeLengths(json['spansY'], const [7.2, 7.2]),
+      storyHeights: _sanitizeLengths(json['storyHeights'], const [4.2, 3.9, 3.9]),
+      slabThicknessMm: _finiteOr(json['slabThicknessMm'], 180).clamp(80.0, 1000.0),
       material: MaterialSpec.byCode((json['materialCode'] as String?) ?? 'CONC-C27'),
       columnSection: SectionSpec.columnByCode(
         (json['columnSectionCode'] as String?) ?? 'C-600x600',

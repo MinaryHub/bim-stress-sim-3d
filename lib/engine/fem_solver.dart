@@ -719,7 +719,9 @@ class StructuralFemSolver {
           totalDof,
           halfBandwidth,
         );
-        if (rustSol != null) {
+        // Guard against a native solve that "succeeds" but yields NaN/Inf
+        // (e.g. near-singular stiffness): fall back to the Dart Cholesky path.
+        if (rustSol != null && rustSol.every((v) => v.isFinite)) {
           usedEngine = RustFfiSolver.engineLabel;
           return rustSol;
         }

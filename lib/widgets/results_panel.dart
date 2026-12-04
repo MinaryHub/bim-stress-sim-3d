@@ -7,6 +7,7 @@ import '../engine/midas_api_client.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
 import '../theme/app_theme.dart';
+import 'deferred_dispose.dart';
 
 enum _ExportFormat { mgt, midasApi, htmlReport, csv, projectJson }
 
@@ -814,8 +815,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
         );
       }
     }
-    urlCtrl.dispose();
-    keyCtrl.dispose();
+    disposeAfterRouteExit([urlCtrl, keyCtrl]);
   }
 
   Widget _formatChip(_ExportFormat fmt, String label) {

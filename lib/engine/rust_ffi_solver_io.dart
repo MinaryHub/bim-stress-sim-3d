@@ -130,7 +130,6 @@ class RustFfiSolver {
         '$exeDir${sep}lib${sep}libfem_core_rs.so',
         '$exeDir${sep}libfem_core_rs.so',
         'native/fem_core_rs/target/release/libfem_core_rs.so',
-        '/home/antigravity/bim_stress_sim/native/fem_core_rs/target/release/libfem_core_rs.so',
         'libfem_core_rs.so',
       ];
     }

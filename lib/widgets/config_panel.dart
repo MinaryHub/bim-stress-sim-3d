@@ -7,6 +7,7 @@ import '../engine/mgt_importer.dart';
 import '../models/structural_models.dart';
 import 'viewport_3d.dart';
 import '../theme/app_theme.dart';
+import 'deferred_dispose.dart';
 
 /// Building geometry (uniform & variable spans/heights), DXF/IFC/MGT/BIMS import,
 /// KDS 41 gravity & lateral loads, Q4 shear walls, RFI pins, and 3D viewport controls.
@@ -883,9 +884,7 @@ class BuildingConfigPanel extends StatelessWidget {
         );
       }
     }
-    xCtrl.dispose();
-    yCtrl.dispose();
-    zCtrl.dispose();
+    disposeAfterRouteExit([xCtrl, yCtrl, zCtrl]);
   }
 
   Future<void> _showDxfImportDialog(BuildContext context) async {
@@ -941,7 +940,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ],
       ),
     );
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
 
     if (text != null && text.trim().isNotEmpty) {
       try {
@@ -1012,7 +1011,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ],
       ),
     );
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
 
     if (text != null && text.trim().isNotEmpty) {
       try {
@@ -1112,7 +1111,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ),
       ),
     );
-    titleCtrl.dispose();
+    disposeAfterRouteExit([titleCtrl]);
     if (added != null) {
       onConfigChanged(config.copyWith(rfiPins: [...config.rfiPins, added]));
     }
@@ -1163,7 +1162,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ],
       ),
     );
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
 
     if (text != null && text.trim().isNotEmpty) {
       try {
@@ -1222,7 +1221,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ],
       ),
     );
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
 
     if (text != null && text.trim().isNotEmpty) {
       try {
@@ -1354,7 +1353,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ),
       ),
     );
-    nameCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl]);
     if (added != null) {
       onConfigChanged(config.copyWith(pointLoads: [...config.pointLoads, added]));
     }
@@ -1469,7 +1468,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ),
       ),
     );
-    nameCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl]);
     if (added != null) {
       onConfigChanged(config.copyWith(lineLoads: [...config.lineLoads, added]));
     }
@@ -1568,7 +1567,7 @@ class BuildingConfigPanel extends StatelessWidget {
         ),
       ),
     );
-    nameCtrl.dispose();
+    disposeAfterRouteExit([nameCtrl]);
     if (added != null) {
       onConfigChanged(config.copyWith(patchLoads: [...config.patchLoads, added]));
     }

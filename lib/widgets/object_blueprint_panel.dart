@@ -12,6 +12,7 @@ import '../engine/pdf_blueprint_parser.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
 import '../theme/app_theme.dart';
+import 'deferred_dispose.dart';
 
 /// Unified "Blueprint Specs & 3D Object Placement Threshold Simulator" panel.
 /// Lets users:
@@ -269,7 +270,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         ),
       ),
     );
-    ctrl.dispose();
+    disposeAfterRouteExit([ctrl]);
   }
 
   @override
@@ -1836,5 +1837,9 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _FloorPlanBlueprintPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _FloorPlanBlueprintPainter oldDelegate) =>
+      !identical(oldDelegate.config, config) ||
+      !identical(oldDelegate.result, result) ||
+      oldDelegate.floor != floor ||
+      oldDelegate.activeObject != activeObject;
 }

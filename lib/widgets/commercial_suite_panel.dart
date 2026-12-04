@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/unit_converter.dart';
@@ -1416,6 +1417,14 @@ class _PlateFemMiniMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const pad = 16.0;
+    if (plate.totalWidthX <= 0 ||
+        plate.totalDepthY <= 0 ||
+        plate.nx <= 0 ||
+        plate.ny <= 0 ||
+        size.width <= pad * 2 ||
+        size.height <= pad * 2) {
+      return;
+    }
     final scale = math.min(
       (size.width - pad * 2) / plate.totalWidthX,
       (size.height - pad * 2) / plate.totalDepthY,
@@ -1491,5 +1500,8 @@ class _PlateFemMiniMapPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PlateFemMiniMapPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PlateFemMiniMapPainter oldDelegate) =>
+      !identical(oldDelegate.plate, plate) ||
+      !listEquals(oldDelegate.openings, openings) ||
+      !listEquals(oldDelegate.objects, objects);
 }
