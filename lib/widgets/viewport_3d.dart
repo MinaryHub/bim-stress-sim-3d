@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show VertexMode, Vertices;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +67,78 @@ class Viewport3DOptions {
       sectionCutXRatio: sectionCutXRatio ?? this.sectionCutXRatio,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Viewport3DOptions &&
+          other.metric == metric &&
+          other.renderStyle == renderStyle &&
+          other.showSlabs == showSlabs &&
+          other.showDeformed == showDeformed &&
+          other.deformationScale == deformationScale &&
+          other.showPointLoads == showPointLoads &&
+          other.showGridLabels == showGridLabels &&
+          other.floorFilter == floorFilter &&
+          other.sectionCutXRatio == sectionCutXRatio;
+
+  @override
+  int get hashCode => Object.hash(
+        metric,
+        renderStyle,
+        showSlabs,
+        showDeformed,
+        deformationScale,
+        showPointLoads,
+        showGridLabels,
+        floorFilter,
+        sectionCutXRatio,
+      );
+}
+
+/// Orbit camera state. Gestures mutate it directly and notify the painter,
+/// so rotating / zooming repaints only the canvas — no widget rebuilds.
+class _OrbitCamera extends ChangeNotifier {
+  static const double defaultYaw = -0.68;
+  static const double defaultPitch = 0.44;
+  static const double minZoom = 0.45;
+  static const double maxZoom = 3.2;
+
+  double yaw = defaultYaw;
+  double pitch = defaultPitch;
+  double zoom = 1.0;
+  Offset pan = Offset.zero;
+
+  void orbit(double dYaw, double dPitch) {
+    yaw += dYaw;
+    pitch = (pitch + dPitch).clamp(-1.35, 1.48);
+    notifyListeners();
+  }
+
+  void setZoom(double z) {
+    zoom = z.clamp(minZoom, maxZoom);
+    notifyListeners();
+  }
+
+  void panBy(Offset delta) {
+    pan += delta;
+    notifyListeners();
+  }
+
+  void preset(double y, double p) {
+    yaw = y;
+    pitch = p;
+    pan = Offset.zero;
+    notifyListeners();
+  }
+
+  void reset() {
+    yaw = defaultYaw;
+    pitch = defaultPitch;
+    zoom = 1.0;
+    pan = Offset.zero;
+    notifyListeners();
+  }
 }
 
 /// Interactive 3D CAD/CAE Structural Stress & BMD/SFD Viewport (Desktop Mouse + Mobile Touch).
@@ -82,6 +157,9 @@ class StructuralViewport3D extends StatefulWidget {
   final List<SlabOpening> openings;
   final MovingPathAnalysisResult? movingPathResult;
 
+  /// Shows a subtle "re-analysing" chip while a background solve runs.
+  final bool isAnalyzing;
+
   const StructuralViewport3D({
     super.key,
     required this.result,
@@ -96,6 +174,7 @@ class StructuralViewport3D extends StatefulWidget {
     this.onToggleImmersiveMode,
     this.openings = const [],
     this.movingPathResult,
+    this.isAnalyzing = false,
   });
 
   @override
@@ -104,14 +183,18 @@ class StructuralViewport3D extends StatefulWidget {
 
 class _StructuralViewport3DState extends State<StructuralViewport3D>
     with SingleTickerProviderStateMixin {
-  double _yaw = -0.68;
-  double _pitch = 0.44;
-  double _zoom = 1.0;
-  Offset _pan = Offset.zero;
+  final _OrbitCamera _camera = _OrbitCamera();
+  final FocusNode _focusNode = FocusNode(debugLabel: 'viewport3d');
+  final ValueNotifier<_HoverInfo?> _hover = ValueNotifier<_HoverInfo?>(null);
+
+  /// Hovered member id (changes only when the hovered member changes, so the
+  /// canvas repaints once per member instead of on every mouse move).
+  final ValueNotifier<int?> _hoverId = ValueNotifier<int?>(null);
 
   double _baseZoom = 1.0;
   Offset _lastFocal = Offset.zero;
   bool _animateDeform = false;
+  bool _mousePanActive = false;
   late final AnimationController _animCtrl;
 
   final List<_HitSegment> _hitSegments = [];
@@ -128,27 +211,24 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   @override
   void dispose() {
     _animCtrl.dispose();
+    _camera.dispose();
+    _focusNode.dispose();
+    _hover.dispose();
+    _hoverId.dispose();
     super.dispose();
   }
 
   void _setCameraPreset(double yaw, double pitch) {
     HapticFeedback.selectionClick();
-    setState(() {
-      _yaw = yaw;
-      _pitch = pitch;
-      _pan = Offset.zero;
-    });
+    _camera.preset(yaw, pitch);
   }
 
   void _resetCamera() {
     HapticFeedback.lightImpact();
-    setState(() {
-      _yaw = -0.68;
-      _pitch = 0.44;
-      _zoom = 1.0;
-      _pan = Offset.zero;
-    });
+    _camera.reset();
   }
+
+  void _zoomBy(double factor) => _camera.setZoom(_camera.zoom * factor);
 
   void _toggleAnimation() {
     HapticFeedback.selectionClick();
@@ -163,26 +243,91 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     });
   }
 
-  void _handleTap(TapUpDetails details, bool isCompact) {
-    final pos = details.localPosition;
-    int? bestId;
-    double bestDist = isCompact ? 26.0 : 18.0;
-    double bestDepth = double.infinity;
-
+  int? _pickMember(Offset pos, {required double maxDist}) {
+    // Nearest segment wins; among near-ties (within 4 px) prefer the member
+    // closest to the camera so foreground members are picked over hidden ones.
+    double bestDist = double.infinity;
     for (final seg in _hitSegments) {
       final d = _distPointToSegment(pos, seg.a, seg.b);
-      if (d < bestDist || (d < 10.0 && seg.depth < bestDepth)) {
-        if (d < bestDist) {
-          bestDist = d;
-          bestDepth = seg.depth;
-          bestId = seg.memberId;
-        }
+      if (d < bestDist) bestDist = d;
+    }
+    if (bestDist > maxDist) return null;
+    int? bestId;
+    double bestDepth = double.infinity;
+    for (final seg in _hitSegments) {
+      final d = _distPointToSegment(pos, seg.a, seg.b);
+      if (d <= bestDist + 4.0 && seg.depth < bestDepth) {
+        bestDepth = seg.depth;
+        bestId = seg.memberId;
       }
     }
+    return bestId;
+  }
+
+  void _handleTap(TapUpDetails details, bool isCompact) {
+    final bestId =
+        _pickMember(details.localPosition, maxDist: isCompact ? 26.0 : 18.0);
     if (bestId != null) {
       HapticFeedback.selectionClick();
     }
     widget.onSelectMember(bestId);
+  }
+
+  void _handleHover(PointerHoverEvent e) {
+    final id = _pickMember(e.localPosition, maxDist: 12.0);
+    _hoverId.value = id;
+    if (id == null) {
+      if (_hover.value != null) _hover.value = null;
+      return;
+    }
+    final m = widget.result.members.cast<MemberResult?>().firstWhere(
+          (x) => x?.id == id,
+          orElse: () => null,
+        );
+    if (m == null) return;
+    _hover.value = _HoverInfo(m, e.localPosition);
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final k = event.logicalKey;
+    final opts = widget.options;
+    if (k == LogicalKeyboardKey.keyR) {
+      _resetCamera();
+    } else if (k == LogicalKeyboardKey.digit1) {
+      _setCameraPreset(_OrbitCamera.defaultYaw, _OrbitCamera.defaultPitch);
+    } else if (k == LogicalKeyboardKey.digit2) {
+      _setCameraPreset(0.0, 0.05);
+    } else if (k == LogicalKeyboardKey.digit3) {
+      _setCameraPreset(-math.pi / 2, 0.05);
+    } else if (k == LogicalKeyboardKey.digit4) {
+      _setCameraPreset(0.0, 1.46);
+    } else if (k == LogicalKeyboardKey.equal ||
+        k == LogicalKeyboardKey.add ||
+        k == LogicalKeyboardKey.numpadAdd) {
+      _zoomBy(1.15);
+    } else if (k == LogicalKeyboardKey.minus ||
+        k == LogicalKeyboardKey.numpadSubtract) {
+      _zoomBy(0.87);
+    } else if (k == LogicalKeyboardKey.arrowLeft) {
+      _camera.orbit(-0.08, 0);
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      _camera.orbit(0.08, 0);
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      _camera.orbit(0, -0.06);
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      _camera.orbit(0, 0.06);
+    } else if (k == LogicalKeyboardKey.keyD) {
+      widget.onOptionsChanged(opts.copyWith(showDeformed: !opts.showDeformed));
+    } else if (k == LogicalKeyboardKey.escape) {
+      if (widget.selectedMemberId == null) return KeyEventResult.ignored;
+      widget.onSelectMember(null);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
   }
 
   void _showGestureGuide(BuildContext context) {
@@ -208,7 +353,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   Widget build(BuildContext context) {
     final res = widget.result;
     final cfg = res.config;
-    final isCompact = MediaQuery.of(context).size.width < 700;
+    final isCompact = MediaQuery.sizeOf(context).width < 700;
     final isImmersive = isCompact && widget.immersiveMode;
 
     final selectedMember = widget.selectedMemberId == null
@@ -218,162 +363,236 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               orElse: () => null,
             );
 
-    return Container(
+    final painter = _Structural3DPainter(
+      result: res,
+      options: widget.options,
+      camera: _camera,
+      selectedMemberId: widget.selectedMemberId,
+      deformAnim: _animCtrl,
+      animateDeform: _animateDeform,
+      hoverId: _hoverId,
+      hitSegmentsOut: _hitSegments,
+      openings: widget.openings,
+      movingPathResult: widget.movingPathResult,
+    );
+
+    return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(0.0, -0.15),
-          radius: 1.15,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
           colors: [
-            Color(0xFF121C30),
-            Color(0xFF0A0F1C),
+            Color(0xFF17243D),
+            Color(0xFF0E1628),
+            Color(0xFF080C17),
           ],
+          stops: [0.0, 0.55, 1.0],
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  setState(() {
-                    final factor = event.scrollDelta.dy > 0 ? 0.90 : 1.11;
-                    _zoom = (_zoom * factor).clamp(0.45, 3.2);
-                  });
-                }
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _handleTap(d, isCompact),
-                onDoubleTap: _resetCamera,
-                onScaleStart: (details) {
-                  _baseZoom = _zoom;
-                  _lastFocal = details.localFocalPoint;
-                },
-                onScaleUpdate: (details) {
-                  setState(() {
-                    final delta = details.localFocalPoint - _lastFocal;
-                    _lastFocal = details.localFocalPoint;
-                    if (details.pointerCount >= 2) {
-                      _zoom = (_baseZoom * details.scale).clamp(0.45, 3.2);
-                      _pan += delta;
-                    } else {
-                      _yaw += delta.dx * 0.0085;
-                      _pitch = (_pitch + delta.dy * 0.0075).clamp(-1.35, 1.48);
-                    }
-                  });
-                },
-                child: AnimatedBuilder(
-                  animation: _animCtrl,
-                  builder: (context, _) {
-                    final animFactor = _animateDeform
-                        ? (0.15 + 0.85 * Curves.easeInOutSine.transform(_animCtrl.value))
-                        : 1.0;
-                    return CustomPaint(
-                      painter: _Structural3DPainter(
-                        result: res,
-                        options: widget.options,
-                        yaw: _yaw,
-                        pitch: _pitch,
-                        zoom: _zoom,
-                        pan: _pan,
-                        selectedMemberId: widget.selectedMemberId,
-                        deformAnimFactor: animFactor,
-                        hitSegmentsOut: _hitSegments,
-                        openings: widget.openings,
-                        movingPathResult: widget.movingPathResult,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final vpWidth = constraints.maxWidth;
+          final narrow = vpWidth < 700;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Focus(
+                  focusNode: _focusNode,
+                  onKeyEvent: _handleKey,
+                  child: Listener(
+                    onPointerDown: (e) {
+                      if (!_focusNode.hasFocus) _focusNode.requestFocus();
+                      final secondary = e.kind == PointerDeviceKind.mouse &&
+                          (e.buttons & (kSecondaryMouseButton | kMiddleMouseButton)) != 0;
+                      _mousePanActive = secondary;
+                    },
+                    onPointerMove: (e) {
+                      if (_mousePanActive) _camera.panBy(e.delta);
+                    },
+                    onPointerUp: (_) => _mousePanActive = false,
+                    onPointerCancel: (_) => _mousePanActive = false,
+                    onPointerSignal: (event) {
+                      if (event is PointerScrollEvent) {
+                        _zoomBy(event.scrollDelta.dy > 0 ? 0.90 : 1.11);
+                      }
+                    },
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      onHover: isCompact ? null : _handleHover,
+                      onExit: (_) {
+                        _hover.value = null;
+                        _hoverId.value = null;
+                      },
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) => _handleTap(d, isCompact),
+                        onDoubleTap: _resetCamera,
+                        onScaleStart: (details) {
+                          _baseZoom = _camera.zoom;
+                          _lastFocal = details.localFocalPoint;
+                          _hover.value = null;
+                        },
+                        onScaleUpdate: (details) {
+                          final delta = details.localFocalPoint - _lastFocal;
+                          _lastFocal = details.localFocalPoint;
+                          final shiftPan = HardwareKeyboard.instance.isShiftPressed;
+                          if (details.pointerCount >= 2) {
+                            _camera.zoom =
+                                (_baseZoom * details.scale).clamp(
+                              _OrbitCamera.minZoom,
+                              _OrbitCamera.maxZoom,
+                            );
+                            _camera.panBy(delta);
+                          } else if (shiftPan) {
+                            _camera.panBy(delta);
+                          } else {
+                            _camera.orbit(delta.dx * 0.0085, delta.dy * 0.0075);
+                          }
+                        },
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: painter,
+                            size: Size.infinite,
+                          ),
+                        ),
                       ),
-                      size: Size.infinite,
+                    ),
+                  ),
+                ),
+              ),
+
+              if (!isCompact)
+                ValueListenableBuilder<_HoverInfo?>(
+                  valueListenable: _hover,
+                  builder: (context, info, _) {
+                    if (info == null || info.member.id == widget.selectedMemberId) {
+                      return const SizedBox.shrink();
+                    }
+                    final left = (info.position.dx + 16)
+                        .clamp(8.0, math.max(8.0, vpWidth - 230))
+                        .toDouble();
+                    final top = (info.position.dy + 14)
+                        .clamp(8.0, math.max(8.0, constraints.maxHeight - 70))
+                        .toDouble();
+                    return Positioned(
+                      left: left,
+                      top: top,
+                      child: IgnorePointer(child: _HoverCard(member: info.member)),
                     );
                   },
                 ),
-              ),
-            ),
-          ),
 
-          if (isImmersive)
-            Positioned(
-              top: 12,
-              right: 12,
-              child: SafeArea(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xE60E1729),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
-                      const SizedBox(width: 2),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF38BDF8),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: widget.onToggleImmersiveMode,
-                        icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
-                        label: const Text(
-                          '전체화면 종료',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                        ),
+              if (isImmersive)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: SafeArea(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE60E1729),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+                          const SizedBox(width: 2),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF38BDF8),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: widget.onToggleImmersiveMode,
+                            icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
+                            label: const Text(
+                              '전체화면 종료',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
 
-          if (!isImmersive) ...[
-            Positioned(
-              top: 10,
-              left: 12,
-              right: isCompact ? 12 : null,
-              child: _buildKpiHud(context, res, isCompact),
-            ),
+              if (!isImmersive) ...[
+                if (isCompact) ...[
+                  Positioned(
+                    top: 10,
+                    left: 12,
+                    right: 12,
+                    child: _buildKpiHud(context, res, isCompact),
+                  ),
+                  Positioned(
+                    top: 66,
+                    left: 12,
+                    right: 12,
+                    child: _buildMobileQuickViewBar(cfg),
+                  ),
+                  Positioned(
+                    top: 106,
+                    right: 12,
+                    child: _buildCameraControls(cfg),
+                  ),
+                ] else
+                  Positioned(
+                    top: 10,
+                    left: 12,
+                    right: 12,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.start,
+                      runSpacing: 8,
+                      spacing: 12,
+                      children: [
+                        _buildKpiHud(context, res, isCompact),
+                        _buildCameraControls(cfg),
+                      ],
+                    ),
+                  ),
 
-            if (isCompact)
-              Positioned(
-                top: 66,
-                left: 12,
-                right: 12,
-                child: _buildMobileQuickViewBar(cfg),
-              ),
+                if (widget.isAnalyzing)
+                  Positioned(
+                    top: isCompact ? 150 : null,
+                    bottom: isCompact ? null : 12,
+                    left: 0,
+                    right: 0,
+                    child: const IgnorePointer(
+                      child: Center(child: _AnalyzingChip()),
+                    ),
+                  ),
 
-            Positioned(
-              top: isCompact ? 106 : 12,
-              right: 12,
-              child: _buildCameraControls(cfg),
-            ),
+                if (selectedMember == null || (!isCompact && vpWidth >= 680))
+                  Positioned(
+                    bottom: 12,
+                    left: 12,
+                    child: _buildColorLegend(res, widget.options, narrow),
+                  ),
 
-            if (!isCompact || selectedMember == null)
-              Positioned(
-                bottom: 12,
-                left: 12,
-                child: _buildColorLegend(res, widget.options.metric, isCompact),
-              ),
+                if (isCompact && selectedMember != null)
+                  Positioned(
+                    bottom: 12,
+                    left: 12,
+                    right: 80,
+                    child: _buildMobileMemberDock(selectedMember),
+                  ),
 
-            if (isCompact && selectedMember != null)
-              Positioned(
-                bottom: 12,
-                left: 12,
-                right: 80,
-                child: _buildMobileMemberDock(selectedMember),
-              ),
-
-            if (!isCompact)
-              Positioned(
-                bottom: 12,
-                right: 12,
-                child: selectedMember != null
-                    ? _buildMemberInspectorCard(selectedMember, isCompact)
-                    : _buildViewportHintCard(isCompact),
-              ),
-          ],
-        ],
+                if (!isCompact && (selectedMember != null || vpWidth >= 900))
+                  Positioned(
+                    bottom: 12,
+                    right: 12,
+                    child: selectedMember != null
+                        ? _buildMemberInspectorCard(selectedMember, narrow)
+                        : _buildViewportHintCard(isCompact),
+                  ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -602,11 +821,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     if (isCompact) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: const Color(0xD90E1729),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF24344F)),
-        ),
+        decoration: _hudDecoration(),
         child: Row(
           children: [
             Container(
@@ -639,22 +854,27 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _kpiChip(
-                    'σ_comb',
-                    '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
-                    const Color(0xFF38BDF8),
-                  ),
-                  _kpiChip(
-                    '처짐',
-                    '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
-                    const Color(0xFFA78BFA),
-                  ),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _kpiChip(
+                      'σ_comb',
+                      '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
+                      const Color(0xFF38BDF8),
+                    ),
+                    const SizedBox(width: 14),
+                    _kpiChip(
+                      '처짐',
+                      '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                      const Color(0xFFA78BFA),
+                    ),
+                  ],
+                ),
               ),
             ),
             _iconBtn(
@@ -675,11 +895,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xD90E1729),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      decoration: _hudDecoration(),
       child: Wrap(
         spacing: 15,
         runSpacing: 6,
@@ -732,6 +948,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                 ? const Color(0xFFFB923C)
                 : const Color(0xFF94A3B8),
           ),
+          if (widget.options.showDeformed && !widget.options.metric.isDiagramMode)
+            _kpiChip(
+              '변형 배율',
+              '×${widget.options.deformationScale.toStringAsFixed(0)}',
+              const Color(0xFF34D399),
+            ),
         ],
       ),
     );
@@ -765,11 +987,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
       children: [
         Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: const Color(0xD90E1729),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
-          ),
+          decoration: _hudDecoration(),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -781,12 +999,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               _iconBtn(
                 Icons.zoom_in_rounded,
                 '확대',
-                () => setState(() => _zoom = (_zoom * 1.18).clamp(0.45, 3.2)),
+                () => _zoomBy(1.18),
               ),
               _iconBtn(
                 Icons.zoom_out_rounded,
                 '축소',
-                () => setState(() => _zoom = (_zoom * 0.85).clamp(0.45, 3.2)),
+                () => _zoomBy(0.85),
               ),
               _iconBtn(
                 _animateDeform ? Icons.pause_circle_outline : Icons.play_circle_outline,
@@ -806,11 +1024,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           children: [
             Container(
               padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: const Color(0xD90E1729),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF24344F)),
-              ),
+              decoration: _hudDecoration(),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: ViewportRenderStyle.values.map((st) {
@@ -858,11 +1072,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xD90E1729),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF24344F)),
-              ),
+              decoration: _hudDecoration(),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -951,10 +1161,11 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
   Widget _buildColorLegend(
     SimulationResult res,
-    VisualizationMetric metric,
-    bool isCompact,
+    Viewport3DOptions opts,
+    bool narrow,
   ) {
-    final barW = isCompact ? 176.0 : 210.0;
+    final metric = opts.metric;
+    final barW = narrow ? 180.0 : 236.0;
     final isRatioMetric = metric == VisualizationMetric.codeCheckRatio ||
         metric == VisualizationMetric.stressRatio;
 
@@ -968,59 +1179,147 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
       VisualizationMetric.bmd => math.max(res.maxMomentKNm, 20.0),
       VisualizationMetric.sfd => math.max(res.maxShearKN, 20.0),
     };
+    final actualMax = switch (metric) {
+      VisualizationMetric.codeCheckRatio => res.maxCodeRatio,
+      VisualizationMetric.stressRatio => res.maxStressRatio,
+      VisualizationMetric.combinedStress => res.maxCombinedStressMPa,
+      VisualizationMetric.vonMises => res.maxVonMisesMPa,
+      VisualizationMetric.deflection => res.maxDeflectionMm,
+      VisualizationMetric.bmd => res.maxMomentKNm,
+      VisualizationMetric.sfd => res.maxShearKN,
+    };
 
     String fmt(double frac) {
       final v = maxVal * frac;
-      return isRatioMetric ? v.toStringAsFixed(2) : v.toStringAsFixed(1);
+      return isRatioMetric ? v.toStringAsFixed(2) : v.toStringAsFixed(v >= 100 ? 0 : 1);
     }
 
+    final gradientColors = metric == VisualizationMetric.bmd
+        ? const [Color(0xFF38BDF8), Color(0xFFE879F9), Color(0xFFF43F5E)]
+        : metric == VisualizationMetric.sfd
+            ? const [Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFFEF4444)]
+            : StressColormap.stops;
+    final markerFrac =
+        maxVal <= 0 ? 0.0 : (actualMax / maxVal).clamp(0.0, 1.0).toDouble();
+    final markerColor = isRatioMetric
+        ? StressColormap.statusColor(actualMax)
+        : StressColormap.sample(markerFrac);
+
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xD90E1729),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      padding: EdgeInsets.fromLTRB(narrow ? 9 : 11, 8, narrow ? 9 : 11, 8),
+      decoration: _hudDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             width: barW,
-            child: Text(
-              metric.unit.isEmpty ? metric.label : '${metric.label} [${metric.unit}]',
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFFE2E8F0),
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    metric.unit.isEmpty
+                        ? metric.label
+                        : '${metric.label} [${metric.unit}]',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFE2E8F0),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: markerColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'max ${isRatioMetric ? actualMax.toStringAsFixed(2) : actualMax.toStringAsFixed(1)}',
+                    style: _legendStyle.copyWith(
+                      color: markerColor,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 5),
-          Container(
+          const SizedBox(height: 7),
+          SizedBox(
             width: barW,
-            height: 9,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(5),
-              gradient: LinearGradient(
-                colors: metric == VisualizationMetric.bmd
-                    ? const [Color(0xFF38BDF8), Color(0xFFE879F9), Color(0xFFF43F5E)]
-                    : metric == VisualizationMetric.sfd
-                        ? const [Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFFEF4444)]
-                        : StressColormap.stops,
-                stops: metric.isDiagramMode ? null : StressColormap.positions,
-              ),
+            height: 18,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 4,
+                  child: Container(
+                    height: 10,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: const Color(0x33FFFFFF), width: 0.6),
+                      gradient: LinearGradient(
+                        colors: gradientColors,
+                        stops: metric.isDiagramMode ? null : StressColormap.positions,
+                      ),
+                    ),
+                  ),
+                ),
+                // Tick marks every 25 %
+                for (final f in const [0.25, 0.5, 0.75])
+                  Positioned(
+                    left: barW * f - 0.5,
+                    top: 4,
+                    child: Container(width: 1, height: 10, color: const Color(0x66000000)),
+                  ),
+                // KDS caution (0.8) threshold for ratio metrics
+                if (isRatioMetric)
+                  Positioned(
+                    left: barW * 0.8 - 1,
+                    top: 1,
+                    child: Container(
+                      width: 2,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFDE68A),
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+                // Current maximum marker
+                Positioned(
+                  left: (barW * markerFrac - 5).clamp(-5.0, barW - 5),
+                  top: -3,
+                  child: Icon(
+                    Icons.arrow_drop_down_rounded,
+                    size: 12,
+                    color: markerColor,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           SizedBox(
             width: barW,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(fmt(0.0), style: _legendStyle),
+                if (!narrow) Text(fmt(0.25), style: _legendStyle),
                 Text(fmt(0.50), style: _legendStyle),
+                if (isRatioMetric)
+                  Text(
+                    '0.80',
+                    style: _legendStyle.copyWith(color: const Color(0xFFFDE68A)),
+                  )
+                else if (!narrow)
+                  Text(fmt(0.75), style: _legendStyle),
                 Text(
                   isRatioMetric ? '1.00+' : fmt(1.0),
                   style: _legendStyle.copyWith(
@@ -1031,10 +1330,45 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               ],
             ),
           ),
+          if (opts.showDeformed && !metric.isDiagramMode) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 16,
+                  height: 0,
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: Color(0x8894A3B8), width: 1.2),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '미변형 기준선 · 변형 ×${opts.deformationScale.toStringAsFixed(0)}',
+                  style: _legendStyle,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+
+  static BoxDecoration _hudDecoration({Color? borderColor}) => BoxDecoration(
+        color: const Color(0xE00E1729),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor ?? const Color(0xFF263856)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55000000),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
+      );
 
   static const _legendStyle = TextStyle(
     color: Color(0xFF94A3B8),
@@ -1046,11 +1380,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     if (isCompact) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xCC0E1729),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      decoration: _hudDecoration(),
       child: const Text(
         '드래그: 3D 회전 • 휠: 확대/축소 • 부재 클릭: KDS 41 상세검토 및 단면 직접 교체',
         style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
@@ -1253,6 +1583,116 @@ class _HitSegment {
   const _HitSegment(this.memberId, this.a, this.b, this.depth);
 }
 
+class _HoverInfo {
+  final MemberResult member;
+  final Offset position;
+  const _HoverInfo(this.member, this.position);
+}
+
+/// Compact desktop hover tooltip for a structural member.
+class _HoverCard extends StatelessWidget {
+  final MemberResult member;
+  const _HoverCard({required this.member});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StressColormap.statusColor(member.codeRatio);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 220),
+      padding: const EdgeInsets.fromLTRB(9, 6, 10, 7),
+      decoration: BoxDecoration(
+        color: const Color(0xF0101A2E),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: c.withValues(alpha: 0.7)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${member.tag} · ${member.section.code}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'KDS ${member.codeRatio.toStringAsFixed(3)} · M ${member.maxMomentKNm.toStringAsFixed(0)} kN·m · δ ${member.maxDeflectionMm.toStringAsFixed(1)} mm',
+            style: TextStyle(
+              color: c,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            '클릭하여 상세검토 · 단면 교체',
+            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnalyzingChip extends StatelessWidget {
+  const _AnalyzingChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xE60E1729),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x8038BDF8)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 11,
+            height: 11,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.6,
+              color: Color(0xFF38BDF8),
+            ),
+          ),
+          SizedBox(width: 8),
+          Text(
+            '백그라운드 FEM 재해석 중…',
+            style: TextStyle(
+              color: Color(0xFFBAE6FD),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProjectedPoint {
   final Offset screen;
   final double depth;
@@ -1268,34 +1708,47 @@ class _DrawCommand {
 class _Structural3DPainter extends CustomPainter {
   final SimulationResult result;
   final Viewport3DOptions options;
-  final double yaw;
-  final double pitch;
-  final double zoom;
-  final Offset pan;
+  final _OrbitCamera camera;
   final int? selectedMemberId;
-  final double deformAnimFactor;
+  final Animation<double> deformAnim;
+  final bool animateDeform;
+  final ValueListenable<int?> hoverId;
   final List<_HitSegment> hitSegmentsOut;
   final List<SlabOpening> openings;
   final MovingPathAnalysisResult? movingPathResult;
 
+  // Reused across every quad of every frame (avoids thousands of per-frame
+  // Paint / Path allocations while orbiting).
+  final Paint _fillPaint = Paint();
+  final Paint _strokePaint = Paint()..style = PaintingStyle.stroke;
+  final Path _quadPath = Path();
+
   _Structural3DPainter({
     required this.result,
     required this.options,
-    required this.yaw,
-    required this.pitch,
-    required this.zoom,
-    required this.pan,
+    required this.camera,
     required this.selectedMemberId,
-    required this.deformAnimFactor,
+    required this.deformAnim,
+    required this.animateDeform,
+    required this.hoverId,
     required this.hitSegmentsOut,
     this.openings = const [],
     this.movingPathResult,
-  });
+  }) : super(repaint: Listenable.merge([camera, deformAnim, hoverId]));
+
+  double get zoom => camera.zoom;
 
   @override
   void paint(Canvas canvas, Size size) {
     hitSegmentsOut.clear();
     if (size.width <= 1 || size.height <= 1) return;
+    final yaw = camera.yaw;
+    final pitch = camera.pitch;
+    final pan = camera.pan;
+    final deformAnimFactor = animateDeform
+        ? (0.15 + 0.85 * Curves.easeInOutSine.transform(deformAnim.value))
+        : 1.0;
+    final hoveredId = hoverId.value;
 
     final cfg = result.config;
     final gx = cfg.gridX;
@@ -1360,19 +1813,19 @@ class _Structural3DPainter extends CustomPainter {
       Color? stroke,
       double strokeWidth = 0.7,
     }) {
-      final path = Path()
+      final path = _quadPath
+        ..reset()
         ..moveTo(p0.dx, p0.dy)
         ..lineTo(p1.dx, p1.dy)
         ..lineTo(p2.dx, p2.dy)
         ..lineTo(p3.dx, p3.dy)
         ..close();
-      c.drawPath(path, Paint()..color = fill);
+      c.drawPath(path, _fillPaint..color = fill);
       if (stroke != null) {
         c.drawPath(
           path,
-          Paint()
+          _strokePaint
             ..color = stroke
-            ..style = PaintingStyle.stroke
             ..strokeWidth = strokeWidth,
         );
       }
@@ -1563,26 +2016,36 @@ class _Structural3DPainter extends CustomPainter {
                     ? 0.18
                     : (hasPatch ? 0.44 : 0.34)));
 
-        // Draw smooth 8x8 bilinear heatmap + Marching-Squares iso-stress contour lines + 3D edge thickness
+        // Smooth Gouraud-shaded heatmap (one drawVertices call per slab with
+        // per-vertex colors) + Marching-Squares iso-stress contour lines + 3D edge thickness
+        const stride = subN + 1;
+        final vPositions = Float32List(stride * stride * 2);
+        final vColors = Int32List(stride * stride);
+        final diagSlabColor =
+            const Color(0xFF1E293B).withValues(alpha: slabAlpha).toARGB32();
+        for (int iy = 0; iy <= subN; iy++) {
+          for (int ix = 0; ix <= subN; ix++) {
+            final k = iy * stride + ix;
+            final sp = ptGrid[iy][ix].screen;
+            vPositions[k * 2] = sp.dx;
+            vPositions[k * 2 + 1] = sp.dy;
+            vColors[k] = options.metric.isDiagramMode
+                ? diagSlabColor
+                : StressColormap.sample(valGrid[iy][ix])
+                    .withValues(alpha: slabAlpha)
+                    .toARGB32();
+          }
+        }
+        final slabVertices = Vertices.raw(
+          VertexMode.triangles,
+          vPositions,
+          colors: vColors,
+          indices: _slabGridIndices,
+        );
+
         commands.add(
           _DrawCommand(slabCenterDepth, (c) {
-            for (int iy = 0; iy < subN; iy++) {
-              for (int ix = 0; ix < subN; ix++) {
-                final p00 = ptGrid[iy][ix].screen;
-                final p10 = ptGrid[iy][ix + 1].screen;
-                final p11 = ptGrid[iy + 1][ix + 1].screen;
-                final p01 = ptGrid[iy + 1][ix].screen;
-                final avgR = 0.25 *
-                    (valGrid[iy][ix] +
-                        valGrid[iy][ix + 1] +
-                        valGrid[iy + 1][ix + 1] +
-                        valGrid[iy + 1][ix]);
-                final cellColor = options.metric.isDiagramMode
-                    ? const Color(0xFF1E293B).withValues(alpha: slabAlpha)
-                    : StressColormap.sample(avgR).withValues(alpha: slabAlpha);
-                drawQuad(c, p00, p10, p11, p01, cellColor);
-              }
-            }
+            c.drawVertices(slabVertices, BlendMode.dst, _vertexPaint);
 
             // Marching-Squares Iso-Stress Contour Lines (등응력선: 35%, 55%, 75%, 95%)
             if (!options.metric.isDiagramMode) {
@@ -1837,12 +2300,26 @@ class _Structural3DPainter extends CustomPainter {
           }
 
           if (isSelected) {
+            final haloPaint = Paint()
+              ..color = const Color(0xFF38BDF8).withValues(alpha: 0.35)
+              ..strokeWidth = strokeW + 13
+              ..strokeCap = StrokeCap.round
+              ..style = PaintingStyle.stroke
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+            _drawPolylineOrLine(c, deformedPts, p1.screen, p2.screen, haloPaint);
             final glowPaint = Paint()
-              ..color = Colors.white.withValues(alpha: 0.45)
-              ..strokeWidth = strokeW + 7.5
+              ..color = Colors.white.withValues(alpha: 0.55)
+              ..strokeWidth = strokeW + 6
               ..strokeCap = StrokeCap.round
               ..style = PaintingStyle.stroke;
             _drawPolylineOrLine(c, deformedPts, p1.screen, p2.screen, glowPaint);
+          } else if (m.id == hoveredId) {
+            final hoverPaint = Paint()
+              ..color = const Color(0xFF7DD3FC).withValues(alpha: 0.55)
+              ..strokeWidth = strokeW + 5
+              ..strokeCap = StrokeCap.round
+              ..style = PaintingStyle.stroke;
+            _drawPolylineOrLine(c, deformedPts, p1.screen, p2.screen, hoverPaint);
           }
 
           final memberAlpha = isXray ? (isSelected ? 0.92 : 0.36) : 0.96;
@@ -2026,7 +2503,7 @@ class _Structural3DPainter extends CustomPainter {
           continue;
         }
         final zTip = gz[ll.floor.clamp(1, cfg.stories)];
-        final arrowH = 1.25;
+        const arrowH = 1.25;
         final aTip = project(Vec3(ll.x1M, ll.y1M, zTip));
         final bTip = project(Vec3(ll.x2M, ll.y2M, zTip));
         final aTop = project(Vec3(ll.x1M, ll.y1M, zTip + arrowH));
@@ -2125,7 +2602,7 @@ class _Structural3DPainter extends CustomPainter {
           continue;
         }
         final z = gz[sd.floor];
-        final arrowLen = 2.6;
+        const arrowLen = 2.6;
         final tipWorld = isY
             ? Vec3(cfg.totalWidthX * 0.5, 0.0, z)
             : Vec3(0.0, cfg.totalDepthY * 0.5, z);
@@ -2438,8 +2915,28 @@ class _Structural3DPainter extends CustomPainter {
       cmd.draw(canvas);
     }
 
-    _drawAxisGizmo(canvas, Offset(36, size.height - 92), cosY, sinY, cosP, sinP);
+    // Sits just above the colour legend card (bottom-left HUD).
+    _drawAxisGizmo(canvas, Offset(40, size.height - 164), cosY, sinY, cosP, sinP);
   }
+
+  /// Triangle indices for the (subN+1)² slab heatmap grid (subN = 8).
+  static final Uint16List _slabGridIndices = () {
+    const n = 8;
+    const stride = n + 1;
+    final out = <int>[];
+    for (int iy = 0; iy < n; iy++) {
+      for (int ix = 0; ix < n; ix++) {
+        final a = iy * stride + ix;
+        final b = a + 1;
+        final d = a + stride;
+        final e = d + 1;
+        out.addAll([a, b, e, a, e, d]);
+      }
+    }
+    return Uint16List.fromList(out);
+  }();
+
+  static final Paint _vertexPaint = Paint();
 
   void _drawDashedPolyline(
     Canvas c,
@@ -2491,20 +2988,40 @@ class _Structural3DPainter extends CustomPainter {
     }
   }
 
-  /// Dark-glass architectural callout pill with glowing colored left accent bar.
-  void _drawGlassCallout(Canvas c, Offset center, String text, Color accent) {
+  /// LRU cache of laid-out labels: grid bubbles, dimensions and callouts are
+  /// re-drawn every frame while orbiting, but their text rarely changes.
+  static final Map<String, TextPainter> _textCache = <String, TextPainter>{};
+
+  static TextPainter _layoutText(String text, TextStyle style) {
+    final key =
+        '$text|${style.color?.toARGB32()}|${style.fontSize}|${style.fontWeight?.value}';
+    final hit = _textCache.remove(key);
+    if (hit != null) {
+      _textCache[key] = hit; // move to most-recently-used
+      return hit;
+    }
     final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.1,
-        ),
-      ),
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
+    _textCache[key] = tp;
+    if (_textCache.length > 400) {
+      final oldestKey = _textCache.keys.first;
+      _textCache.remove(oldestKey)?.dispose();
+    }
+    return tp;
+  }
+
+  static const _calloutStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 9.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.1,
+  );
+
+  /// Dark-glass architectural callout pill with glowing colored left accent bar.
+  void _drawGlassCallout(Canvas c, Offset center, String text, Color accent) {
+    final tp = _layoutText(text, _calloutStyle);
     final rect = RRect.fromRectAndRadius(
       Rect.fromCenter(
         center: center,
@@ -2513,12 +3030,15 @@ class _Structural3DPainter extends CustomPainter {
       ),
       const Radius.circular(5),
     );
-    c.drawRRect(rect, Paint()..color = const Color(0xE80A1120));
+    c.drawRRect(
+      rect.shift(const Offset(0, 1.5)),
+      _fillPaint..color = const Color(0x55000000),
+    );
+    c.drawRRect(rect, _fillPaint..color = const Color(0xEC0A1120));
     c.drawRRect(
       rect,
-      Paint()
+      _strokePaint
         ..color = accent.withValues(alpha: 0.78)
-        ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0,
     );
     // Left color accent bar
@@ -2526,7 +3046,7 @@ class _Structural3DPainter extends CustomPainter {
       Rect.fromLTWH(rect.left + 2.5, rect.top + 2.5, 3.0, rect.height - 5.0),
       const Radius.circular(2),
     );
-    c.drawRRect(bar, Paint()..color = accent);
+    c.drawRRect(bar, _fillPaint..color = accent);
     tp.paint(
       c,
       Offset(rect.left + 9.0, rect.center.dy - tp.height / 2),
@@ -2682,42 +3202,35 @@ class _Structural3DPainter extends CustomPainter {
     String text, {
     Color color = const Color(0xFF64748B),
   }) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color,
-          fontSize: 8.5,
-          fontWeight: FontWeight.w600,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+    final tp = _layoutText(
+      text,
+      TextStyle(
+        color: color,
+        fontSize: 8.5,
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    );
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
   void _drawGridBubble(Canvas canvas, Offset center, String text) {
-    canvas.drawCircle(center, 9.5, Paint()..color = const Color(0xFF0B1222));
+    canvas.drawCircle(center, 9.5, _fillPaint..color = const Color(0xFF0B1222));
     canvas.drawCircle(
       center,
       9.5,
-      Paint()
-        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.45)
-        ..style = PaintingStyle.stroke
+      _strokePaint
+        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.55)
         ..strokeWidth = 1.0,
     );
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(
-          color: Color(0xFFCBD5E1),
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-        ),
+    final tp = _layoutText(
+      text,
+      const TextStyle(
+        color: Color(0xFFCBD5E1),
+        fontSize: 9,
+        fontWeight: FontWeight.w700,
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    );
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
@@ -2743,13 +3256,10 @@ class _Structural3DPainter extends CustomPainter {
           ..strokeWidth = 2.0
           ..strokeCap = StrokeCap.round,
       );
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final tp = _layoutText(
+        label,
+        TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+      );
       tp.paint(
         canvas,
         end - Offset(tp.width / 2, tp.height / 2) + Offset(x1 * 8, -z2 * 8),
@@ -2762,5 +3272,15 @@ class _Structural3DPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Structural3DPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _Structural3DPainter oldDelegate) {
+    // Camera / animation / hover changes repaint through the `repaint`
+    // listenable; only data changes require a new paint here.
+    return !identical(oldDelegate.result, result) ||
+        oldDelegate.options != options ||
+        oldDelegate.selectedMemberId != selectedMemberId ||
+        oldDelegate.animateDeform != animateDeform ||
+        !identical(oldDelegate.openings, openings) ||
+        !identical(oldDelegate.movingPathResult, movingPathResult) ||
+        !identical(oldDelegate.camera, camera);
+  }
 }
