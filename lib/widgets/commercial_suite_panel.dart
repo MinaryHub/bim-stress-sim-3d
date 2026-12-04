@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/unit_converter.dart';
 import '../models/structural_models.dart';
+import '../theme/app_theme.dart';
 
 /// Non-Expert Plain-Language Structural Analysis Explainer Panel ("비전문가 쉬운 해석 가이드").
 /// Designed so building owners, facility managers, and equipment installers can immediately
@@ -48,9 +49,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
   }
 
   Color _gradeColor(SimpleSafetyGrade g) => switch (g) {
-        SimpleSafetyGrade.safe => const Color(0xFF10B981),
-        SimpleSafetyGrade.caution => const Color(0xFFF59E0B),
-        SimpleSafetyGrade.danger => const Color(0xFFEF4444),
+        SimpleSafetyGrade.safe => AppColors.success,
+        SimpleSafetyGrade.caution => AppColors.warning,
+        SimpleSafetyGrade.danger => AppColors.danger,
       };
 
   IconData _gradeIcon(SimpleSafetyGrade g) => switch (g) {
@@ -67,7 +68,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
     return Container(
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFF0E172A),
+        color: AppColors.panelRaised,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
       ),
@@ -97,9 +98,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                         height: 1.0,
                       ),
                     ),
-                    const Text(
+                    Text(
                       '안전점수',
-                      style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 8),
+                      style: TextStyle(color: AppColors.text, fontSize: 8),
                     ),
                   ],
                 ),
@@ -139,8 +140,8 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                     const SizedBox(height: 3),
                     Text(
                       r.headline,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: AppColors.textStrong,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         height: 1.25,
@@ -155,13 +156,13 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF14213A),
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               r.oneMinuteSummary,
-              style: const TextStyle(
-                color: Color(0xFFE2E8F0),
+              style: TextStyle(
+                color: AppColors.textBright,
                 fontSize: 11,
                 height: 1.38,
               ),
@@ -175,18 +176,18 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFF162440),
+                color: AppColors.cardHigh,
                 borderRadius: BorderRadius.circular(7),
                 border: Border.all(
-                  color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
+                  color: AppColors.accent.withValues(alpha: 0.4),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.lightbulb_outline_rounded,
                     size: 14,
-                    color: Color(0xFF38BDF8),
+                    color: AppColors.accent,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -195,8 +196,8 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                           ? '쉬운 비유 설명 · 행동 가이드 접기'
                           : '쉬운 비유(${r.metricCards.length}개) · 행동 가이드 · 용어사전 펼치기',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF38BDF8),
+                      style: TextStyle(
+                        color: AppColors.accent,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -207,7 +208,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
                     size: 16,
-                    color: const Color(0xFF38BDF8),
+                    color: AppColors.accent,
                   ),
                 ],
               ),
@@ -217,10 +218,10 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
           if (_showDetails) ...[
           // Metric Cards with Everyday Analogies
           const SizedBox(height: 9),
-          const Text(
+          Text(
             '핵심 안전 지표 (일상 비유로 쉽게 보기)',
             style: TextStyle(
-              color: Color(0xFF38BDF8),
+              color: AppColors.accent,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -233,7 +234,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
               margin: const EdgeInsets.only(bottom: 7),
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: const Color(0xFF111C33),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: c.withValues(alpha: 0.35)),
               ),
@@ -245,8 +246,8 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                       Expanded(
                         child: Text(
                           card.simpleTitle,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: AppColors.textStrong,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -268,15 +269,15 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                     child: LinearProgressIndicator(
                       value: barVal,
                       minHeight: 5,
-                      backgroundColor: const Color(0xFF1E293B),
+                      backgroundColor: AppColors.track,
                       color: c,
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
                     card.everydayAnalogy,
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
+                    style: TextStyle(
+                      color: AppColors.text,
                       fontSize: 10.5,
                       height: 1.35,
                     ),
@@ -284,8 +285,8 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                   const SizedBox(height: 2),
                   Text(
                     '공학 근거: ${card.technicalTerm}',
-                    style: const TextStyle(
-                      color: Color(0xFF64748B),
+                    style: TextStyle(
+                      color: AppColors.textFaint,
                       fontSize: 9.5,
                     ),
                   ),
@@ -296,10 +297,10 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
 
           // Concrete Action Steps
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '추천 행동 가이드 (이렇게 하시면 안전합니다)',
             style: TextStyle(
-              color: Color(0xFF10B981),
+              color: AppColors.success,
               fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
@@ -310,8 +311,8 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 step,
-                style: const TextStyle(
-                  color: Color(0xFFE2E8F0),
+                style: TextStyle(
+                  color: AppColors.textBright,
                   fontSize: 11,
                   height: 1.35,
                 ),
@@ -373,17 +374,17 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.menu_book_rounded,
                     size: 14,
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.textMuted,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '어려운 건축 구조 용어 쉽게 보기 (사전)',
                       style: TextStyle(
-                        color: Color(0xFF94A3B8),
+                        color: AppColors.textMuted,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -394,7 +395,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                         ? Icons.keyboard_arrow_up_rounded
                         : Icons.keyboard_arrow_down_rounded,
                     size: 16,
-                    color: const Color(0xFF94A3B8),
+                    color: AppColors.textMuted,
                   ),
                 ],
               ),
@@ -405,7 +406,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF0A1020),
+                color: AppColors.panelRaised,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -419,16 +420,16 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                             children: [
                               TextSpan(
                                 text: '• ${g.term}: ',
-                                style: const TextStyle(
-                                  color: Color(0xFF38BDF8),
+                                style: TextStyle(
+                                  color: AppColors.accent,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               TextSpan(
                                 text: g.plainMeaning,
-                                style: const TextStyle(
-                                  color: Color(0xFFCBD5E1),
+                                style: TextStyle(
+                                  color: AppColors.text,
                                   fontSize: 10.5,
                                 ),
                               ),
@@ -470,6 +471,9 @@ class CommercialEngineeringLabDialog extends StatefulWidget {
   final double loadScaleMultiplier; // 0.0..1.5
   final bool asBottomSheet;
 
+  /// True while a background analysis (frame FEM / envelope / path) runs.
+  final bool isBusy;
+
   final ValueChanged<List<SlabOpening>> onOpeningsChanged;
   final ValueChanged<double> onEquipmentRpmChanged;
   final VoidCallback onRunAllComboEnvelope;
@@ -508,6 +512,7 @@ class CommercialEngineeringLabDialog extends StatefulWidget {
     required this.onCalibrationChanged,
     required this.onExportPdfReport,
     this.asBottomSheet = false,
+    this.isBusy = false,
   });
 
   @override
@@ -533,7 +538,7 @@ class _CommercialEngineeringLabDialogState
               height: 4,
               margin: const EdgeInsets.only(top: 10, bottom: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF334155),
+                color: AppColors.borderStrong,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -542,17 +547,17 @@ class _CommercialEngineeringLabDialogState
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF131E35),
+            color: AppColors.card,
             borderRadius: widget.asBottomSheet
                 ? BorderRadius.zero
                 : const BorderRadius.vertical(top: Radius.circular(14)),
-            border: const Border(bottom: BorderSide(color: Color(0xFF24344F))),
+            border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.engineering_rounded, color: Color(0xFF38BDF8), size: 22),
+              Icon(Icons.engineering_rounded, color: AppColors.accent, size: 22),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -560,7 +565,7 @@ class _CommercialEngineeringLabDialogState
                       '상용 정밀 해석실 (Plate FEM · 진동 · 포락 · 반입경로)',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textStrong,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -568,7 +573,7 @@ class _CommercialEngineeringLabDialogState
                     Text(
                       '전문가 정밀 검증과 비전문가 쉬운 판정을 동시에 제공합니다',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
                     ),
                   ],
                 ),
@@ -581,7 +586,7 @@ class _CommercialEngineeringLabDialogState
               const SizedBox(width: 4),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
+                icon: Icon(Icons.close, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -596,11 +601,11 @@ class _CommercialEngineeringLabDialogState
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                backgroundColor: const Color(0xFF0B1120),
-                selectedBackgroundColor: const Color(0xFF38BDF8),
-                selectedForegroundColor: const Color(0xFF0A0F1C),
-                foregroundColor: const Color(0xFFCBD5E1),
-                side: const BorderSide(color: Color(0xFF24344F)),
+                backgroundColor: AppColors.sunken,
+                selectedBackgroundColor: AppColors.accent,
+                selectedForegroundColor: AppColors.bg,
+                foregroundColor: AppColors.text,
+                side: BorderSide(color: AppColors.border),
               ),
               segments: [
                 ButtonSegment(
@@ -637,6 +642,12 @@ class _CommercialEngineeringLabDialogState
             ),
           ),
         ),
+        SizedBox(
+          height: 2,
+          child: widget.isBusy
+              ? const LinearProgressIndicator(minHeight: 2)
+              : null,
+        ),
 
         Expanded(
           child: switch (_tab) {
@@ -654,10 +665,10 @@ class _CommercialEngineeringLabDialogState
         top: false,
         child: Container(
           height: sz.height * 0.88,
-          decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border(top: BorderSide(color: Color(0xFF283B5E))),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: content,
         ),
@@ -665,10 +676,10 @@ class _CommercialEngineeringLabDialogState
     }
 
     return Dialog(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFF24344F)),
+        side: BorderSide(color: AppColors.border),
       ),
       child: SizedBox(
         width: math.min(720.0, sz.width * 0.94),
@@ -697,8 +708,8 @@ class _CommercialEngineeringLabDialogState
                 UnitConverter.formatDisplacement(p.maxDeflectionMm, u),
                 '허용 ${UnitConverter.formatDisplacement(p.allowableDeflectionMm, u)}',
                 p.deflectionRatio > 1.0
-                    ? const Color(0xFFEF4444)
-                    : const Color(0xFF10B981),
+                    ? AppColors.danger
+                    : AppColors.success,
               ),
             ),
             const SizedBox(width: 8),
@@ -707,7 +718,7 @@ class _CommercialEngineeringLabDialogState
                 '판요소 최대 휨응력',
                 UnitConverter.formatStress(p.maxPlateStressMpa, u),
                 p.solverLabel,
-                const Color(0xFF38BDF8),
+                AppColors.accent,
               ),
             ),
           ],
@@ -717,9 +728,9 @@ class _CommercialEngineeringLabDialogState
         Container(
           height: 185,
           decoration: BoxDecoration(
-            color: const Color(0xFF070D1B),
+            color: AppColors.sunken,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: CustomPaint(
             painter: _PlateFemMiniMapPainter(
@@ -734,11 +745,11 @@ class _CommercialEngineeringLabDialogState
         const SizedBox(height: 10),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 '바닥 개구부(계단실 · ELV · 반입구) 관리',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.textStrong,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -768,9 +779,9 @@ class _CommercialEngineeringLabDialogState
         ),
         const SizedBox(height: 6),
         if (widget.openings.isEmpty)
-          const Text(
+          Text(
             '등록된 슬래브 개구부가 없습니다. [개구부 추가]를 눌러 계단실·반입구 주변 응력 집중을 확인해보세요.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           )
         else
           ...widget.openings.map(
@@ -778,22 +789,22 @@ class _CommercialEngineeringLabDialogState
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFF131D33),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF24344F)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.crop_free_rounded, color: Color(0xFFEF4444), size: 16),
+                  Icon(Icons.crop_free_rounded, color: AppColors.danger, size: 16),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '${op.label} • 중심 (${op.xM.toStringAsFixed(1)}, ${op.yM.toStringAsFixed(1)}m) • 크기 ${op.widthM.toStringAsFixed(1)}×${op.depthM.toStringAsFixed(1)}m',
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                      style: TextStyle(color: AppColors.textStrong, fontSize: 11),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFF94A3B8)),
+                    icon: Icon(Icons.delete_outline, size: 16, color: AppColors.textMuted),
                     onPressed: () {
                       widget.onOpeningsChanged(
                         widget.openings.where((o) => o.id != op.id).toList(),
@@ -817,10 +828,10 @@ class _CommercialEngineeringLabDialogState
           '고유치(Modal) 해석 & 바닥 진동·공진 검토 (AISC DG11)',
           m.plainLanguageSummary,
           accent: m.isResonanceRisk
-              ? const Color(0xFFEF4444)
+              ? AppColors.danger
               : m.passesComfortCriterion
-                  ? const Color(0xFF10B981)
-                  : const Color(0xFFF59E0B),
+                  ? AppColors.success
+                  : AppColors.warning,
         ),
         const SizedBox(height: 10),
         Row(
@@ -831,8 +842,8 @@ class _CommercialEngineeringLabDialogState
                 '${m.floorNaturalFreqHz.toStringAsFixed(2)} Hz',
                 '5Hz 이상 쾌적 권장',
                 m.floorNaturalFreqHz >= 5.0
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFFF59E0B),
+                    ? AppColors.success
+                    : AppColors.warning,
               ),
             ),
             const SizedBox(width: 8),
@@ -842,8 +853,8 @@ class _CommercialEngineeringLabDialogState
                 '${m.walkingPeakAccelPercentG.toStringAsFixed(3)} %g',
                 '허용 기준 ≤ ${m.allowableAccelPercentG.toStringAsFixed(2)} %g',
                 m.passesComfortCriterion
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFFEF4444),
+                    ? AppColors.success
+                    : AppColors.danger,
               ),
             ),
           ],
@@ -852,20 +863,20 @@ class _CommercialEngineeringLabDialogState
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF131D33),
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '회전 장비 가동 속도 (RPM) 공진 시뮬레이션',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textStrong,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -875,8 +886,8 @@ class _CommercialEngineeringLabDialogState
                     '${widget.equipmentRpm.toStringAsFixed(0)} RPM (${(widget.equipmentRpm / 60).toStringAsFixed(1)} Hz)',
                     style: TextStyle(
                       color: m.isResonanceRisk
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFF38BDF8),
+                          ? AppColors.danger
+                          : AppColors.accent,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -892,7 +903,7 @@ class _CommercialEngineeringLabDialogState
               ),
               Text(
                 '※ 냉동기·펌프·CNC·공조기 등 회전 기계의 RPM을 맞추면 바닥과의 공진(울림) 위험을 즉시 진단합니다.',
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
               ),
             ],
           ),
@@ -900,8 +911,8 @@ class _CommercialEngineeringLabDialogState
         const SizedBox(height: 10),
         Text(
           '건물 전체 고유진동 모드 (${m.solverBackend})',
-          style: const TextStyle(
-            color: Color(0xFF38BDF8),
+          style: TextStyle(
+            color: AppColors.accent,
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
           ),
@@ -912,22 +923,22 @@ class _CommercialEngineeringLabDialogState
             margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFF111C33),
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF24344F)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                    color: AppColors.accent.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
                     'Mode ${mode.modeNumber}',
-                    style: const TextStyle(
-                      color: Color(0xFF38BDF8),
+                    style: TextStyle(
+                      color: AppColors.accent,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
@@ -937,13 +948,13 @@ class _CommercialEngineeringLabDialogState
                 Expanded(
                   child: Text(
                     mode.dominantDirection,
-                    style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                    style: TextStyle(color: AppColors.textStrong, fontSize: 11.5),
                   ),
                 ),
                 Text(
                   '${mode.frequencyHz.toStringAsFixed(2)} Hz  (T=${mode.periodSec.toStringAsFixed(2)}s)',
-                  style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
+                  style: TextStyle(
+                    color: AppColors.text,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -968,8 +979,14 @@ class _CommercialEngineeringLabDialogState
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
-          onPressed: widget.onRunAllComboEnvelope,
-          icon: const Icon(Icons.bolt_rounded, size: 16),
+          onPressed: widget.isBusy ? null : widget.onRunAllComboEnvelope,
+          icon: widget.isBusy
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.bolt_rounded, size: 16),
           label: Text(
             env == null ? 'LC1~LC7 전체 조합 일괄 해석 실행' : '포락 해석 다시 실행',
             style: const TextStyle(fontSize: 12),
@@ -980,19 +997,19 @@ class _CommercialEngineeringLabDialogState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF131D33),
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: (env.worstCodeRatio > 1.0
-                        ? const Color(0xFFEF4444)
-                        : const Color(0xFF10B981))
+                        ? AppColors.danger
+                        : AppColors.success)
                     .withValues(alpha: 0.55),
               ),
             ),
             child: Text(
               '지배 하중조합: ${env.governingCombo.shortCode}  •  최대 검토비 ${(env.worstCodeRatio * 100).toStringAsFixed(1)}%  •  최대 처짐 ${UnitConverter.formatDisplacement(env.worstDeflectionMm, u)}  •  총 초과 부재 ${env.totalUniqueOverstressed}개',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: AppColors.textStrong,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -1002,10 +1019,10 @@ class _CommercialEngineeringLabDialogState
           ...env.entries.map((e) {
             final isGov = e.shortCode == env.governingCombo.shortCode;
             final color = e.maxCodeRatio > 1.0
-                ? const Color(0xFFEF4444)
+                ? AppColors.danger
                 : e.maxCodeRatio > 0.85
-                    ? const Color(0xFFF59E0B)
-                    : const Color(0xFF10B981);
+                    ? AppColors.warning
+                    : AppColors.success;
             return InkWell(
               onTap: () => widget.onSelectCombo(e.combo),
               borderRadius: BorderRadius.circular(8),
@@ -1014,13 +1031,13 @@ class _CommercialEngineeringLabDialogState
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: isGov
-                      ? const Color(0xFF1E2D4A)
-                      : const Color(0xFF111C33),
+                      ? AppColors.border
+                      : AppColors.card,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isGov
-                        ? const Color(0xFF38BDF8)
-                        : const Color(0xFF24344F),
+                        ? AppColors.accent
+                        : AppColors.border,
                   ),
                 ),
                 child: Row(
@@ -1030,7 +1047,7 @@ class _CommercialEngineeringLabDialogState
                       child: Text(
                         '${e.shortCode}${isGov ? " ★" : ""}',
                         style: TextStyle(
-                          color: isGov ? const Color(0xFF38BDF8) : Colors.white,
+                          color: isGov ? AppColors.accent : AppColors.textStrong,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1040,8 +1057,8 @@ class _CommercialEngineeringLabDialogState
                       child: Text(
                         '지배부재 ${e.criticalMemberId} · δ=${UnitConverter.formatDisplacement(e.maxDeflectionMm, u)}',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFCBD5E1),
+                        style: TextStyle(
+                          color: AppColors.text,
                           fontSize: 11,
                         ),
                       ),
@@ -1079,7 +1096,7 @@ class _CommercialEngineeringLabDialogState
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: widget.config.placedObjects.isEmpty
+                onPressed: widget.config.placedObjects.isEmpty || widget.isBusy
                     ? null
                     : widget.onRunMovingPathCheck,
                 icon: const Icon(Icons.route_rounded, size: 15),
@@ -1099,14 +1116,14 @@ class _CommercialEngineeringLabDialogState
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: (pathRes.isEntirePathSafe
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFEF4444))
+                      ? AppColors.success
+                      : AppColors.danger)
                   .withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: (pathRes.isEntirePathSafe
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFEF4444))
+                        ? AppColors.success
+                        : AppColors.danger)
                     .withValues(alpha: 0.5),
               ),
             ),
@@ -1115,8 +1132,8 @@ class _CommercialEngineeringLabDialogState
               children: [
                 Text(
                   pathRes.plainLanguageVerdict,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1124,7 +1141,7 @@ class _CommercialEngineeringLabDialogState
                 const SizedBox(height: 4),
                 Text(
                   pathRes.engineeringSummary,
-                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
+                  style: TextStyle(color: AppColors.text, fontSize: 10.5),
                 ),
               ],
             ),
@@ -1137,12 +1154,12 @@ class _CommercialEngineeringLabDialogState
               margin: const EdgeInsets.only(bottom: 5),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                color: AppColors.warning.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 '⚠️ ${w.message}',
-                style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11),
+                style: TextStyle(color: AppColors.warningSoft, fontSize: 11),
               ),
             ),
           ),
@@ -1153,17 +1170,17 @@ class _CommercialEngineeringLabDialogState
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF131D33),
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 '3D 단면 절단(Section Cut) · 특정 층 단독 보기 · 하중 배율 시험',
                 style: TextStyle(
-                  color: Color(0xFF38BDF8),
+                  color: AppColors.accent,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1171,9 +1188,9 @@ class _CommercialEngineeringLabDialogState
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Text(
+                  Text(
                     '층 단독 보기:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                    style: TextStyle(color: AppColors.text, fontSize: 11),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1207,9 +1224,9 @@ class _CommercialEngineeringLabDialogState
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Text(
+                  Text(
                     'X축 3D 단면 절단:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                    style: TextStyle(color: AppColors.text, fontSize: 11),
                   ),
                   Expanded(
                     child: Slider(
@@ -1222,15 +1239,15 @@ class _CommercialEngineeringLabDialogState
                   ),
                   Text(
                     '${(widget.sectionCutXRatio * 100).toStringAsFixed(0)}%',
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: TextStyle(color: AppColors.textStrong, fontSize: 11),
                   ),
                 ],
               ),
               Row(
                 children: [
-                  const Text(
+                  Text(
                     '임계 파괴 증분 배율:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                    style: TextStyle(color: AppColors.text, fontSize: 11),
                   ),
                   Expanded(
                     child: Slider(
@@ -1245,8 +1262,8 @@ class _CommercialEngineeringLabDialogState
                     '×${widget.loadScaleMultiplier.toStringAsFixed(1)}',
                     style: TextStyle(
                       color: widget.loadScaleMultiplier > 1.0
-                          ? const Color(0xFFF59E0B)
-                          : const Color(0xFF38BDF8),
+                          ? AppColors.warning
+                          : AppColors.accent,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1262,20 +1279,20 @@ class _CommercialEngineeringLabDialogState
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF131D33),
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '도면 2점 축척 보정 (PDF/이미지 기준선 거리)',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textStrong,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1283,8 +1300,8 @@ class _CommercialEngineeringLabDialogState
                   ),
                   Text(
                     '기준선 = ${widget.calibration.realDistanceM.toStringAsFixed(1)}m',
-                    style: const TextStyle(
-                      color: Color(0xFF38BDF8),
+                    style: TextStyle(
+                      color: AppColors.accent,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1305,7 +1322,7 @@ class _CommercialEngineeringLabDialogState
               ),
               Text(
                 '보정된 도면 전체 폭 환산: 약 ${widget.calibration.impliedTotalWidthM.toStringAsFixed(1)} m (기준 스팬에 자동 매칭)',
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
               ),
             ],
           ),
@@ -1317,8 +1334,9 @@ class _CommercialEngineeringLabDialogState
   Widget _infoBanner(
     String title,
     String body, {
-    Color accent = const Color(0xFF38BDF8),
+    Color? accent,
   }) {
+    accent ??= AppColors.accent;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1340,8 +1358,8 @@ class _CommercialEngineeringLabDialogState
           const SizedBox(height: 3),
           Text(
             body,
-            style: const TextStyle(
-              color: Color(0xFFE2E8F0),
+            style: TextStyle(
+              color: AppColors.textBright,
               fontSize: 11,
               height: 1.35,
             ),
@@ -1355,14 +1373,14 @@ class _CommercialEngineeringLabDialogState
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF131D33),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFF24344F)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5)),
+          Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
           const SizedBox(height: 3),
           Text(
             value,
@@ -1376,7 +1394,7 @@ class _CommercialEngineeringLabDialogState
           Text(
             sub,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10),
+            style: TextStyle(color: AppColors.text, fontSize: 10),
           ),
         ],
       ),
@@ -1397,7 +1415,7 @@ class _PlateFemMiniMapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pad = 16.0;
+    const pad = 16.0;
     final scale = math.min(
       (size.width - pad * 2) / plate.totalWidthX,
       (size.height - pad * 2) / plate.totalDepthY,

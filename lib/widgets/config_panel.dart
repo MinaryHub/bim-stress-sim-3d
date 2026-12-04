@@ -6,6 +6,7 @@ import '../engine/ifc_importer.dart';
 import '../engine/mgt_importer.dart';
 import '../models/structural_models.dart';
 import 'viewport_3d.dart';
+import '../theme/app_theme.dart';
 
 /// Building geometry (uniform & variable spans/heights), DXF/IFC/MGT/BIMS import,
 /// KDS 41 gravity & lateral loads, Q4 shear walls, RFI pins, and 3D viewport controls.
@@ -47,17 +48,17 @@ class BuildingConfigPanel extends StatelessWidget {
                         fontSize: 11,
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                         color: selected
-                            ? const Color(0xFF0A0F1C)
-                            : const Color(0xFFE2E8F0),
+                            ? AppColors.bg
+                            : AppColors.textBright,
                       ),
                     ),
                     selected: selected,
-                    selectedColor: const Color(0xFF38BDF8),
-                    backgroundColor: const Color(0xFF172238),
+                    selectedColor: AppColors.accent,
+                    backgroundColor: AppColors.cardHigh,
                     side: BorderSide(
                       color: selected
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF283957),
+                          ? AppColors.accent
+                          : AppColors.border,
                     ),
                     onSelected: (_) => onConfigChanged(preset),
                   );
@@ -126,7 +127,7 @@ class BuildingConfigPanel extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 config.loadCombination.description,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
               ),
               const SizedBox(height: 10),
               _dropdownField<VisualizationMetric>(
@@ -240,22 +241,22 @@ class BuildingConfigPanel extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '구조체 자중(Self-Weight) 자동 반영',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                      style: TextStyle(fontSize: 12, color: AppColors.textBright),
                     ),
                   ),
                   Switch(
                     value: config.includeSelfWeight,
-                    activeThumbColor: const Color(0xFF38BDF8),
+                    activeThumbColor: AppColors.accent,
                     onChanged: (v) =>
                         onConfigChanged(config.copyWith(includeSelfWeight: v)),
                   ),
                 ],
               ),
-              const Divider(height: 14, color: Color(0xFF24344F)),
+              Divider(height: 14, color: AppColors.border),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -284,15 +285,15 @@ class BuildingConfigPanel extends StatelessWidget {
               if (config.pointLoads.isEmpty &&
                   config.lineLoads.isEmpty &&
                   config.patchLoads.isEmpty)
-                const Text(
+                Text(
                   '특수 내부하중이 없습니다. 위 버튼으로 중량 장비, 조적벽 선하중, 전산실/기계실 구역하중을 추가하세요.',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                  style: TextStyle(color: AppColors.textFaint, fontSize: 11),
                 ),
               ...config.pointLoads.map(
                 (pl) => _specialLoadTile(
                   color: pl.isLiveLoad
-                      ? const Color(0xFFFF4D6D)
-                      : const Color(0xFFFB923C),
+                      ? AppColors.rose
+                      : AppColors.orange,
                   title: pl.label,
                   subtitle:
                       '집중 ${pl.floor}F • (${pl.xM.toStringAsFixed(1)}, ${pl.yM.toStringAsFixed(1)}m) • ${pl.loadKN.toStringAsFixed(0)} kN',
@@ -306,7 +307,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               ...config.lineLoads.map(
                 (ll) => _specialLoadTile(
-                  color: const Color(0xFFF59E0B),
+                  color: AppColors.warning,
                   title: ll.label,
                   subtitle:
                       '선하중 ${ll.floor}F • L=${ll.lengthM.toStringAsFixed(1)}m • ${ll.loadKNm.toStringAsFixed(1)} kN/m',
@@ -320,7 +321,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               ...config.patchLoads.map(
                 (pa) => _specialLoadTile(
-                  color: const Color(0xFFC084FC),
+                  color: AppColors.purple,
                   title: pa.label,
                   subtitle:
                       '구역 ${pa.floor}F • Bay(${pa.bayX + 1},${pa.bayY + 1}) • +${pa.extraLoadKNm2.toStringAsFixed(1)} kN/m²',
@@ -388,16 +389,16 @@ class BuildingConfigPanel extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'P-Delta 2차 기하비선형 효과 반영',
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                      style: TextStyle(fontSize: 12, color: AppColors.textBright),
                     ),
                   ),
                   Switch(
                     value: config.lateralConfig.enablePDelta,
-                    activeThumbColor: const Color(0xFF38BDF8),
+                    activeThumbColor: AppColors.accent,
                     onChanged: (v) => onConfigChanged(
                       config.copyWith(
                         lateralConfig:
@@ -407,7 +408,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              const Divider(height: 14, color: Color(0xFF24344F)),
+              Divider(height: 14, color: AppColors.border),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -450,7 +451,7 @@ class BuildingConfigPanel extends StatelessWidget {
               const SizedBox(height: 6),
               ...config.shearWalls.map(
                 (w) => _specialLoadTile(
-                  color: const Color(0xFF38BDF8),
+                  color: AppColors.accent,
                   title: '${w.label} (${w.thicknessMm.toStringAsFixed(0)}mm)',
                   subtitle:
                       'Q4 Shell • ${w.fromFloor}F~${w.toFloor}F • Grid ${w.gridLineIndex + 1}, Bay ${w.bayIndex + 1}',
@@ -465,8 +466,8 @@ class BuildingConfigPanel extends StatelessWidget {
               ...config.rfiPins.map(
                 (r) => _specialLoadTile(
                   color: r.resolved
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFFACC15),
+                      ? AppColors.success
+                      : AppColors.yellow,
                   title: '${r.id}: ${r.title}',
                   subtitle:
                       '${r.floor}F • (${r.xM.toStringAsFixed(1)}, ${r.yM.toStringAsFixed(1)}m) • ${r.resolved ? "해결됨" : "검토중"}',
@@ -499,7 +500,7 @@ class BuildingConfigPanel extends StatelessWidget {
                           ? '가변 스팬/층고 적용 중 (${config.baysX}×${config.baysY}, ${config.stories}F)'
                           : '균일 그리드 (${config.baysX}×${config.baysY}, ${config.stories}F)',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -684,16 +685,16 @@ class BuildingConfigPanel extends StatelessWidget {
                       child: Text(
                         '개별 편집 부재: ${config.memberOverrides.length}개 적용 중',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                        style: TextStyle(color: AppColors.accent, fontSize: 11),
                       ),
                     ),
                     TextButton(
                       style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                       onPressed: () =>
                           onConfigChanged(config.copyWith(memberOverrides: const {})),
-                      child: const Text(
+                      child: Text(
                         '모두 초기화',
-                        style: TextStyle(fontSize: 11, color: Color(0xFFF87171)),
+                        style: TextStyle(fontSize: 11, color: AppColors.dangerText),
                       ),
                     ),
                   ],
@@ -709,8 +710,8 @@ class BuildingConfigPanel extends StatelessWidget {
   static final ButtonStyle _compactOutlineStyle = OutlinedButton.styleFrom(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     visualDensity: VisualDensity.compact,
-    side: const BorderSide(color: Color(0xFF2E4266)),
-    foregroundColor: const Color(0xFFCBD5E1),
+    side: BorderSide(color: AppColors.borderStrong),
+    foregroundColor: AppColors.text,
   );
 
   static final ButtonStyle _compactFilledStyle = FilledButton.styleFrom(
@@ -728,9 +729,9 @@ class BuildingConfigPanel extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 5),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF0E1627),
+        color: AppColors.panelRaised,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF23324D)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -750,8 +751,8 @@ class BuildingConfigPanel extends StatelessWidget {
                 Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -759,14 +760,14 @@ class BuildingConfigPanel extends StatelessWidget {
                 Text(
                   subtitle,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 10),
                 ),
               ],
             ),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFF87171)),
+            icon: Icon(Icons.delete_outline, size: 16, color: AppColors.dangerText),
             onPressed: onDelete,
           ),
         ],
@@ -803,24 +804,24 @@ class BuildingConfigPanel extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           '비정형 가변 스팬 · 층고 개별 편집',
-          style: TextStyle(color: Colors.white, fontSize: 15.5),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15.5),
         ),
         content: SizedBox(
           width: 360,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 '쉼표(,)로 구분해 경간별·층별 치수(m)를 입력하세요. (예: 1층 로비 5.4m, 기준층 3.9m)',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: xCtrl,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                 decoration: const InputDecoration(
                   labelText: 'X 방향 경간 스팬들 (m, 최대 6경간)',
                   border: OutlineInputBorder(),
@@ -830,7 +831,7 @@ class BuildingConfigPanel extends StatelessWidget {
               const SizedBox(height: 10),
               TextField(
                 controller: yCtrl,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                 decoration: const InputDecoration(
                   labelText: 'Y 방향 경간 스팬들 (m, 최대 5경간)',
                   border: OutlineInputBorder(),
@@ -840,7 +841,7 @@ class BuildingConfigPanel extends StatelessWidget {
               const SizedBox(height: 10),
               TextField(
                 controller: zCtrl,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                 decoration: const InputDecoration(
                   labelText: '1F → NF 층고 목록 (m, 최대 10층)',
                   border: OutlineInputBorder(),
@@ -892,10 +893,10 @@ class BuildingConfigPanel extends StatelessWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           '2D CAD 설계도 (.dxf) 구조 그리드 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
@@ -903,9 +904,9 @@ class BuildingConfigPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'ASCII DXF 도면 내용을 붙여넣거나, 내장 한국 건축구조 평면도 샘플(mm 단위 부등경간)을 바로 불러올 수 있습니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -918,8 +919,8 @@ class BuildingConfigPanel extends StatelessWidget {
               TextField(
                 controller: ctrl,
                 maxLines: 7,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.textStrong,
                   fontFamily: 'monospace',
                   fontSize: 11,
                 ),
@@ -964,10 +965,10 @@ class BuildingConfigPanel extends StatelessWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           'openBIM IFC 4.3 STEP (.ifc) 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15),
         ),
         content: SizedBox(
           width: 430,
@@ -975,9 +976,9 @@ class BuildingConfigPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Revit/Archicad/Tekla에서 내보낸 IFC 4 / IFC 4.3 STEP 텍스트를 붙여넣으면 층고·그리드·코어 전단벽을 자동 추출합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -989,8 +990,8 @@ class BuildingConfigPanel extends StatelessWidget {
               TextField(
                 controller: ctrl,
                 maxLines: 7,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.textStrong,
                   fontFamily: 'monospace',
                   fontSize: 11,
                 ),
@@ -1040,10 +1041,10 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: const Color(0xFF131D33),
-          title: const Text(
+          backgroundColor: AppColors.card,
+          title: Text(
             'ISO 19650 3D RFI 질의 핀 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+            style: TextStyle(color: AppColors.textStrong, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1052,7 +1053,7 @@ class BuildingConfigPanel extends StatelessWidget {
               children: [
                 TextField(
                   controller: titleCtrl,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                   decoration: const InputDecoration(
                     labelText: 'RFI 이슈 제목',
                     border: OutlineInputBorder(),
@@ -1122,26 +1123,26 @@ class BuildingConfigPanel extends StatelessWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           'midas Gen (.mgt) 모델 가져오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'midas Gen에서 내보낸 .mgt 텍스트(*NODE, *MATERIAL, *SECTION, *CONSTRAINT)를 붙여넣으면 3D 골조와 물성을 자동 복원합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: ctrl,
                 maxLines: 8,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.textStrong,
                   fontFamily: 'monospace',
                   fontSize: 11,
                 ),
@@ -1191,18 +1192,18 @@ class BuildingConfigPanel extends StatelessWidget {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           '프로젝트 (.bims JSON) 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
           child: TextField(
             controller: ctrl,
             maxLines: 8,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: AppColors.textStrong,
               fontFamily: 'monospace',
               fontSize: 11,
             ),
@@ -1254,10 +1255,10 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: const Color(0xFF131D33),
-          title: const Text(
+          backgroundColor: AppColors.card,
+          title: Text(
             '내부 장비 집중하중 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15.5),
+            style: TextStyle(color: AppColors.textStrong, fontSize: 15.5),
           ),
           content: SizedBox(
             width: 340,
@@ -1267,7 +1268,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 children: [
                   TextField(
                     controller: nameCtrl,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                     decoration: const InputDecoration(
                       labelText: '장비 / 하중 명칭',
                       border: OutlineInputBorder(),
@@ -1317,7 +1318,7 @@ class BuildingConfigPanel extends StatelessWidget {
                       Expanded(
                         child: Text(
                           isLive ? '활하중(LL, 계수 1.6)' : '고정장비(DL, 계수 1.2)',
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          style: TextStyle(color: AppColors.textStrong, fontSize: 12),
                         ),
                       ),
                       Switch(
@@ -1370,10 +1371,10 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: const Color(0xFF131D33),
-          title: const Text(
+          backgroundColor: AppColors.card,
+          title: Text(
             '벽체·칸막이 선하중(Line Load) 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+            style: TextStyle(color: AppColors.textStrong, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1382,7 +1383,7 @@ class BuildingConfigPanel extends StatelessWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                   decoration: const InputDecoration(
                     labelText: '벽체 / 선하중 명칭',
                     border: OutlineInputBorder(),
@@ -1422,7 +1423,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   children: [
                     Text(
                       alongX ? '방향: X축 가로 벽체' : '방향: Y축 세로 벽체',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: AppColors.textStrong, fontSize: 12),
                     ),
                     Switch(
                       value: alongX,
@@ -1485,10 +1486,10 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
-          backgroundColor: const Color(0xFF131D33),
-          title: const Text(
+          backgroundColor: AppColors.card,
+          title: Text(
             '특정 구역(Bay) 부분 면하중 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+            style: TextStyle(color: AppColors.textStrong, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1497,7 +1498,7 @@ class BuildingConfigPanel extends StatelessWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: TextStyle(color: AppColors.textStrong, fontSize: 13),
                   decoration: const InputDecoration(
                     labelText: '구역 명칭',
                     border: OutlineInputBorder(),
@@ -1581,23 +1582,23 @@ class BuildingConfigPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF111A2E),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1F2F4D)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: const Color(0xFF38BDF8)),
+              Icon(icon, size: 16, color: AppColors.accent),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1621,22 +1622,22 @@ class BuildingConfigPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
+        Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
         const SizedBox(height: 4),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF0C1322),
+            color: AppColors.panel,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF263858)),
+            border: Border.all(color: AppColors.border),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<T>(
               value: value,
               isExpanded: true,
               isDense: true,
-              dropdownColor: const Color(0xFF142038),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+              dropdownColor: AppColors.cardHigh,
+              style: TextStyle(color: AppColors.textStrong, fontSize: 12),
               items: items,
               onChanged: onChanged,
             ),
@@ -1664,17 +1665,17 @@ class BuildingConfigPanel extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+                style: TextStyle(color: AppColors.text, fontSize: 11.5),
               ),
             ),
             const SizedBox(width: 6),
             Text(
               valueLabel,
-              style: const TextStyle(
-                color: Color(0xFF38BDF8),
+              style: TextStyle(
+                color: AppColors.accent,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -1690,8 +1691,8 @@ class BuildingConfigPanel extends StatelessWidget {
             min: min,
             max: max,
             divisions: divisions > 0 ? divisions : 1,
-            activeColor: const Color(0xFF38BDF8),
-            inactiveColor: const Color(0xFF23334F),
+            activeColor: AppColors.accent,
+            inactiveColor: AppColors.border,
             onChanged: onChanged,
           ),
         ),
@@ -1703,14 +1704,14 @@ class BuildingConfigPanel extends StatelessWidget {
     return FilterChip(
       label: Text(label, style: const TextStyle(fontSize: 11)),
       selected: active,
-      selectedColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
-      checkmarkColor: const Color(0xFF38BDF8),
-      backgroundColor: const Color(0xFF0C1322),
+      selectedColor: AppColors.accentStrong.withValues(alpha: 0.25),
+      checkmarkColor: AppColors.accent,
+      backgroundColor: AppColors.panel,
       side: BorderSide(
-        color: active ? const Color(0xFF38BDF8) : const Color(0xFF263858),
+        color: active ? AppColors.accent : AppColors.border,
       ),
       labelStyle: TextStyle(
-        color: active ? const Color(0xFF7DD3FC) : const Color(0xFF94A3B8),
+        color: active ? AppColors.accentSoft : AppColors.textMuted,
       ),
       visualDensity: VisualDensity.compact,
       onSelected: onChanged,

@@ -60,7 +60,7 @@ void main() {
       );
       final loadedRes = StructuralFemSolver.solve(loadedCfg);
 
-      final expectedDeltaR = addedLoadKN * 1.6; // 320 kN
+      const expectedDeltaR = addedLoadKN * 1.6; // 320 kN
       final actualDeltaR =
           loadedRes.qaQc.totalSupportReactionKN - baseRes.qaQc.totalSupportReactionKN;
 

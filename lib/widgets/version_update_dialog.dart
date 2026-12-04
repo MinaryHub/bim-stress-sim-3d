@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/auto_updater.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import '../theme/app_theme.dart';
 
 /// Unified Version Management, GitHub Auto-Updater, and ISO 19650 Project Revision Manager Dialog.
 class VersionUpdateDialog extends StatefulWidget {
@@ -141,7 +142,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
               height: 4,
               margin: const EdgeInsets.only(top: 10, bottom: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF334155),
+                color: AppColors.borderStrong,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -150,11 +151,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF131E35),
+            color: AppColors.card,
             borderRadius: widget.asBottomSheet
                 ? BorderRadius.zero
                 : const BorderRadius.vertical(top: Radius.circular(14)),
-            border: const Border(bottom: BorderSide(color: Color(0xFF24344F))),
+            border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
           child: Row(
             children: [
@@ -164,9 +165,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   'assets/icon/app_icon.png',
                   width: 36,
                   height: 36,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.domain_rounded,
-                    color: Color(0xFF38BDF8),
+                    color: AppColors.accent,
                     size: 30,
                   ),
                 ),
@@ -176,11 +177,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '버전 관리 · 자동 업데이트',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textStrong,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -188,8 +189,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     Text(
                       '${AppVersionInfo.appName} ${AppVersionInfo.displayVersion} • ${AutoUpdaterService.currentPlatformLabel}',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF94A3B8),
+                      style: TextStyle(
+                        color: AppColors.textMuted,
                         fontSize: 11,
                       ),
                     ),
@@ -198,7 +199,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
+                icon: Icon(Icons.close, color: AppColors.textMuted),
               ),
             ],
           ),
@@ -211,11 +212,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
             showSelectedIcon: !compactTabs,
             style: SegmentedButton.styleFrom(
               visualDensity: VisualDensity.compact,
-              backgroundColor: const Color(0xFF0B1120),
-              selectedBackgroundColor: const Color(0xFF38BDF8),
-              selectedForegroundColor: const Color(0xFF0A0F1C),
-              foregroundColor: const Color(0xFFCBD5E1),
-              side: const BorderSide(color: Color(0xFF24344F)),
+              backgroundColor: AppColors.sunken,
+              selectedBackgroundColor: AppColors.accent,
+              selectedForegroundColor: AppColors.bg,
+              foregroundColor: AppColors.text,
+              side: BorderSide(color: AppColors.border),
             ),
             segments: [
               ButtonSegment(
@@ -266,11 +267,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
         top: false,
         child: Container(
           height: screenSize.height * 0.84,
-          decoration: const BoxDecoration(
-            color: Color(0xFF0F172A),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             border: Border(
-              top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+              top: BorderSide(color: AppColors.border, width: 1.2),
             ),
           ),
           child: body,
@@ -279,10 +280,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
     }
 
     return Dialog(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: AppColors.panel,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Color(0xFF24344F)),
+        side: BorderSide(color: AppColors.border),
       ),
       child: SizedBox(
         width: dialogW,
@@ -300,9 +301,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF131D33),
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,22 +314,22 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           '현재 설치 버전',
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 11),
                         ),
                         Text(
                           AppVersionInfo.displayVersion,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: AppColors.textStrong,
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           '해석 엔진: ${widget.currentResult.solverEngineLabel}',
-                          style: const TextStyle(
-                            color: Color(0xFF38BDF8),
+                          style: TextStyle(
+                            color: AppColors.accent,
                             fontSize: 11,
                           ),
                         ),
@@ -353,28 +354,28 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
               ),
               const SizedBox(height: 10),
               if (upd == null)
-                const Text(
+                Text(
                   'GitHub Releases(knoxxr/bim-stress-sim-3d)에서 최신 버전을 확인하세요.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
                 )
               else if (!upd.success)
                 Text(
                   upd.errorMessage ?? '업데이트 확인 실패',
-                  style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 11.5),
+                  style: TextStyle(color: AppColors.warning, fontSize: 11.5),
                 )
               else ...[
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: (upd.hasUpdate
-                            ? const Color(0xFF0EA5E9)
-                            : const Color(0xFF10B981))
+                            ? AppColors.accentStrong
+                            : AppColors.success)
                         .withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: (upd.hasUpdate
-                              ? const Color(0xFF38BDF8)
-                              : const Color(0xFF10B981))
+                              ? AppColors.accent
+                              : AppColors.success)
                           .withValues(alpha: 0.5),
                     ),
                   ),
@@ -385,8 +386,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                             ? Icons.new_releases_rounded
                             : Icons.check_circle_rounded,
                         color: upd.hasUpdate
-                            ? const Color(0xFF38BDF8)
-                            : const Color(0xFF10B981),
+                            ? AppColors.accent
+                            : AppColors.success,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
@@ -395,8 +396,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                           upd.hasUpdate
                               ? '새 버전 v${upd.latestVersion} 사용 가능! (현재 v${upd.currentVersion})'
                               : '최신 버전(v${upd.currentVersion})을 사용 중입니다. (GitHub 최신: v${upd.latestVersion})',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: AppColors.textStrong,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -413,8 +414,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                         child: Text(
                           'OS 패키지: ${upd.matchedAsset!.name} (${upd.matchedAsset!.sizeLabel})',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
+                          style: TextStyle(
+                            color: AppColors.text,
                             fontSize: 11.5,
                           ),
                         ),
@@ -439,14 +440,14 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   const SizedBox(height: 4),
                   Text(
                     '다운로드 진행률: ${(_downloadProgress * 100).toStringAsFixed(0)}%',
-                    style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                    style: TextStyle(color: AppColors.accent, fontSize: 11),
                   ),
                 ],
                 if (_downloadedPath != null) ...[
                   const SizedBox(height: 8),
                   Text(
                     '다운로드 완료: $_downloadedPath',
-                    style: const TextStyle(color: Color(0xFF10B981), fontSize: 11),
+                    style: TextStyle(color: AppColors.success, fontSize: 11),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
@@ -479,14 +480,14 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
                       color: (_installIsWarning
-                              ? const Color(0xFFF59E0B)
-                              : const Color(0xFF10B981))
+                              ? AppColors.warning
+                              : AppColors.success)
                           .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: (_installIsWarning
-                                ? const Color(0xFFF59E0B)
-                                : const Color(0xFF10B981))
+                                ? AppColors.warning
+                                : AppColors.success)
                             .withValues(alpha: 0.5),
                       ),
                     ),
@@ -494,8 +495,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                       _installStatusMessage!,
                       style: TextStyle(
                         color: _installIsWarning
-                            ? const Color(0xFFFDE68A)
-                            : const Color(0xFFA7F3D0),
+                            ? AppColors.warningSoft
+                            : AppColors.successSoft,
                         fontSize: 11,
                       ),
                     ),
@@ -530,9 +531,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                 ),
                 if (AutoUpdaterService.isAndroid) ...[
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     '※ v3.3.0 이하(임시 서명) 버전이 설치된 경우 1회 기존 앱 삭제 후 새 APK를 설치해야 하며, v3.3.1부터는 고정 릴리스 서명으로 삭제 없이 바로 업데이트됩니다.',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
                   ),
                 ],
               ],
@@ -554,9 +555,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF131D33),
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF24344F)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -566,7 +567,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     Expanded(
                       child: TextField(
                         controller: _noteCtrl,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                        style: TextStyle(color: AppColors.textStrong, fontSize: 12),
                         decoration: InputDecoration(
                           labelText: '새 리비전 메모 ($nextCode)',
                           hintText: '예: 3층 서버랙 하중 반영 및 보 단면 보강',
@@ -578,8 +579,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     const SizedBox(width: 8),
                     DropdownButton<Iso19650Status>(
                       value: _newRevStatus,
-                      dropdownColor: const Color(0xFF142038),
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                      dropdownColor: AppColors.cardHigh,
+                      style: TextStyle(color: AppColors.textStrong, fontSize: 11.5),
                       items: Iso19650Status.values
                           .map(
                             (s) => DropdownMenuItem(
@@ -613,10 +614,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
         ),
         Expanded(
           child: widget.revisions.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
                     '저장된 리비전이 없습니다.',
-                    style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    style: TextStyle(color: AppColors.textFaint, fontSize: 12),
                   ),
                 )
               : ListView.builder(
@@ -626,9 +627,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     // Display newest first
                     final rev = widget.revisions[widget.revisions.length - 1 - i];
                     final statusColor = switch (rev.status) {
-                      Iso19650Status.wip => const Color(0xFF94A3B8),
-                      Iso19650Status.shared => const Color(0xFF38BDF8),
-                      Iso19650Status.published => const Color(0xFF10B981),
+                      Iso19650Status.wip => AppColors.textMuted,
+                      Iso19650Status.shared => AppColors.accent,
+                      Iso19650Status.published => AppColors.success,
                     };
                     final ts =
                         '${rev.timestamp.hour.toString().padLeft(2, '0')}:${rev.timestamp.minute.toString().padLeft(2, '0')}';
@@ -637,9 +638,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                       margin: const EdgeInsets.only(bottom: 7),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0C1322),
+                        color: AppColors.panel,
                         borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: const Color(0xFF1F2F4D)),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,8 +673,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                                 child: Text(
                                   rev.note,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: AppColors.textStrong,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -681,8 +682,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                               ),
                               Text(
                                 ts,
-                                style: const TextStyle(
-                                  color: Color(0xFF64748B),
+                                style: TextStyle(
+                                  color: AppColors.textFaint,
                                   fontSize: 10.5,
                                 ),
                               ),
@@ -692,8 +693,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                           Text(
                             '${rev.isoFileName} • KDS ${rev.maxCodeRatio.toStringAsFixed(2)} • δ=${rev.maxDeflectionMm.toStringAsFixed(1)}mm',
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF94A3B8),
+                            style: TextStyle(
+                              color: AppColors.textMuted,
                               fontSize: 10,
                             ),
                           ),
@@ -710,16 +711,16 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                                     widget.onPromoteRevision(rev);
                                     setState(() {});
                                   },
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.verified_outlined,
                                     size: 14,
-                                    color: Color(0xFF10B981),
+                                    color: AppColors.success,
                                   ),
-                                  label: const Text(
+                                  label: Text(
                                     '승인 승격(C)',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: Color(0xFF10B981),
+                                      color: AppColors.success,
                                     ),
                                   ),
                                 ),
@@ -758,9 +759,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: const Color(0xFF131D33),
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -770,13 +771,13 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                      color: AppColors.accent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       entry.version,
-                      style: const TextStyle(
-                        color: Color(0xFF38BDF8),
+                      style: TextStyle(
+                        color: AppColors.accent,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                       ),
@@ -787,8 +788,8 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     child: Text(
                       entry.title,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: AppColors.textStrong,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -796,7 +797,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   ),
                   Text(
                     entry.date,
-                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 10.5),
+                    style: TextStyle(color: AppColors.textFaint, fontSize: 10.5),
                   ),
                 ],
               ),
@@ -806,7 +807,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   padding: const EdgeInsets.only(bottom: 2.5),
                   child: Text(
                     '• $h',
-                    style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                    style: TextStyle(color: AppColors.text, fontSize: 11),
                   ),
                 ),
               ),

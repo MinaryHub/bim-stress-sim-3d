@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import '../theme/app_theme.dart';
 
 /// Draggable-style dark glass bottom sheet for inspecting & retrofitting a selected member on mobile.
 class MobileMemberInspectorSheet extends StatelessWidget {
@@ -40,11 +41,11 @@ class MobileMemberInspectorSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF0E1628),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: AppColors.panelRaised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           border: Border(
-            top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+            top: BorderSide(color: AppColors.border, width: 1.2),
           ),
         ),
         padding: EdgeInsets.fromLTRB(
@@ -64,7 +65,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF334155),
+                    color: AppColors.borderStrong,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -97,8 +98,8 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                               child: Text(
                                 '${member.tag} (${member.section.code})',
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: AppColors.textStrong,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -112,14 +113,14 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                                   vertical: 1,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF38BDF8)
+                                  color: AppColors.accent
                                       .withValues(alpha: 0.18),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'Pin',
                                   style: TextStyle(
-                                    color: Color(0xFF38BDF8),
+                                    color: AppColors.accent,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -132,8 +133,8 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                         Text(
                           '${cc.codeStandard} • ${cc.governingMode} • ${member.floor}F',
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
+                          style: TextStyle(
+                            color: AppColors.textMuted,
                             fontSize: 11.5,
                           ),
                         ),
@@ -167,9 +168,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF131D33),
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF1E2D4A)),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   children: [
@@ -189,7 +190,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                     child: _metricTile(
                       '조합응력',
                       '${member.combinedStressMPa.toStringAsFixed(1)} MPa',
-                      const Color(0xFF38BDF8),
+                      AppColors.accent,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -197,7 +198,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                     child: _metricTile(
                       '최대 모멘트',
                       '${member.maxMomentKNm.toStringAsFixed(1)} kN·m',
-                      const Color(0xFFE879F9),
+                      AppColors.magenta,
                     ),
                   ),
                 ],
@@ -209,7 +210,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                     child: _metricTile(
                       '최대 전단력',
                       '${member.maxShearKN.toStringAsFixed(1)} kN',
-                      const Color(0xFFF59E0B),
+                      AppColors.warning,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -217,17 +218,17 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                     child: _metricTile(
                       '장기처짐 (Ie)',
                       '${cc.longTermDeflectionMm.toStringAsFixed(2)} mm',
-                      const Color(0xFFA78BFA),
+                      AppColors.violet,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               // One-Tap Section Upgrade / Downgrade
-              const Text(
+              Text(
                 '원터치 단면 보강 · 개별 변경',
                 style: TextStyle(
-                  color: Color(0xFFCBD5E1),
+                  color: AppColors.text,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -238,8 +239,8 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFCBD5E1),
-                        side: const BorderSide(color: Color(0xFF334155)),
+                        foregroundColor: AppColors.text,
+                        side: BorderSide(color: AppColors.borderStrong),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                       onPressed: canDowngrade
@@ -265,7 +266,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0EA5E9),
+                        backgroundColor: AppColors.accentStrong,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
@@ -297,9 +298,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF131D33),
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF24344F)),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -307,8 +308,8 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                         ? member.section.code
                         : catalog.first.code,
                     isExpanded: true,
-                    dropdownColor: const Color(0xFF131D33),
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                    dropdownColor: AppColors.card,
+                    style: TextStyle(color: AppColors.textStrong, fontSize: 12.5),
                     items: catalog
                         .map(
                           (s) => DropdownMenuItem<String>(
@@ -335,17 +336,17 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF131D33),
+                    color: AppColors.card,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFF24344F)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           '보 양단 힌지 접합 (End Pin Release)',
                           style: TextStyle(
-                            color: Color(0xFFE2E8F0),
+                            color: AppColors.textBright,
                             fontSize: 12,
                           ),
                         ),
@@ -371,9 +372,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFF59E0B),
+                        foregroundColor: AppColors.warning,
                         side: BorderSide(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.55),
+                          color: AppColors.warning.withValues(alpha: 0.55),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
@@ -413,10 +414,10 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                         HapticFeedback.selectionClick();
                         onMemberOverrideChanged(member.tag, null);
                       },
-                      child: const Text(
+                      child: Text(
                         '기본 복원',
                         style: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -441,7 +442,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+                style: TextStyle(color: AppColors.text, fontSize: 11.5),
               ),
             ),
             Text(
@@ -461,7 +462,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: AppColors.track,
             color: color,
           ),
         ),
@@ -473,16 +474,16 @@ class MobileMemberInspectorSheet extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF131D33),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF1E2D4A)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
           ),
           const SizedBox(height: 2),
           Text(
@@ -588,11 +589,11 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
-        decoration: const BoxDecoration(
-          color: Color(0xFF0E1628),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: AppColors.panelRaised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           border: Border(
-            top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+            top: BorderSide(color: AppColors.border, width: 1.2),
           ),
         ),
         padding: EdgeInsets.fromLTRB(
@@ -612,24 +613,24 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF334155),
+                    color: AppColors.borderStrong,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.bolt_rounded,
-                    color: Color(0xFF38BDF8),
+                    color: AppColors.accent,
                     size: 20,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '모바일 현장 빠른 작업',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.textStrong,
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -638,9 +639,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close,
-                      color: Color(0xFF94A3B8),
+                      color: AppColors.textMuted,
                       size: 20,
                     ),
                   ),
@@ -671,13 +672,13 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: selected
-                              ? const Color(0xFF0EA5E9).withValues(alpha: 0.18)
-                              : const Color(0xFF131D33),
+                              ? AppColors.accentStrong.withValues(alpha: 0.18)
+                              : AppColors.card,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: selected
-                                ? const Color(0xFF38BDF8)
-                                : const Color(0xFF24344F),
+                                ? AppColors.accent
+                                : AppColors.border,
                           ),
                         ),
                         child: Column(
@@ -690,8 +691,8 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: selected
-                                    ? const Color(0xFF38BDF8)
-                                    : Colors.white,
+                                    ? AppColors.accent
+                                    : AppColors.textStrong,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -701,8 +702,8 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                               '${preset.material.code} • ${preset.baysX}×${preset.baysY} ${preset.stories}F',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -738,17 +739,17 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: active
-                            ? Colors.white
-                            : const Color(0xFFCBD5E1),
+                            ? AppColors.textStrong
+                            : AppColors.text,
                       ),
                     ),
                     selected: active,
-                    selectedColor: const Color(0xFF0EA5E9),
-                    backgroundColor: const Color(0xFF131D33),
+                    selectedColor: AppColors.accentStrong,
+                    backgroundColor: AppColors.card,
                     side: BorderSide(
                       color: active
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF24344F),
+                          ? AppColors.accent
+                          : AppColors.border,
                     ),
                     onSelected: (_) {
                       HapticFeedback.selectionClick();
@@ -765,33 +766,33 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF131D33),
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF24344F)),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextField(
                       controller: _loadLabelCtrl,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                      decoration: const InputDecoration(
+                      style: TextStyle(color: AppColors.textStrong, fontSize: 13),
+                      decoration: InputDecoration(
                         isDense: true,
                         labelText: '장비명 (예: 냉동기, 변압기, 서버랙)',
                         labelStyle: TextStyle(
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.textMuted,
                           fontSize: 11.5,
                         ),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           '설치 층:',
                           style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: AppColors.textMuted,
                             fontSize: 11.5,
                           ),
                         ),
@@ -810,8 +811,8 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                                         style: const TextStyle(fontSize: 11),
                                       ),
                                       selected: _loadFloor == f,
-                                      selectedColor: const Color(0xFF0EA5E9),
-                                      backgroundColor: const Color(0xFF0E1628),
+                                      selectedColor: AppColors.accentStrong,
+                                      backgroundColor: AppColors.panelRaised,
                                       visualDensity: VisualDensity.compact,
                                       onSelected: (_) =>
                                           setState(() => _loadFloor = f),
@@ -826,18 +827,18 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           '하중 크기:',
                           style: TextStyle(
-                            color: Color(0xFF94A3B8),
+                            color: AppColors.textMuted,
                             fontSize: 11.5,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           '${_loadKN.toStringAsFixed(0)} kN',
-                          style: const TextStyle(
-                            color: Color(0xFF38BDF8),
+                          style: TextStyle(
+                            color: AppColors.accent,
                             fontWeight: FontWeight.w800,
                             fontSize: 13,
                           ),
@@ -850,7 +851,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                           ),
                           selected: _isLiveLoad,
                           selectedColor: const Color(0xFF6366F1),
-                          backgroundColor: const Color(0xFF0E1628),
+                          backgroundColor: AppColors.panelRaised,
                           visualDensity: VisualDensity.compact,
                           onSelected: (v) => setState(() => _isLiveLoad = v),
                         ),
@@ -861,14 +862,14 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                       min: 20,
                       max: 300,
                       divisions: 28,
-                      activeColor: const Color(0xFF38BDF8),
+                      activeColor: AppColors.accent,
                       onChanged: (v) => setState(() => _loadKN = v),
                     ),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0EA5E9),
+                          backgroundColor: AppColors.accentStrong,
                         ),
                         onPressed: _addQuickPointLoad,
                         icon: const Icon(Icons.add_circle_outline, size: 17),
@@ -893,15 +894,15 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   Expanded(
                     child: TextField(
                       controller: _rfiTitleCtrl,
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5),
-                      decoration: const InputDecoration(
+                      style: TextStyle(color: AppColors.textStrong, fontSize: 12.5),
+                      decoration: InputDecoration(
                         isDense: true,
                         hintText: '예: 3층 보 균열 의심 확인',
                         hintStyle: TextStyle(
-                          color: Color(0xFF64748B),
+                          color: AppColors.textFaint,
                           fontSize: 12,
                         ),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -920,9 +921,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFA78BFA),
+                        foregroundColor: AppColors.violet,
                         side: BorderSide(
-                          color: const Color(0xFFA78BFA).withValues(alpha: 0.5),
+                          color: AppColors.violet.withValues(alpha: 0.5),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
@@ -942,9 +943,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF10B981),
+                        foregroundColor: AppColors.success,
                         side: BorderSide(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.5),
+                          color: AppColors.success.withValues(alpha: 0.5),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
@@ -975,8 +976,8 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
   Widget _sectionTitle(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        color: Color(0xFFCBD5E1),
+      style: TextStyle(
+        color: AppColors.text,
         fontSize: 12,
         fontWeight: FontWeight.w700,
       ),
@@ -993,11 +994,11 @@ class MobileGestureGuideSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF0E1628),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: AppColors.panelRaised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           border: Border(
-            top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+            top: BorderSide(color: AppColors.border, width: 1.2),
           ),
         ),
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
@@ -1011,15 +1012,15 @@ class MobileGestureGuideSheet extends StatelessWidget {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF334155),
+                  color: AppColors.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            const Text(
+            Text(
               '모바일 3D 터치 제스처 가이드',
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.textStrong,
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
@@ -1052,10 +1053,10 @@ class MobileGestureGuideSheet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF0EA5E9).withValues(alpha: 0.14),
+              color: AppColors.accentStrong.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: const Color(0xFF38BDF8), size: 18),
+            child: Icon(icon, color: AppColors.accent, size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1064,16 +1065,16 @@ class MobileGestureGuideSheet extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                  style: TextStyle(
+                    color: AppColors.textMuted,
                     fontSize: 11.5,
                   ),
                 ),

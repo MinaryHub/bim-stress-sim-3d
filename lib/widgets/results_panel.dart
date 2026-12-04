@@ -6,6 +6,7 @@ import '../engine/mgt_exporter.dart';
 import '../engine/midas_api_client.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
+import '../theme/app_theme.dart';
 
 enum _ExportFormat { mgt, midasApi, htmlReport, csv, projectJson }
 
@@ -61,11 +62,11 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
           child: SegmentedButton<int>(
             style: SegmentedButton.styleFrom(
               visualDensity: VisualDensity.compact,
-              backgroundColor: const Color(0xFF0E1627),
-              selectedBackgroundColor: const Color(0xFF38BDF8),
-              selectedForegroundColor: const Color(0xFF0A0F1C),
-              foregroundColor: const Color(0xFFCBD5E1),
-              side: const BorderSide(color: Color(0xFF24344F)),
+              backgroundColor: AppColors.panelRaised,
+              selectedBackgroundColor: AppColors.accent,
+              selectedForegroundColor: AppColors.bg,
+              foregroundColor: AppColors.text,
+              side: BorderSide(color: AppColors.border),
             ),
             segments: const [
               ButtonSegment(
@@ -213,13 +214,13 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: selected
-                        ? const Color(0xFF1E3A5F)
-                        : const Color(0xFF0C1322),
+                        ? AppColors.cardHigh
+                        : AppColors.panel,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: selected
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF1F2F4D),
+                          ? AppColors.accent
+                          : AppColors.border,
                     ),
                   ),
                   child: Column(
@@ -237,8 +238,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                           const SizedBox(width: 6),
                           Text(
                             '${m.tag}${m.pinnedEnds ? " [P]" : ""}',
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: AppColors.textStrong,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -248,8 +249,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                             child: Text(
                               m.section.code,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
                                 fontSize: 10.5,
                               ),
                             ),
@@ -271,7 +272,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                         child: LinearProgressIndicator(
                           value: m.codeRatio.clamp(0.0, 1.0),
                           minHeight: 4,
-                          backgroundColor: const Color(0xFF1E293B),
+                          backgroundColor: AppColors.track,
                           valueColor: AlwaysStoppedAnimation(statusColor),
                         ),
                       ),
@@ -283,8 +284,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                             child: Text(
                               '${m.codeCheck.governingMode} • σ=${m.combinedStressMPa.toStringAsFixed(1)}MPa',
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
+                              style: TextStyle(
+                                color: AppColors.textMuted,
                                 fontSize: 10,
                               ),
                             ),
@@ -292,8 +293,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                           const SizedBox(width: 6),
                           Text(
                             'δ=${m.codeCheck.longTermDeflectionMm.toStringAsFixed(1)}mm',
-                            style: const TextStyle(
-                              color: Color(0xFFA78BFA),
+                            style: TextStyle(
+                              color: AppColors.violet,
                               fontSize: 10,
                             ),
                           ),
@@ -316,9 +317,9 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             '현재 모델을 기준안(보강 전)으로 스냅샷 저장한 뒤 단면이나 하중을 변경하면 응력·처짐·물량 변화를 즉시 비교합니다.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
@@ -341,8 +342,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     Widget diffRow(String label, String before, String after, double delta) {
       final good = delta <= 0.0001;
       final c = delta.abs() < 0.001
-          ? const Color(0xFF94A3B8)
-          : (good ? const Color(0xFF10B981) : const Color(0xFFF87171));
+          ? AppColors.textMuted
+          : (good ? AppColors.success : AppColors.dangerText);
       final sign = delta > 0 ? '+' : '';
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -352,7 +353,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                style: TextStyle(color: AppColors.text, fontSize: 11),
               ),
             ),
             Text(
@@ -413,9 +414,9 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               child: TextButton(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: widget.onClearBaseline,
-                child: const Text(
+                child: Text(
                   '비교 해제',
-                  style: TextStyle(fontSize: 11, color: Color(0xFFF87171)),
+                  style: TextStyle(fontSize: 11, color: AppColors.dangerText),
                 ),
               ),
             ),
@@ -435,12 +436,12 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     final safeTotal = total > 1e-6 ? total : 1.0;
 
     final entries = [
-      ('자중 (Self-Weight)', qa.totalSelfWeightKN, const Color(0xFF38BDF8)),
+      ('자중 (Self-Weight)', qa.totalSelfWeightKN, AppColors.accent),
       ('마감·설비 (SDL)', qa.totalSdlKN, const Color(0xFF818CF8)),
-      ('바닥 활하중 (LL)', qa.totalLiveKN, const Color(0xFF34D399)),
-      ('장비 집중하중', qa.totalPointLoadKN, const Color(0xFFFF4D6D)),
-      ('벽체 선하중', qa.totalLineLoadKN, const Color(0xFFF59E0B)),
-      ('구역 할증하중', qa.totalPatchLoadKN, const Color(0xFFC084FC)),
+      ('바닥 활하중 (LL)', qa.totalLiveKN, AppColors.successText),
+      ('장비 집중하중', qa.totalPointLoadKN, AppColors.rose),
+      ('벽체 선하중', qa.totalLineLoadKN, AppColors.warning),
+      ('구역 할증하중', qa.totalPatchLoadKN, AppColors.purple),
     ].where((e) => e.$2 > 0.01 || e.$1.startsWith('자중')).toList();
 
     return Column(
@@ -478,16 +479,16 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                   child: Text(
                     e.$1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                    style: TextStyle(color: AppColors.text, fontSize: 11),
                   ),
                 ),
                 Text(
                   '${e.$2.toStringAsFixed(0)} kN (${pct.toStringAsFixed(1)}%)',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -504,8 +505,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       children: reversed.map((sd) {
         final ratioToLimit = (sd.driftRatio / sd.allowableDriftRatio).clamp(0.0, 1.2);
         final c = sd.isDriftPass
-            ? (ratioToLimit > 0.75 ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8))
-            : const Color(0xFFEF4444);
+            ? (ratioToLimit > 0.75 ? AppColors.warning : AppColors.accent)
+            : AppColors.danger;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Column(
@@ -516,8 +517,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                     width: 28,
                     child: Text(
                       '${sd.floor}F',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: AppColors.textStrong,
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
@@ -529,7 +530,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                       child: LinearProgressIndicator(
                         value: ratioToLimit.clamp(0.0, 1.0),
                         minHeight: 7,
-                        backgroundColor: const Color(0xFF1E293B),
+                        backgroundColor: AppColors.track,
                         valueColor: AlwaysStoppedAnimation(c),
                       ),
                     ),
@@ -567,7 +568,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                 child: Text(
                   '${w.wallId} (${w.thicknessMm.toStringAsFixed(0)}mm)',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                  style: TextStyle(color: AppColors.text, fontSize: 11),
                 ),
               ),
               Text(
@@ -640,7 +641,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0EA5E9),
+                    backgroundColor: AppColors.accentStrong,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
@@ -694,7 +695,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0EA5E9),
+                  backgroundColor: AppColors.accentStrong,
                   padding: const EdgeInsets.symmetric(vertical: 11),
                 ),
                 onPressed: widget.onExportPdfReport,
@@ -722,16 +723,16 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF090E1A),
+                color: AppColors.panel,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF24344F)),
+                border: Border.all(color: AppColors.border),
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
                   content,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
-                    color: Color(0xFFCBD5E1),
+                    color: AppColors.text,
                     fontSize: 10.5,
                     height: 1.45,
                   ),
@@ -753,24 +754,24 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     final submit = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131D33),
-        title: const Text(
+        backgroundColor: AppColors.card,
+        title: Text(
           'midas Gen NX REST API 실시간 푸시',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(color: AppColors.textStrong, fontSize: 15),
         ),
         content: SizedBox(
           width: 380,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 '실행 중인 midas Gen NX 워크스테이션의 API Base URL과 MAPI-Key를 입력하면 절점(/db/node)과 부재(/db/elem)를 직접 전송합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: urlCtrl,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: AppColors.textStrong, fontSize: 12),
                 decoration: const InputDecoration(
                   labelText: 'midas Gen API Base URL',
                   border: OutlineInputBorder(),
@@ -781,7 +782,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               TextField(
                 controller: keyCtrl,
                 obscureText: true,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: AppColors.textStrong, fontSize: 12),
                 decoration: const InputDecoration(
                   labelText: 'MAPI-Key',
                   border: OutlineInputBorder(),
@@ -824,20 +825,20 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
         label,
         style: TextStyle(
           fontSize: 11,
-          color: selected ? const Color(0xFF0A0F1C) : Colors.white,
+          color: selected ? AppColors.bg : AppColors.textStrong,
           fontWeight: FontWeight.w600,
         ),
       ),
       selected: selected,
-      selectedColor: const Color(0xFF38BDF8),
-      backgroundColor: const Color(0xFF172238),
+      selectedColor: AppColors.accent,
+      backgroundColor: AppColors.cardHigh,
       visualDensity: VisualDensity.compact,
       onSelected: (_) => setState(() => _exportFormat = fmt),
     );
   }
 
   Widget _gateRow(String title, String detail, bool pass) {
-    final c = pass ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+    final c = pass ? AppColors.success : AppColors.danger;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -854,15 +855,15 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               Text(
                 title,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: AppColors.textStrong,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 detail,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
               ),
             ],
           ),
@@ -894,23 +895,23 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF111A2E),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1F2F4D)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: const Color(0xFF38BDF8)),
+              Icon(icon, size: 16, color: AppColors.accent),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),

@@ -85,7 +85,7 @@ class EnvelopeAndPathAnalyzer {
     final pts = waypoints.length >= 2
         ? waypoints
         : [
-            PathWaypoint(xM: 1.2, yM: 1.2, label: '반입구'),
+            const PathWaypoint(xM: 1.2, yM: 1.2, label: '반입구'),
             PathWaypoint(xM: object.xM, yM: object.yM, label: '설치 위치'),
           ];
 

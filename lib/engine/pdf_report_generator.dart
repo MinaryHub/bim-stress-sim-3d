@@ -189,9 +189,9 @@ class CommercialPdfReportGenerator {
         ('Floor Vibration (ap/g vs Limit)', (modalResult.walkingPeakAccelPercentG / math.max(0.05, modalResult.allowableAccelPercentG)) * 100.0),
     ];
 
-    final chartX = 200.0;
-    final chartW = 300.0; // 100% = 225pt, 133% = 300pt
-    final limitX = chartX + chartW * 0.75;
+    const chartX = 200.0;
+    const chartW = 300.0; // 100% = 225pt, 133% = 300pt
+    const limitX = chartX + chartW * 0.75;
     final chartTop = y + 10;
     final chartBottom = y - bars.length * 22.0 + 12;
     // 100% red dashed reference line

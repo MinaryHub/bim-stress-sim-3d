@@ -11,6 +11,7 @@ import '../engine/object_placement_analyzer.dart';
 import '../engine/pdf_blueprint_parser.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
+import '../theme/app_theme.dart';
 
 /// Unified "Blueprint Specs & 3D Object Placement Threshold Simulator" panel.
 /// Lets users:
@@ -199,10 +200,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF0F172A),
-          title: const Text(
+          backgroundColor: AppColors.panel,
+          title: Text(
             '도면 데이터 불러오기 (DXF / IFC / MGT)',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+            style: TextStyle(color: AppColors.textStrong, fontSize: 15),
           ),
           content: SizedBox(
             width: 440,
@@ -235,8 +236,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 TextField(
                   controller: ctrl,
                   maxLines: 8,
-                  style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
+                  style: TextStyle(
+                    color: AppColors.text,
                     fontSize: 11,
                     fontFamily: 'monospace',
                   ),
@@ -325,23 +326,23 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     return _card(
       title: '1. 건물 도면 불러오기 & 도면 사양 클릭 반영',
       icon: Icons.architecture_rounded,
-      accent: const Color(0xFF38BDF8),
+      accent: AppColors.accent,
       trailing: widget.blueprintFileName != null
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                color: AppColors.success.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.5),
+                  color: AppColors.success.withValues(alpha: 0.5),
                 ),
               ),
               child: Text(
                 widget.blueprintFileName!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF34D399),
+                style: TextStyle(
+                  color: AppColors.successText,
                   fontSize: 9.5,
                   fontWeight: FontWeight.w700,
                 ),
@@ -356,7 +357,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0EA5E9),
+                    backgroundColor: AppColors.accentStrong,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 9),
                   ),
@@ -372,8 +373,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               const SizedBox(width: 6),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFCBD5E1),
-                  side: const BorderSide(color: Color(0xFF334155)),
+                  foregroundColor: AppColors.text,
+                  side: BorderSide(color: AppColors.borderStrong),
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 ),
@@ -386,16 +387,16 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.image_outlined,
                   size: 14,
-                  color: Color(0xFF34D399),
+                  color: AppColors.successText,
                 ),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: Text(
                     '업로드된 도면 이미지가 아래 2D 배치도 배경에 표시됩니다.',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
                   ),
                 ),
                 TextButton(
@@ -415,17 +416,17 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               children: _autoExtractedSpecs
                   .map(
                     (spec) => ActionChip(
-                      avatar: const Icon(
+                      avatar: Icon(
                         Icons.auto_awesome_rounded,
                         size: 13,
-                        color: Color(0xFF38BDF8),
+                        color: AppColors.accent,
                       ),
                       label: Text(
                         spec.label,
-                        style: const TextStyle(fontSize: 10.5, color: Colors.white),
+                        style: TextStyle(fontSize: 10.5, color: AppColors.textStrong),
                       ),
-                      backgroundColor: const Color(0xFF172540),
-                      side: const BorderSide(color: Color(0xFF38BDF8)),
+                      backgroundColor: AppColors.cardHigh,
+                      side: BorderSide(color: AppColors.accent),
                       visualDensity: VisualDensity.compact,
                       onPressed: () {
                         HapticFeedback.selectionClick();
@@ -458,13 +459,13 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: selected
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.20)
-                        : const Color(0xFF152036),
+                        ? AppColors.accentStrong.withValues(alpha: 0.20)
+                        : AppColors.cardHigh,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: selected
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF24344F),
+                          ? AppColors.accent
+                          : AppColors.border,
                     ),
                   ),
                   child: Column(
@@ -475,16 +476,16 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                         '${tpl.code} • ${tpl.title}',
                         style: TextStyle(
                           color: selected
-                              ? const Color(0xFF38BDF8)
-                              : Colors.white,
+                              ? AppColors.accent
+                              : AppColors.textStrong,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
                         tpl.subtitle,
-                        style: const TextStyle(
-                          color: Color(0xFF94A3B8),
+                        style: TextStyle(
+                          color: AppColors.textMuted,
                           fontSize: 9.5,
                         ),
                       ),
@@ -619,11 +620,11 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     return _card(
       title: '2. 특정 층 사물 배치 (중량 · 사이즈 · 평면 위치)',
       icon: Icons.inventory_2_rounded,
-      accent: const Color(0xFFF59E0B),
+      accent: AppColors.warning,
       trailing: widget.onFocus3DView != null
           ? TextButton.icon(
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF38BDF8),
+                foregroundColor: AppColors.accent,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -643,18 +644,18 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             runSpacing: 6,
             children: PlacedObjectPresets.catalog.map((p) {
               return ActionChip(
-                backgroundColor: const Color(0xFF152036),
-                side: const BorderSide(color: Color(0xFF283B5E)),
+                backgroundColor: AppColors.cardHigh,
+                side: BorderSide(color: AppColors.border),
                 visualDensity: VisualDensity.compact,
-                avatar: const Icon(
+                avatar: Icon(
                   Icons.add_box_outlined,
                   size: 14,
-                  color: Color(0xFFF59E0B),
+                  color: AppColors.warning,
                 ),
                 label: Text(
                   '${p.name} (${p.weightTon.toStringAsFixed(1)}t)',
-                  style: const TextStyle(
-                    color: Color(0xFFE2E8F0),
+                  style: TextStyle(
+                    color: AppColors.textBright,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -675,25 +676,25 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 return InputChip(
                   selected: selected,
                   selectedColor:
-                      const Color(0xFFF59E0B).withValues(alpha: 0.24),
-                  backgroundColor: const Color(0xFF152036),
+                      AppColors.warning.withValues(alpha: 0.24),
+                  backgroundColor: AppColors.cardHigh,
                   side: BorderSide(
                     color: selected
-                        ? const Color(0xFFF59E0B)
-                        : const Color(0xFF283B5E),
+                        ? AppColors.warning
+                        : AppColors.border,
                   ),
                   visualDensity: VisualDensity.compact,
                   label: Text(
                     '${o.floor}F • ${o.name} (${o.weightTon.toStringAsFixed(1)}t)',
                     style: TextStyle(
-                      color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                      color: selected ? AppColors.textStrong : AppColors.text,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   onPressed: () => setState(() => _selectedObjectId = o.id),
                   onDeleted: () => _removeObject(o.id),
-                  deleteIconColor: const Color(0xFF94A3B8),
+                  deleteIconColor: AppColors.textMuted,
                 );
               }).toList(),
             ),
@@ -703,10 +704,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             // Floor Selector Chips
             Row(
               children: [
-                const Text(
+                Text(
                   '배치 층:',
                   style: TextStyle(
-                    color: Color(0xFF94A3B8),
+                    color: AppColors.textMuted,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -722,7 +723,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                             padding: const EdgeInsets.only(right: 5),
                             child: _specChip('${f}F', activeObj.floor == f, () {
                               _updateActiveObject(activeObj.copyWith(floor: f));
-                            }, activeColor: const Color(0xFFF59E0B)),
+                            }, activeColor: AppColors.warning),
                           ),
                       ],
                     ),
@@ -741,11 +742,11 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 ),
                 Text(
                   'X=${activeObj.xM.toStringAsFixed(1)}m, Y=${activeObj.yM.toStringAsFixed(1)}m',
-                  style: const TextStyle(
-                    color: Color(0xFF38BDF8),
+                  style: TextStyle(
+                    color: AppColors.accent,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -765,9 +766,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             // Weight Control (kg / ton / kN)
             Row(
               children: [
-                const Text(
+                Text(
                   '사물 중량:',
-                  style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+                  style: TextStyle(color: AppColors.text, fontSize: 11.5),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -775,11 +776,11 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     '${activeObj.weightKg.toStringAsFixed(0)} kg (${activeObj.weightTon.toStringAsFixed(2)}t • ${activeObj.weightKN.toStringAsFixed(1)} kN)',
                     textAlign: TextAlign.right,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFF59E0B),
+                    style: TextStyle(
+                      color: AppColors.warning,
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -790,7 +791,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               min: 100,
               max: 25000,
               divisions: 249,
-              activeColor: const Color(0xFFF59E0B),
+              activeColor: AppColors.warning,
               onChanged: (v) {
                 _updateActiveObject(
                   activeObj.copyWith(weightKg: (v / 100).round() * 100.0),
@@ -850,9 +851,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF131D33),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF24344F)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
@@ -860,21 +861,21 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     child: _miniStat(
                       '접지 면적',
                       '${activeObj.footprintAreaM2.toStringAsFixed(2)} m²',
-                      const Color(0xFF38BDF8),
+                      AppColors.accent,
                     ),
                   ),
                   Expanded(
                     child: _miniStat(
                       '접지 면압',
                       '${activeObj.contactPressureKNm2.toStringAsFixed(1)} kN/m²',
-                      const Color(0xFFF59E0B),
+                      AppColors.warning,
                     ),
                   ),
                   Expanded(
                     child: _miniStat(
                       '평당 하중',
                       '${activeObj.contactPressureKgfM2.toStringAsFixed(0)} kg/m²',
-                      const Color(0xFFA78BFA),
+                      AppColors.violet,
                     ),
                   ),
                 ],
@@ -931,8 +932,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                           Text(
                             '지배 항목: ${a.governingFactorLabel}',
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFCBD5E1),
+                            style: TextStyle(
+                              color: AppColors.text,
                               fontSize: 11,
                             ),
                           ),
@@ -969,7 +970,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   child: LinearProgressIndicator(
                     value: a.governingRatio.clamp(0.0, 1.0),
                     minHeight: 10,
-                    backgroundColor: const Color(0xFF0F172A),
+                    backgroundColor: AppColors.panel,
                     color: color,
                   ),
                 ),
@@ -982,9 +983,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF131D33),
+              color: AppColors.card,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF24344F)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
@@ -992,14 +993,14 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   child: _miniStat(
                     '현재 배치 중량',
                     '${a.object.weightKg.toStringAsFixed(0)} kg',
-                    Colors.white,
+                    AppColors.textStrong,
                   ),
                 ),
                 Expanded(
                   child: _miniStat(
                     '임계치(100%) 한계',
                     '${a.allowableMaxWeightKg.toStringAsFixed(0)} kg',
-                    const Color(0xFF38BDF8),
+                    AppColors.accent,
                   ),
                 ),
                 Expanded(
@@ -1007,8 +1008,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     a.additionalAllowableKg >= 0 ? '추가 가능 여유' : '초과 중량',
                     '${a.additionalAllowableKg >= 0 ? "+" : ""}${a.additionalAllowableKg.toStringAsFixed(0)} kg',
                     a.additionalAllowableKg >= 0
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFFEF4444),
+                        ? AppColors.success
+                        : AppColors.danger,
                   ),
                 ),
               ],
@@ -1048,9 +1049,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B1221),
+              color: AppColors.panelRaised,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF1E2D4A)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1060,8 +1061,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 Expanded(
                   child: Text(
                     a.engineeringAdvice,
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
+                    style: TextStyle(
+                      color: AppColors.text,
                       fontSize: 11,
                       height: 1.4,
                     ),
@@ -1078,9 +1079,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF38BDF8),
+                    foregroundColor: AppColors.accent,
                     side: BorderSide(
-                      color: const Color(0xFF38BDF8).withValues(alpha: 0.55),
+                      color: AppColors.accent.withValues(alpha: 0.55),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
@@ -1109,9 +1110,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF10B981),
+                    foregroundColor: AppColors.success,
                     side: BorderSide(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.55),
+                      color: AppColors.success.withValues(alpha: 0.55),
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
@@ -1143,38 +1144,38 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF10192D),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF24344F)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.speed_rounded,
-            color: Color(0xFF38BDF8),
+            color: AppColors.accent,
             size: 28,
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '사물을 배치하면 임계치 근접도가 즉시 계산됩니다',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white,
+              color: AppColors.textStrong,
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             '위에서 MRI · 서버랙 · CNC · 수조 프리셋 중 하나를 누르거나 건물 도면 사양을 먼저 선택해 보세요.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
           const SizedBox(height: 10),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFF59E0B),
-              foregroundColor: const Color(0xFF0A0F1C),
+              backgroundColor: AppColors.warning,
+              foregroundColor: AppColors.bg,
             ),
             onPressed: () =>
                 _placePresetObject(PlacedObjectPresets.catalog.first),
@@ -1199,9 +1200,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF10192D),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1E2D4A)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1214,8 +1215,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: AppColors.textStrong,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1234,8 +1235,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
   Widget _subLabel(String text) {
     return Text(
       text,
-      style: const TextStyle(
-        color: Color(0xFF94A3B8),
+      style: TextStyle(
+        color: AppColors.textMuted,
         fontSize: 11,
         fontWeight: FontWeight.w700,
       ),
@@ -1252,8 +1253,8 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               label,
-              style: const TextStyle(
-                color: Color(0xFF94A3B8),
+              style: TextStyle(
+                color: AppColors.textMuted,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -1271,8 +1272,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     String label,
     bool active,
     VoidCallback onTap, {
-    Color activeColor = const Color(0xFF0EA5E9),
+    Color? activeColor,
   }) {
+    final effectiveColor = activeColor ?? AppColors.accentStrong;
     return InkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: () {
@@ -1283,17 +1285,17 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: BoxDecoration(
           color: active
-              ? activeColor.withValues(alpha: 0.24)
-              : const Color(0xFF152036),
+              ? effectiveColor.withValues(alpha: 0.24)
+              : AppColors.cardHigh,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: active ? activeColor : const Color(0xFF283B5E),
+            color: active ? effectiveColor : AppColors.border,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? Colors.white : const Color(0xFFCBD5E1),
+            color: active ? AppColors.textStrong : AppColors.text,
             fontSize: 10.5,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),
@@ -1316,7 +1318,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           width: 78,
           child: Text(
             label,
-            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
           ),
         ),
         Expanded(
@@ -1330,7 +1332,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               value: value,
               min: min,
               max: max,
-              activeColor: const Color(0xFF38BDF8),
+              activeColor: AppColors.accent,
               onChanged: onChanged,
             ),
           ),
@@ -1340,11 +1342,11 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           child: Text(
             valLabel,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: AppColors.textStrong,
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              fontFeatures: [FontFeature.tabularFigures()],
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
@@ -1359,7 +1361,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         Text(
           label,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 9.5),
         ),
         const SizedBox(height: 2),
         Text(
@@ -1388,7 +1390,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 label,
                 overflow: TextOverflow.ellipsis,
                 style:
-                    const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
+                    TextStyle(color: AppColors.text, fontSize: 10.5),
               ),
             ),
             const SizedBox(width: 6),
@@ -1409,7 +1411,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           child: LinearProgressIndicator(
             value: ratio.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor: const Color(0xFF1E293B),
+            backgroundColor: AppColors.track,
             color: color,
           ),
         ),
@@ -1459,9 +1461,9 @@ class _InteractiveFloorPlanPlacer extends StatelessWidget {
     return Container(
       height: 175,
       decoration: BoxDecoration(
-        color: const Color(0xFF0A1120),
+        color: AppColors.sunken,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF283B5E)),
+        border: Border.all(color: AppColors.border),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(9),
