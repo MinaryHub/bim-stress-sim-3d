@@ -41,6 +41,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
   String? _downloadedPath;
   String? _installStatusMessage;
   bool _installIsWarning = false;
+  PackageInstallStatus? _lastInstallStatus;
   UpdateCheckResult? _updateResult;
 
   final _noteCtrl = TextEditingController();
@@ -76,6 +77,7 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       _downloadedPath = null;
       _installStatusMessage = null;
       _installIsWarning = false;
+      _lastInstallStatus = null;
     });
     final path = await AutoUpdaterService.downloadAsset(
       asset,
@@ -101,20 +103,26 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       _installing = true;
       _installStatusMessage = null;
       _installIsWarning = false;
+      _lastInstallStatus = null;
     });
     final status = await AutoUpdaterService.installDownloadedPackage(path);
     if (!mounted) return;
     setState(() {
       _installing = false;
+      _lastInstallStatus = status;
       switch (status) {
         case PackageInstallStatus.started:
           _installStatusMessage = AutoUpdaterService.isAndroid
-              ? 'Android 패키지 설치 화면을 열었습니다. 안내에 따라 업데이트를 완료하세요.'
+              ? 'Android 패키지 설치 화면을 열었습니다. [업데이트]를 눌러 기존 앱을 유지한 채 바로 업데이트하세요.'
               : '다운로드한 업데이트 패키지를 열었습니다.';
           _installIsWarning = false;
         case PackageInstallStatus.permissionRequired:
           _installStatusMessage =
               '설치 권한 필요: 방금 열린 Android 설정에서 "이 출처 허용(알 수 없는 앱 설치)"을 켠 뒤, 다시 [APK 바로 설치]를 눌러주세요.';
+          _installIsWarning = true;
+        case PackageInstallStatus.signatureMismatch:
+          _installStatusMessage =
+              '서명 불일치 감지: 현재 기기에 설치된 구버전(임시 서명)과 새 APK의 릴리스 서명이 달라 Android가 덮어쓰기를 차단합니다. 구버전을 1회 삭제 후 새 APK를 설치하면 이후부터는 삭제 없이 바로 업데이트됩니다.';
           _installIsWarning = true;
         case PackageInstallStatus.unsupported:
         case PackageInstallStatus.failed:
@@ -490,14 +498,32 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                             .withValues(alpha: 0.5),
                       ),
                     ),
-                    child: Text(
-                      _installStatusMessage!,
-                      style: TextStyle(
-                        color: _installIsWarning
-                            ? const Color(0xFFFDE68A)
-                            : const Color(0xFFA7F3D0),
-                        fontSize: 11,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _installStatusMessage!,
+                          style: TextStyle(
+                            color: _installIsWarning
+                                ? const Color(0xFFFDE68A)
+                                : const Color(0xFFA7F3D0),
+                            fontSize: 11,
+                          ),
+                        ),
+                        if (_lastInstallStatus ==
+                            PackageInstallStatus.signatureMismatch) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                AutoUpdaterService.requestUninstallSelf(),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 14),
+                            label: const Text(
+                              '구버전 앱 삭제 화면 열기',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],

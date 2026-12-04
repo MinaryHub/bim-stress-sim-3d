@@ -3,6 +3,7 @@ import 'version_manager.dart';
 enum PackageInstallStatus {
   started,
   permissionRequired,
+  signatureMismatch,
   unsupported,
   failed,
 }
@@ -79,6 +80,8 @@ class AutoUpdaterService {
     String filePath,
   ) async =>
       PackageInstallStatus.unsupported;
+
+  static Future<bool> requestUninstallSelf() async => false;
 
   static Future<bool> openLocation(String target) async => false;
 }

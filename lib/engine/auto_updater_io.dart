@@ -8,6 +8,7 @@ import 'version_manager.dart';
 enum PackageInstallStatus {
   started,
   permissionRequired,
+  signatureMismatch,
   unsupported,
   failed,
 }
@@ -214,6 +215,22 @@ class AutoUpdaterService {
         if (await outFile.exists()) await outFile.delete();
         return null;
       }
+      if (asset.name.toLowerCase().endsWith('.apk')) {
+        // Verify valid APK/ZIP header ('PK\x03\x04') so corrupt/HTML responses are never passed to PackageInstaller
+        final header = await outFile.openRead(0, 4).fold<List<int>>(
+          <int>[],
+          (acc, chunk) => acc..addAll(chunk),
+        );
+        final validZip = header.length >= 4 &&
+            header[0] == 0x50 &&
+            header[1] == 0x4B &&
+            header[2] == 0x03 &&
+            header[3] == 0x04;
+        if (!validZip || (asset.sizeBytes > 0 && received < asset.sizeBytes * 0.9)) {
+          if (await outFile.exists()) await outFile.delete();
+          return null;
+        }
+      }
       onProgress?.call(1.0);
       return outPath;
     } catch (_) {
@@ -228,7 +245,7 @@ class AutoUpdaterService {
     }
   }
 
-  /// Installs or opens a downloaded release package (invokes Android PackageInstaller via FileProvider).
+  /// Installs or opens a downloaded release package (uses Android PackageInstaller Session API).
   static Future<PackageInstallStatus> installDownloadedPackage(
     String filePath,
   ) async {
@@ -242,6 +259,9 @@ class AutoUpdaterService {
         if (status == 'permission_required') {
           return PackageInstallStatus.permissionRequired;
         }
+        if (status == 'signature_mismatch') {
+          return PackageInstallStatus.signatureMismatch;
+        }
         return PackageInstallStatus.failed;
       } catch (_) {
         return PackageInstallStatus.failed;
@@ -249,6 +269,17 @@ class AutoUpdaterService {
     }
     final opened = await openLocation(filePath);
     return opened ? PackageInstallStatus.started : PackageInstallStatus.failed;
+  }
+
+  /// Prompts Android system uninstall dialog for the current app (used only when migrating from legacy debug-signed <= v3.3.0 builds).
+  static Future<bool> requestUninstallSelf() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _androidChannel.invokeMethod<bool>('uninstallSelf');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Opens a downloaded folder/file or URL using the OS default handler.

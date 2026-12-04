@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.0.0';
-  static const int buildNumber = 8;
+  static const String currentVersion = '4.0.1';
+  static const int buildNumber = 9;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,16 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.0.1',
+      date: '2026-12-04',
+      title: 'Android 인플레이스 덮어쓰기 업데이트 안정화 (PackageInstaller Session API · v1/v2/v3 서명)',
+      highlights: [
+        'Android 공식 PackageInstaller Session API 도입 — Samsung One UI / Android 12~16에서 기존 앱 데이터 유지하며 바로 덮어쓰기 업데이트',
+        'APK v1+v2+v3 서명 스킴 동시 적용 및 다운로드 APK 무결성(PK 헤더/크기)·서명 일치 사전 검증 추가',
+        'v3.3.1 / v4.0.0과 동일한 영구 릴리스 서명 키(SHA-256 e2fb407b...) 유지로 삭제 없는 연속 업데이트 보장',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.0.0',
       date: '2026-12-03',
