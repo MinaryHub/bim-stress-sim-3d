@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/dxf_importer.dart';
 import '../engine/file_loader.dart';
 import '../engine/ifc_importer.dart';
@@ -116,8 +117,14 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       widget.onBlueprintImageChanged(picked.imageBytes, picked.name);
       _snack(
         extracted.isNotEmpty
-            ? 'PDF 도면(${picked.name}) 로드 완료 · 구조 사양 ${extracted.length}건 자동 인식됨'
-            : 'PDF 도면(${picked.name}) 로드 완료 (2점 축척 보정 가능)',
+            ? tr(
+                'PDF blueprint (${picked.name}) loaded · ${extracted.length} structural specs auto-detected',
+                'PDF 도면(${picked.name}) 로드 완료 · 구조 사양 ${extracted.length}건 자동 인식됨',
+              )
+            : tr(
+                'PDF blueprint (${picked.name}) loaded (2-point scale calibration ready)',
+                'PDF 도면(${picked.name}) 로드 완료 (2점 축척 보정 가능)',
+              ),
       );
       return;
     }
@@ -126,7 +133,12 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       widget.onBlueprintImageChanged(picked.imageBytes, picked.name);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('도면 이미지(${picked.name})가 2D 평면 배치도에 연동되었습니다.'),
+          content: Text(
+            tr(
+              'Blueprint image (${picked.name}) linked to 2D floor plan overlay.',
+              '도면 이미지(${picked.name})가 2D 평면 배치도에 연동되었습니다.',
+            ),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -152,35 +164,55 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         final parsed = DxfPlanImporter.parseAsciiDxf(text);
         widget.onConfigChanged(
           widget.config.copyWith(
-            name: 'DXF 도면 ($fileName)',
+            name: tr('DXF Blueprint ($fileName)', 'DXF 도면 ($fileName)'),
             spansX: parsed.spansX,
             spansY: parsed.spansY,
           ),
         );
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
-        _snack('DXF 도면($fileName) 반영 완료: ${parsed.summary}');
+        _snack(
+          tr(
+            'DXF blueprint ($fileName) applied: ${parsed.summary}',
+            'DXF 도면($fileName) 반영 완료: ${parsed.summary}',
+          ),
+        );
       } else if (ext == 'ifc') {
         final parsed = Ifc43Importer.parseStep(text, fallback: widget.config);
         widget.onConfigChanged(parsed.config);
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
-        _snack('IFC 4.3 BIM($fileName) 반영 완료: ${parsed.summary}');
+        _snack(
+          tr(
+            'IFC 4.3 BIM ($fileName) applied: ${parsed.summary}',
+            'IFC 4.3 BIM($fileName) 반영 완료: ${parsed.summary}',
+          ),
+        );
       } else if (ext == 'mgt') {
         final parsed = MidasMgtImporter.parse(text, fallback: widget.config);
         widget.onConfigChanged(parsed.config);
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
         _snack(
-          'midas .mgt($fileName) 반영 완료: 절점 ${parsed.parsedNodes}개, 부재 ${parsed.parsedElements}개',
+          tr(
+            'midas .mgt ($fileName) applied: ${parsed.parsedNodes} nodes, ${parsed.parsedElements} members',
+            'midas .mgt($fileName) 반영 완료: 절점 ${parsed.parsedNodes}개, 부재 ${parsed.parsedElements}개',
+          ),
         );
       } else if (ext == 'bims' || ext == 'json') {
         final map = jsonDecode(text) as Map<String, dynamic>;
         widget.onConfigChanged(BuildingConfig.fromJson(map));
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
-        _snack('프로젝트 파일($fileName) 불러오기 완료');
+        _snack(
+          tr('Project file ($fileName) loaded.', '프로젝트 파일($fileName) 불러오기 완료'),
+        );
       } else {
-        _snack('지원 형식(.pdf, .dxf, .ifc, .mgt, .bims, .png, .jpg)을 선택하세요.');
+        _snack(
+          tr(
+            'Please choose a supported format (.pdf, .dxf, .ifc, .mgt, .bims, .png, .jpg).',
+            '지원 형식(.pdf, .dxf, .ifc, .mgt, .bims, .png, .jpg)을 선택하세요.',
+          ),
+        );
       }
     } catch (e) {
-      _snack('도면 파싱 실패: $e');
+      _snack(tr('Blueprint parsing failed: $e', '도면 파싱 실패: $e'));
     }
   }
 
@@ -200,9 +232,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: const Color(0xFF0F172A),
-          title: const Text(
-            '도면 데이터 불러오기 (DXF / IFC / MGT)',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+          title: Text(
+            tr('Import Blueprint Data (DXF / IFC / MGT)', '도면 데이터 불러오기 (DXF / IFC / MGT)'),
+            style: const TextStyle(color: Colors.white, fontSize: 15),
           ),
           content: SizedBox(
             width: 440,
@@ -240,9 +272,12 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     fontSize: 11,
                     fontFamily: 'monospace',
                   ),
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: '도면 파일 텍스트를 붙여넣거나 샘플을 바로 적용하세요.',
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    hintText: tr(
+                      'Paste blueprint text or apply the sample directly.',
+                      '도면 파일 텍스트를 붙여넣거나 샘플을 바로 적용하세요.',
+                    ),
                   ),
                 ),
               ],
@@ -251,7 +286,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('취소'),
+              child: Text(tr('Cancel', '취소')),
             ),
             FilledButton(
               onPressed: () {
@@ -262,7 +297,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   ctrl.text,
                 );
               },
-              child: const Text('도면 반영'),
+              child: Text(tr('Apply Blueprint', '도면 반영')),
             ),
           ],
         ),
@@ -323,7 +358,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             .toList();
 
     return _card(
-      title: '1. 건물 도면 불러오기 & 도면 사양 클릭 반영',
+      title: tr(
+        '1. Import Blueprint & Apply Structural Specs',
+        '1. 건물 도면 불러오기 & 도면 사양 클릭 반영',
+      ),
       icon: Icons.architecture_rounded,
       accent: const Color(0xFF38BDF8),
       trailing: widget.blueprintFileName != null
@@ -362,10 +400,13 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   ),
                   onPressed: _pickBlueprintFile,
                   icon: const Icon(Icons.upload_file_rounded, size: 16),
-                  label: const Text(
-                    '도면 파일 넣기 (DXF/IFC/이미지)',
+                  label: Text(
+                    tr(
+                      'Import File (PDF/DXF/IFC/Image)',
+                      '도면 파일 넣기 (DXF/IFC/이미지)',
+                    ),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -378,7 +419,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 ),
                 onPressed: _showBlueprintImportFallbackDialog,
-                child: const Text('텍스트/샘플', style: TextStyle(fontSize: 11)),
+                child: Text(
+                  tr('Text/Sample', '텍스트/샘플'),
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
             ],
           ),
@@ -392,22 +436,33 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                   color: Color(0xFF34D399),
                 ),
                 const SizedBox(width: 6),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    '업로드된 도면 이미지가 아래 2D 배치도 배경에 표시됩니다.',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                    tr(
+                      'Uploaded blueprint image is overlaid on the 2D floor plan below.',
+                      '업로드된 도면 이미지가 아래 2D 배치도 배경에 표시됩니다.',
+                    ),
+                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
                   ),
                 ),
                 TextButton(
                   onPressed: () => widget.onBlueprintImageChanged(null, null),
-                  child: const Text('이미지 해제', style: TextStyle(fontSize: 10.5)),
+                  child: Text(
+                    tr('Clear Image', '이미지 해제'),
+                    style: const TextStyle(fontSize: 10.5),
+                  ),
                 ),
               ],
             ),
           ],
           if (_autoExtractedSpecs.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _subLabel('도면(PDF/DXF)에서 자동 인식된 구조 사양 (클릭하여 즉시 반영)'),
+            _subLabel(
+              tr(
+                'Auto-Detected Blueprint Specs (Tap to Apply)',
+                '도면(PDF/DXF)에서 자동 인식된 구조 사양 (클릭하여 즉시 반영)',
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -430,7 +485,12 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                       onPressed: () {
                         HapticFeedback.selectionClick();
                         widget.onConfigChanged(spec.applyTo(cfg));
-                        _snack('도면 사양 반영: ${spec.label}');
+                        _snack(
+                          tr(
+                            'Applied blueprint spec: ${spec.label}',
+                            '도면 사양 반영: ${spec.label}',
+                          ),
+                        );
                       },
                     ),
                   )
@@ -438,7 +498,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             ),
           ],
           const SizedBox(height: 10),
-          _subLabel('실무 건축도면 템플릿 (원클릭 반영)'),
+          _subLabel(
+            tr('Structural Drawing Templates (1-Tap Apply)', '실무 건축도면 템플릿 (원클릭 반영)'),
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -495,11 +557,13 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             }).toList(),
           ),
           const SizedBox(height: 10),
-          _subLabel('도면 연계 구조 사양표 — 눌러서 즉시 반영'),
+          _subLabel(
+            tr('Linked Structural Schedule — Tap to Apply', '도면 연계 구조 사양표 — 눌러서 즉시 반영'),
+          ),
           const SizedBox(height: 6),
           // Material Spec Chips
           _specRow(
-            '재료 강도',
+            tr('Material', '재료 강도'),
             MaterialSpec.catalog.map((m) {
               final active = cfg.material.code == m.code;
               return _specChip(m.code.replaceFirst('CONC-', ''), active, () {
@@ -530,7 +594,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 6),
           // Slab Thickness Chips
           _specRow(
-            '슬래브 (S1)',
+            tr('Slab (S1)', '슬래브 (S1)'),
             [150.0, 180.0, 210.0, 250.0, 300.0].map((t) {
               final active = (cfg.slabThicknessMm - t).abs() < 1.0;
               return _specChip('${t.toInt()}mm', active, () {
@@ -541,7 +605,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 6),
           // Girder Spec Chips
           _specRow(
-            '주보 (G1)',
+            tr('Girder (G1)', '주보 (G1)'),
             beamCatalog.map((b) {
               final active = cfg.beamXSection.code == b.code;
               return _specChip(b.code, active, () {
@@ -554,7 +618,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 6),
           // Column Spec Chips
           _specRow(
-            '기둥 (C1)',
+            tr('Column (C1)', '기둥 (C1)'),
             colCatalog.map((c) {
               final active = cfg.columnSection.code == c.code;
               return _specChip(c.code, active, () {
@@ -565,7 +629,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 6),
           // Design Live Load Occupancy Chips
           _specRow(
-            '설계활하중',
+            tr('Live Load', '설계활하중'),
             OccupancyType.values.map((o) {
               final active = cfg.occupancy == o &&
                   (cfg.liveLoadKNm2 - o.defaultLiveLoadKNm2).abs() < 0.1;
@@ -587,7 +651,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 6),
           // Story & Span quick spec chips
           _specRow(
-            '층수/스팬',
+            tr('Floor/Span', '층수/스팬'),
             [
               for (final s in [3, 5, 7, 10])
                 _specChip('${s}F', cfg.stories == s, () {
@@ -617,7 +681,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     final targetFloor = activeObj?.floor ?? math.min(3, cfg.stories);
 
     return _card(
-      title: '2. 특정 층 사물 배치 (중량 · 사이즈 · 평면 위치)',
+      title: tr(
+        '2. Place Heavy Object on Floor (Weight · Size · XY)',
+        '2. 특정 층 사물 배치 (중량 · 사이즈 · 평면 위치)',
+      ),
       icon: Icons.inventory_2_rounded,
       accent: const Color(0xFFF59E0B),
       trailing: widget.onFocus3DView != null
@@ -630,13 +697,16 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               ),
               onPressed: widget.onFocus3DView,
               icon: const Icon(Icons.view_in_ar_rounded, size: 14),
-              label: const Text('3D 보기', style: TextStyle(fontSize: 11)),
+              label: Text(
+                tr('View 3D', '3D 보기'),
+                style: const TextStyle(fontSize: 11),
+              ),
             )
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _subLabel('사물 / 장비 원클릭 배치'),
+          _subLabel(tr('1-Tap Equipment / Object Presets', '사물 / 장비 원클릭 배치')),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -665,7 +735,12 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           ),
           if (cfg.placedObjects.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _subLabel('배치된 사물 목록 (${cfg.placedObjects.length}개)'),
+            _subLabel(
+              tr(
+                'Placed Objects (${cfg.placedObjects.length})',
+                '배치된 사물 목록 (${cfg.placedObjects.length}개)',
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -703,9 +778,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             // Floor Selector Chips
             Row(
               children: [
-                const Text(
-                  '배치 층:',
-                  style: TextStyle(
+                Text(
+                  tr('Floor:', '배치 층:'),
+                  style: const TextStyle(
                     color: Color(0xFF94A3B8),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -736,7 +811,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               children: [
                 Expanded(
                   child: _subLabel(
-                    '${targetFloor}F 평면 도면 배치 (탭·드래그로 위치 이동)',
+                    tr(
+                      '${targetFloor}F 2D Floor Plan (Tap/Drag to Move)',
+                      '${targetFloor}F 평면 도면 배치 (탭·드래그로 위치 이동)',
+                    ),
                   ),
                 ),
                 Text(
@@ -765,9 +843,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             // Weight Control (kg / ton / kN)
             Row(
               children: [
-                const Text(
-                  '사물 중량:',
-                  style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
+                Text(
+                  tr('Object Weight:', '사물 중량:'),
+                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11.5),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -816,7 +894,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             const SizedBox(height: 10),
             // Size Controls (Width × Depth × Height)
             _sizeSliderRow(
-              '가로 크기 (W)',
+              tr('Width (W)', '가로 크기 (W)'),
               '${activeObj.widthM.toStringAsFixed(1)} m',
               activeObj.widthM.clamp(0.4, 6.0),
               0.4,
@@ -826,7 +904,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               ),
             ),
             _sizeSliderRow(
-              '세로 크기 (D)',
+              tr('Depth (D)', '세로 크기 (D)'),
               '${activeObj.depthM.toStringAsFixed(1)} m',
               activeObj.depthM.clamp(0.4, 6.0),
               0.4,
@@ -836,7 +914,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               ),
             ),
             _sizeSliderRow(
-              '높이 (H)',
+              tr('Height (H)', '높이 (H)'),
               '${activeObj.heightM.toStringAsFixed(1)} m',
               activeObj.heightM.clamp(0.3, 3.5),
               0.3,
@@ -858,21 +936,21 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 children: [
                   Expanded(
                     child: _miniStat(
-                      '접지 면적',
+                      tr('Footprint Area', '접지 면적'),
                       '${activeObj.footprintAreaM2.toStringAsFixed(2)} m²',
                       const Color(0xFF38BDF8),
                     ),
                   ),
                   Expanded(
                     child: _miniStat(
-                      '접지 면압',
+                      tr('Contact Press.', '접지 면압'),
                       '${activeObj.contactPressureKNm2.toStringAsFixed(1)} kN/m²',
                       const Color(0xFFF59E0B),
                     ),
                   ),
                   Expanded(
                     child: _miniStat(
-                      '평당 하중',
+                      tr('Area Load', '평당 하중'),
                       '${activeObj.contactPressureKgfM2.toStringAsFixed(0)} kg/m²',
                       const Color(0xFFA78BFA),
                     ),
@@ -892,11 +970,20 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
   ) {
     final color = StressColormap.statusColor(a.governingRatio);
     final marginText = a.isOverThreshold
-        ? '임계치 ${(a.proximityPercent - 100.0).toStringAsFixed(1)}% 초과!'
-        : '임계치까지 여유 ${a.remainingMarginPercent.toStringAsFixed(1)}%';
+        ? tr(
+            'Over limit by ${(a.proximityPercent - 100.0).toStringAsFixed(1)}%!',
+            '임계치 ${(a.proximityPercent - 100.0).toStringAsFixed(1)}% 초과!',
+          )
+        : tr(
+            '${a.remainingMarginPercent.toStringAsFixed(1)}% margin to limit',
+            '임계치까지 여유 ${a.remainingMarginPercent.toStringAsFixed(1)}%',
+          );
 
     return _card(
-      title: '3. 임계치 근접도 실시간 진단 (${a.object.floor}F • ${a.object.name})',
+      title: tr(
+        '3. Real-Time Threshold Diagnosis (${a.object.floor}F • ${a.object.name})',
+        '3. 임계치 근접도 실시간 진단 (${a.object.floor}F • ${a.object.name})',
+      ),
       icon: Icons.speed_rounded,
       accent: color,
       child: Column(
@@ -929,7 +1016,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '지배 항목: ${a.governingFactorLabel}',
+                            tr(
+                              'Governing: ${a.governingFactorLabel}',
+                              '지배 항목: ${a.governingFactorLabel}',
+                            ),
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFFCBD5E1),
@@ -990,21 +1080,23 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               children: [
                 Expanded(
                   child: _miniStat(
-                    '현재 배치 중량',
+                    tr('Current Weight', '현재 배치 중량'),
                     '${a.object.weightKg.toStringAsFixed(0)} kg',
                     Colors.white,
                   ),
                 ),
                 Expanded(
                   child: _miniStat(
-                    '임계치(100%) 한계',
+                    tr('Max Allowable (100%)', '임계치(100%) 한계'),
                     '${a.allowableMaxWeightKg.toStringAsFixed(0)} kg',
                     const Color(0xFF38BDF8),
                   ),
                 ),
                 Expanded(
                   child: _miniStat(
-                    a.additionalAllowableKg >= 0 ? '추가 가능 여유' : '초과 중량',
+                    a.additionalAllowableKg >= 0
+                        ? tr('Remaining Margin', '추가 가능 여유')
+                        : tr('Overload Amount', '초과 중량'),
                     '${a.additionalAllowableKg >= 0 ? "+" : ""}${a.additionalAllowableKg.toStringAsFixed(0)} kg',
                     a.additionalAllowableKg >= 0
                         ? const Color(0xFF10B981)
@@ -1017,28 +1109,45 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
           const SizedBox(height: 10),
 
           // 4 Structural Threshold Breakdown Bars (Before -> After)
-          _subLabel('4대 구조 임계치 항목별 근접률 (배치 전 → 후)'),
+          _subLabel(
+            tr(
+              '4 Key Structural Threshold Ratios (Before → After)',
+              '4대 구조 임계치 항목별 근접률 (배치 전 → 후)',
+            ),
+          ),
           const SizedBox(height: 6),
           _thresholdBar(
-            '슬래브 펀칭전단 (φVn=${a.punchingCapacityKN.toStringAsFixed(0)} kN)',
+            tr(
+              'Slab Punching Shear (φVn=${a.punchingCapacityKN.toStringAsFixed(0)} kN)',
+              '슬래브 펀칭전단 (φVn=${a.punchingCapacityKN.toStringAsFixed(0)} kN)',
+            ),
             a.punchingShearRatio,
             '0% → ${(a.punchingShearRatio * 100).toStringAsFixed(1)}%',
           ),
           const SizedBox(height: 7),
           _thresholdBar(
-            '슬래브 국부 휨·면압 (설계활하중 대비 ${a.designLiveLoadRatio.toStringAsFixed(1)}배)',
+            tr(
+              'Local Slab Flexure (${a.designLiveLoadRatio.toStringAsFixed(1)}× Design Live Load)',
+              '슬래브 국부 휨·면압 (설계활하중 대비 ${a.designLiveLoadRatio.toStringAsFixed(1)}배)',
+            ),
             a.slabStressRatio,
             '${(a.slabStressBeforeRatio * 100).toStringAsFixed(0)}% → ${(a.slabStressRatio * 100).toStringAsFixed(1)}%',
           ),
           const SizedBox(height: 7),
           _thresholdBar(
-            '지지 보 KDS 41 (${a.supportingBeamTag})',
+            tr(
+              'Supporting Beam KDS 41 (${a.supportingBeamTag})',
+              '지지 보 KDS 41 (${a.supportingBeamTag})',
+            ),
             a.supportingBeamRatioAfter,
             '${(a.supportingBeamRatioBefore * 100).toStringAsFixed(0)}% → ${(a.supportingBeamRatioAfter * 100).toStringAsFixed(1)}%',
           ),
           const SizedBox(height: 7),
           _thresholdBar(
-            '지지 기둥 PMM (${a.supportingColumnTag})',
+            tr(
+              'Supporting Column PMM (${a.supportingColumnTag})',
+              '지지 기둥 PMM (${a.supportingColumnTag})',
+            ),
             a.supportingColumnRatioAfter,
             '${(a.supportingColumnRatioBefore * 100).toStringAsFixed(0)}% → ${(a.supportingColumnRatioAfter * 100).toStringAsFixed(1)}%',
           ),
@@ -1098,10 +1207,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     );
                   },
                   icon: const Icon(Icons.my_location_rounded, size: 15),
-                  label: const Text(
-                    '기둥 인접부 이동',
+                  label: Text(
+                    tr('Move Near Column', '기둥 인접부 이동'),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ),
               ),
@@ -1125,10 +1234,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                     );
                   },
                   icon: const Icon(Icons.open_in_full_rounded, size: 14),
-                  label: const Text(
-                    '하중분산판 +0.6m',
+                  label: Text(
+                    tr('Spreader Plate +0.6m', '하중분산판 +0.6m'),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ),
               ),
@@ -1155,20 +1264,26 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             size: 28,
           ),
           const SizedBox(height: 6),
-          const Text(
-            '사물을 배치하면 임계치 근접도가 즉시 계산됩니다',
+          Text(
+            tr(
+              'Place an object to calculate structural thresholds immediately',
+              '사물을 배치하면 임계치 근접도가 즉시 계산됩니다',
+            ),
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            '위에서 MRI · 서버랙 · CNC · 수조 프리셋 중 하나를 누르거나 건물 도면 사양을 먼저 선택해 보세요.',
+          Text(
+            tr(
+              'Pick a preset above (MRI, Server Rack, CNC, Water Tank) or select a structural blueprint template first.',
+              '위에서 MRI · 서버랙 · CNC · 수조 프리셋 중 하나를 누르거나 건물 도면 사양을 먼저 선택해 보세요.',
+            ),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
           ),
           const SizedBox(height: 10),
           FilledButton.icon(
@@ -1179,9 +1294,12 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             onPressed: () =>
                 _placePresetObject(PlacedObjectPresets.catalog.first),
             icon: const Icon(Icons.add_box_rounded, size: 16),
-            label: const Text(
-              'MRI 장비 (4.5t • 2.2×1.8m) 바로 배치해보기',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            label: Text(
+              tr(
+                'Quick Test: Place MRI Scanner (4.5t • 2.2×1.8m)',
+                'MRI 장비 (4.5t • 2.2×1.8m) 바로 배치해보기',
+              ),
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
             ),
           ),
         ],

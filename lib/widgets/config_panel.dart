@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/dxf_importer.dart';
 import '../engine/ifc_importer.dart';
 import '../engine/mgt_importer.dart';
@@ -30,7 +31,7 @@ class BuildingConfigPanel extends StatelessWidget {
       children: [
         // 1. Model Presets + Real Blueprint/Model Importers (IFC 4.3 / DXF / .mgt / .bims)
         _sectionCard(
-          title: '건축물 프리셋 및 도면·BIM 가져오기',
+          title: tr('Building Presets & Blueprint/BIM Import', '건축물 프리셋 및 도면·BIM 가져오기'),
           icon: Icons.apartment_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +79,10 @@ class BuildingConfigPanel extends StatelessWidget {
                     style: _compactOutlineStyle,
                     onPressed: () => _showDxfImportDialog(context),
                     icon: const Icon(Icons.grid_on_rounded, size: 14),
-                    label: const Text('DXF 도면', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('DXF Plan', 'DXF 도면'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                   OutlinedButton.icon(
                     style: _compactOutlineStyle,
@@ -90,7 +94,10 @@ class BuildingConfigPanel extends StatelessWidget {
                     style: _compactOutlineStyle,
                     onPressed: () => _showJsonImportDialog(context),
                     icon: const Icon(Icons.folder_open_rounded, size: 14),
-                    label: const Text('저장 .bims', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Load .bims', '저장 .bims'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ),
@@ -101,13 +108,13 @@ class BuildingConfigPanel extends StatelessWidget {
 
         // 2. KDS 41 Load Combination & 3D Visualization (including BMD / SFD)
         _sectionCard(
-          title: 'KDS 41 하중조합 및 3D 다이어그램',
+          title: tr('KDS 41 Load Combos & 3D Diagrams', 'KDS 41 하중조합 및 3D 다이어그램'),
           icon: Icons.layers_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _dropdownField<LoadCombinationType>(
-                label: '하중조합 (Load Combination)',
+                label: tr('Load Combination', '하중조합 (Load Combination)'),
                 value: config.loadCombination,
                 items: LoadCombinationType.values
                     .map(
@@ -130,7 +137,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               _dropdownField<VisualizationMetric>(
-                label: '3D 컬러 컨투어 / 부재력도 (BMD·SFD)',
+                label: tr('3D Color Contour / Force Diagrams (BMD·SFD)', '3D 컬러 컨투어 / 부재력도 (BMD·SFD)'),
                 value: viewOptions.metric,
                 items: VisualizationMetric.values
                     .map(
@@ -152,17 +159,17 @@ class BuildingConfigPanel extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   _togglePill(
-                    '슬래브 컨투어',
+                    tr('Slab Contour', '슬래브 컨투어'),
                     viewOptions.showSlabs,
                     (v) => onViewOptionsChanged(viewOptions.copyWith(showSlabs: v)),
                   ),
                   _togglePill(
-                    '변형도 오버레이',
+                    tr('Deformed Overlay', '변형도 오버레이'),
                     viewOptions.showDeformed,
                     (v) => onViewOptionsChanged(viewOptions.copyWith(showDeformed: v)),
                   ),
                   _togglePill(
-                    '내부하중 표시',
+                    tr('Show Internal Loads', '내부하중 표시'),
                     viewOptions.showPointLoads,
                     (v) => onViewOptionsChanged(viewOptions.copyWith(showPointLoads: v)),
                   ),
@@ -171,7 +178,7 @@ class BuildingConfigPanel extends StatelessWidget {
               if (viewOptions.showDeformed && !viewOptions.metric.isDiagramMode) ...[
                 const SizedBox(height: 6),
                 _sliderRow(
-                  label: '변형 배율',
+                  label: tr('Deformation Scale', '변형 배율'),
                   valueLabel: '${viewOptions.deformationScale.toStringAsFixed(0)}x',
                   value: viewOptions.deformationScale,
                   min: 10,
@@ -188,13 +195,13 @@ class BuildingConfigPanel extends StatelessWidget {
 
         // 3. Internal Loads (Floor + Point + Wall Line + Bay Patch Loads)
         _sectionCard(
-          title: '내부 하중 (바닥 · 집중 · 선하중 · 구역)',
+          title: tr('Internal Loads (Floor · Point · Line · Patch)', '내부 하중 (바닥 · 집중 · 선하중 · 구역)'),
           icon: Icons.arrow_downward_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _dropdownField<OccupancyType>(
-                label: '건축물 용도 (KDS 41 12 00)',
+                label: tr('Building Occupancy (KDS 41 12 00)', '건축물 용도 (KDS 41 12 00)'),
                 value: config.occupancy,
                 items: OccupancyType.values
                     .map(
@@ -220,7 +227,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _sliderRow(
-                label: '바닥 활하중 (LL)',
+                label: tr('Floor Live Load (LL)', '바닥 활하중 (LL)'),
                 valueLabel: '${config.liveLoadKNm2.toStringAsFixed(1)} kN/m²',
                 value: config.liveLoadKNm2,
                 min: 0.5,
@@ -229,7 +236,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 onChanged: (v) => onConfigChanged(config.copyWith(liveLoadKNm2: v)),
               ),
               _sliderRow(
-                label: '추가 고정하중 (마감·설비 SDL)',
+                label: tr('Superimposed Dead Load (SDL)', '추가 고정하중 (마감·설비 SDL)'),
                 valueLabel: '${config.sdlKNm2.toStringAsFixed(1)} kN/m²',
                 value: config.sdlKNm2,
                 min: 0.5,
@@ -240,11 +247,11 @@ class BuildingConfigPanel extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '구조체 자중(Self-Weight) 자동 반영',
+                      tr('Include Structure Self-Weight', '구조체 자중(Self-Weight) 자동 반영'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
                     ),
                   ),
                   Switch(
@@ -264,19 +271,28 @@ class BuildingConfigPanel extends StatelessWidget {
                     style: _compactFilledStyle,
                     onPressed: () => _showAddPointLoadDialog(context),
                     icon: const Icon(Icons.add_location_alt_outlined, size: 14),
-                    label: const Text('장비 집중', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Point Load', '장비 집중'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                   FilledButton.tonalIcon(
                     style: _compactFilledStyle,
                     onPressed: () => _showAddLineLoadDialog(context),
                     icon: const Icon(Icons.linear_scale_rounded, size: 14),
-                    label: const Text('벽체 선하중', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Wall Line', '벽체 선하중'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                   FilledButton.tonalIcon(
                     style: _compactFilledStyle,
                     onPressed: () => _showAddPatchLoadDialog(context),
                     icon: const Icon(Icons.dashboard_customize_outlined, size: 14),
-                    label: const Text('구역 할증', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Bay Patch', '구역 할증'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ),
@@ -284,9 +300,12 @@ class BuildingConfigPanel extends StatelessWidget {
               if (config.pointLoads.isEmpty &&
                   config.lineLoads.isEmpty &&
                   config.patchLoads.isEmpty)
-                const Text(
-                  '특수 내부하중이 없습니다. 위 버튼으로 중량 장비, 조적벽 선하중, 전산실/기계실 구역하중을 추가하세요.',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
+                Text(
+                  tr(
+                    'No special internal loads. Use the buttons above to add heavy equipment, masonry wall line loads, or server/mechanical bay patches.',
+                    '특수 내부하중이 없습니다. 위 버튼으로 중량 장비, 조적벽 선하중, 전산실/기계실 구역하중을 추가하세요.',
+                  ),
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
                 ),
               ...config.pointLoads.map(
                 (pl) => _specialLoadTile(
@@ -294,8 +313,10 @@ class BuildingConfigPanel extends StatelessWidget {
                       ? const Color(0xFFFF4D6D)
                       : const Color(0xFFFB923C),
                   title: pl.label,
-                  subtitle:
-                      '집중 ${pl.floor}F • (${pl.xM.toStringAsFixed(1)}, ${pl.yM.toStringAsFixed(1)}m) • ${pl.loadKN.toStringAsFixed(0)} kN',
+                  subtitle: tr(
+                    'Point ${pl.floor}F • (${pl.xM.toStringAsFixed(1)}, ${pl.yM.toStringAsFixed(1)}m) • ${pl.loadKN.toStringAsFixed(0)} kN',
+                    '집중 ${pl.floor}F • (${pl.xM.toStringAsFixed(1)}, ${pl.yM.toStringAsFixed(1)}m) • ${pl.loadKN.toStringAsFixed(0)} kN',
+                  ),
                   onDelete: () => onConfigChanged(
                     config.copyWith(
                       pointLoads:
@@ -308,8 +329,10 @@ class BuildingConfigPanel extends StatelessWidget {
                 (ll) => _specialLoadTile(
                   color: const Color(0xFFF59E0B),
                   title: ll.label,
-                  subtitle:
-                      '선하중 ${ll.floor}F • L=${ll.lengthM.toStringAsFixed(1)}m • ${ll.loadKNm.toStringAsFixed(1)} kN/m',
+                  subtitle: tr(
+                    'Line ${ll.floor}F • L=${ll.lengthM.toStringAsFixed(1)}m • ${ll.loadKNm.toStringAsFixed(1)} kN/m',
+                    '선하중 ${ll.floor}F • L=${ll.lengthM.toStringAsFixed(1)}m • ${ll.loadKNm.toStringAsFixed(1)} kN/m',
+                  ),
                   onDelete: () => onConfigChanged(
                     config.copyWith(
                       lineLoads:
@@ -322,8 +345,10 @@ class BuildingConfigPanel extends StatelessWidget {
                 (pa) => _specialLoadTile(
                   color: const Color(0xFFC084FC),
                   title: pa.label,
-                  subtitle:
-                      '구역 ${pa.floor}F • Bay(${pa.bayX + 1},${pa.bayY + 1}) • +${pa.extraLoadKNm2.toStringAsFixed(1)} kN/m²',
+                  subtitle: tr(
+                    'Patch ${pa.floor}F • Bay(${pa.bayX + 1},${pa.bayY + 1}) • +${pa.extraLoadKNm2.toStringAsFixed(1)} kN/m²',
+                    '구역 ${pa.floor}F • Bay(${pa.bayX + 1},${pa.bayY + 1}) • +${pa.extraLoadKNm2.toStringAsFixed(1)} kN/m²',
+                  ),
                   onDelete: () => onConfigChanged(
                     config.copyWith(
                       patchLoads:
@@ -339,13 +364,13 @@ class BuildingConfigPanel extends StatelessWidget {
 
         // 3b. Phase 3: Seismic/Wind Lateral, P-Delta, Core Shear Walls (Q4 Shell) & 3D RFI
         _sectionCard(
-          title: '지진·풍 횡하중 · P-Delta · 코어 전단벽 · RFI',
+          title: tr('Seismic/Wind · P-Delta · Shear Walls · RFI', '지진·풍 횡하중 · P-Delta · 코어 전단벽 · RFI'),
           icon: Icons.waves_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _sliderRow(
-                label: '지진구역계수 (KDS 41 S)',
+                label: tr('Seismic Zone Factor (KDS 41 S)', '지진구역계수 (KDS 41 S)'),
                 valueLabel: '${config.lateralConfig.seismicZoneFactor.toStringAsFixed(2)} g',
                 value: config.lateralConfig.seismicZoneFactor,
                 min: 0.14,
@@ -359,7 +384,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 ),
               ),
               _sliderRow(
-                label: '반응수정계수 (R)',
+                label: tr('Response Modification Factor (R)', '반응수정계수 (R)'),
                 valueLabel: config.lateralConfig.responseModR.toStringAsFixed(1),
                 value: config.lateralConfig.responseModR,
                 min: 3.0,
@@ -372,7 +397,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 ),
               ),
               _sliderRow(
-                label: '기본풍속 (V0, 서울 26~부산 40)',
+                label: tr('Basic Wind Speed (V0, 26~40 m/s)', '기본풍속 (V0, 서울 26~부산 40)'),
                 valueLabel: '${config.lateralConfig.basicWindSpeedMs.toStringAsFixed(0)} m/s',
                 value: config.lateralConfig.basicWindSpeedMs,
                 min: 22,
@@ -388,11 +413,11 @@ class BuildingConfigPanel extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'P-Delta 2차 기하비선형 효과 반영',
+                      tr('Enable P-Delta 2nd-Order Effect', 'P-Delta 2차 기하비선형 효과 반영'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
                     ),
                   ),
                   Switch(
@@ -419,7 +444,9 @@ class BuildingConfigPanel extends StatelessWidget {
                       final isY = nextIdx.isEven;
                       final newWall = ShearWallSpec(
                         id: 'SW-$nextIdx',
-                        label: isY ? '코어 전단벽 (Y)' : '코어 전단벽 (X)',
+                        label: isY
+                            ? tr('Core Shear Wall (Y)', '코어 전단벽 (Y)')
+                            : tr('Core Shear Wall (X)', '코어 전단벽 (X)'),
                         axis: isY ? WallAxis.alongY : WallAxis.alongX,
                         gridLineIndex:
                             isY ? (config.baysX ~/ 2) : (config.baysY ~/ 2),
@@ -437,13 +464,19 @@ class BuildingConfigPanel extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.view_column_rounded, size: 14),
-                    label: const Text('전단벽 추가', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Add Shear Wall', '전단벽 추가'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                   FilledButton.tonalIcon(
                     style: _compactFilledStyle,
                     onPressed: () => _showAddRfiDialog(context),
                     icon: const Icon(Icons.flag_outlined, size: 14),
-                    label: const Text('3D RFI 핀', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('3D RFI Pin', '3D RFI 핀'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ),
@@ -469,7 +502,7 @@ class BuildingConfigPanel extends StatelessWidget {
                       : const Color(0xFFFACC15),
                   title: '${r.id}: ${r.title}',
                   subtitle:
-                      '${r.floor}F • (${r.xM.toStringAsFixed(1)}, ${r.yM.toStringAsFixed(1)}m) • ${r.resolved ? "해결됨" : "검토중"}',
+                      '${r.floor}F • (${r.xM.toStringAsFixed(1)}, ${r.yM.toStringAsFixed(1)}m) • ${r.resolved ? tr('Resolved', '해결됨') : tr('Open', '검토중')}',
                   onDelete: () => onConfigChanged(
                     config.copyWith(
                       rfiPins:
@@ -485,7 +518,7 @@ class BuildingConfigPanel extends StatelessWidget {
 
         // 4. Geometry (Uniform + Variable Spans/Story Heights) & Section/Material
         _sectionCard(
-          title: '골조 형상(가변 경간) · 단면 · KDS 재료',
+          title: tr('Frame Geometry · Sections · KDS Material', '골조 형상(가변 경간) · 단면 · KDS 재료'),
           icon: Icons.architecture_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,8 +529,14 @@ class BuildingConfigPanel extends StatelessWidget {
                   Expanded(
                     child: Text(
                       config.hasVariableSpans
-                          ? '가변 스팬/층고 적용 중 (${config.baysX}×${config.baysY}, ${config.stories}F)'
-                          : '균일 그리드 (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                          ? tr(
+                              'Variable spans/heights active (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                              '가변 스팬/층고 적용 중 (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                            )
+                          : tr(
+                              'Uniform grid (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                              '균일 그리드 (${config.baysX}×${config.baysY}, ${config.stories}F)',
+                            ),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                     ),
@@ -507,14 +546,20 @@ class BuildingConfigPanel extends StatelessWidget {
                     style: _compactOutlineStyle,
                     onPressed: () => _showVariableGridDialog(context),
                     icon: const Icon(Icons.edit_note_rounded, size: 14),
-                    label: const Text('개별 스팬·층고', style: TextStyle(fontSize: 11)),
+                    label: Text(
+                      tr('Custom Spans', '개별 스팬·층고'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
               _sliderRow(
-                label: '지상 층수 (Stories)',
-                valueLabel: '${config.stories}층 (${config.totalHeightZ.toStringAsFixed(1)}m)',
+                label: tr('Stories', '지상 층수 (Stories)'),
+                valueLabel: tr(
+                  '${config.stories}F (${config.totalHeightZ.toStringAsFixed(1)}m)',
+                  '${config.stories}층 (${config.totalHeightZ.toStringAsFixed(1)}m)',
+                ),
                 value: config.stories.toDouble(),
                 min: 1,
                 max: 8,
@@ -523,9 +568,11 @@ class BuildingConfigPanel extends StatelessWidget {
                     onConfigChanged(config.copyWith(stories: v.round())),
               ),
               _sliderRow(
-                label: 'X 방향 경간 수',
-                valueLabel:
-                    '${config.baysX}경간 (${config.totalWidthX.toStringAsFixed(1)}m)',
+                label: tr('X-Direction Bays', 'X 방향 경간 수'),
+                valueLabel: tr(
+                  '${config.baysX} bays (${config.totalWidthX.toStringAsFixed(1)}m)',
+                  '${config.baysX}경간 (${config.totalWidthX.toStringAsFixed(1)}m)',
+                ),
                 value: config.baysX.toDouble(),
                 min: 1,
                 max: 5,
@@ -534,9 +581,11 @@ class BuildingConfigPanel extends StatelessWidget {
                     onConfigChanged(config.copyWith(baysX: v.round())),
               ),
               _sliderRow(
-                label: 'Y 방향 경간 수',
-                valueLabel:
-                    '${config.baysY}경간 (${config.totalDepthY.toStringAsFixed(1)}m)',
+                label: tr('Y-Direction Bays', 'Y 방향 경간 수'),
+                valueLabel: tr(
+                  '${config.baysY} bays (${config.totalDepthY.toStringAsFixed(1)}m)',
+                  '${config.baysY}경간 (${config.totalDepthY.toStringAsFixed(1)}m)',
+                ),
                 value: config.baysY.toDouble(),
                 min: 1,
                 max: 4,
@@ -545,7 +594,7 @@ class BuildingConfigPanel extends StatelessWidget {
                     onConfigChanged(config.copyWith(baysY: v.round())),
               ),
               _sliderRow(
-                label: '기준 X 스팬 (일괄)',
+                label: tr('Default X Span (Uniform)', '기준 X 스팬 (일괄)'),
                 valueLabel: '${config.spanXM.toStringAsFixed(1)} m',
                 value: config.spanXM,
                 min: 4.0,
@@ -554,7 +603,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 onChanged: (v) => onConfigChanged(config.copyWith(spanXM: v)),
               ),
               _sliderRow(
-                label: '기준 Y 스팬 (일괄)',
+                label: tr('Default Y Span (Uniform)', '기준 Y 스팬 (일괄)'),
                 valueLabel: '${config.spanYM.toStringAsFixed(1)} m',
                 value: config.spanYM,
                 min: 4.0,
@@ -563,7 +612,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 onChanged: (v) => onConfigChanged(config.copyWith(spanYM: v)),
               ),
               _sliderRow(
-                label: '슬래브 두께 (펀칭전단 영향)',
+                label: tr('Slab Thickness (Punching Shear)', '슬래브 두께 (펀칭전단 영향)'),
                 valueLabel: '${config.slabThicknessMm.toStringAsFixed(0)} mm',
                 value: config.slabThicknessMm,
                 min: 120,
@@ -574,7 +623,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               if (!config.material.isSteel)
                 _sliderRow(
-                  label: 'RC 철근비 (SD400 ρ)',
+                  label: tr('RC Rebar Ratio (SD400 ρ)', 'RC 철근비 (SD400 ρ)'),
                   valueLabel: '${(config.rcRebarRatio * 100).toStringAsFixed(2)}%',
                   value: config.rcRebarRatio,
                   min: 0.008,
@@ -585,7 +634,7 @@ class BuildingConfigPanel extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               _dropdownField<MaterialSpec>(
-                label: '구조 재료 (KS DB)',
+                label: tr('Structural Material (KS DB)', '구조 재료 (KS DB)'),
                 value: config.material,
                 items: MaterialSpec.catalog
                     .map(
@@ -610,7 +659,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _dropdownField<SectionSpec>(
-                label: '기본 기둥 단면 (Column)',
+                label: tr('Default Column Section', '기본 기둥 단면 (Column)'),
                 value: config.columnSection,
                 items: SectionSpec.columnCatalog
                     .map(
@@ -628,7 +677,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _dropdownField<SectionSpec>(
-                label: '기본 X-거더 단면 (Beam-X)',
+                label: tr('Default X-Girder Section (Beam-X)', '기본 X-거더 단면 (Beam-X)'),
                 value: config.beamXSection,
                 items: SectionSpec.beamCatalog
                     .map(
@@ -646,7 +695,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _dropdownField<SectionSpec>(
-                label: '기본 Y-보 단면 (Beam-Y)',
+                label: tr('Default Y-Beam Section (Beam-Y)', '기본 Y-보 단면 (Beam-Y)'),
                 value: config.beamYSection,
                 items: SectionSpec.beamCatalog
                     .map(
@@ -664,7 +713,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _dropdownField<SupportType>(
-                label: '기초 지점 경계조건',
+                label: tr('Foundation Support Condition', '기초 지점 경계조건'),
                 value: config.supportType,
                 items: SupportType.values
                     .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
@@ -682,7 +731,10 @@ class BuildingConfigPanel extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '개별 편집 부재: ${config.memberOverrides.length}개 적용 중',
+                        tr(
+                          'Custom member overrides: ${config.memberOverrides.length} active',
+                          '개별 편집 부재: ${config.memberOverrides.length}개 적용 중',
+                        ),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
                       ),
@@ -691,9 +743,9 @@ class BuildingConfigPanel extends StatelessWidget {
                       style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                       onPressed: () =>
                           onConfigChanged(config.copyWith(memberOverrides: const {})),
-                      child: const Text(
-                        '모두 초기화',
-                        style: TextStyle(fontSize: 11, color: Color(0xFFF87171)),
+                      child: Text(
+                        tr('Reset All', '모두 초기화'),
+                        style: const TextStyle(fontSize: 11, color: Color(0xFFF87171)),
                       ),
                     ),
                   ],
@@ -804,26 +856,29 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          '비정형 가변 스팬 · 층고 개별 편집',
-          style: TextStyle(color: Colors.white, fontSize: 15.5),
+        title: Text(
+          tr('Custom Variable Spans & Story Heights', '비정형 가변 스팬 · 층고 개별 편집'),
+          style: const TextStyle(color: Colors.white, fontSize: 15.5),
         ),
         content: SizedBox(
           width: 360,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '쉼표(,)로 구분해 경간별·층별 치수(m)를 입력하세요. (예: 1층 로비 5.4m, 기준층 3.9m)',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              Text(
+                tr(
+                  'Enter comma-separated bay spans and story heights in meters (e.g., 1F lobby 5.4m, typical 3.9m).',
+                  '쉼표(,)로 구분해 경간별·층별 치수(m)를 입력하세요. (예: 1층 로비 5.4m, 기준층 3.9m)',
+                ),
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: xCtrl,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'X 방향 경간 스팬들 (m, 최대 6경간)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('X-Direction Spans (m, max 6 bays)', 'X 방향 경간 스팬들 (m, 최대 6경간)'),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -831,9 +886,9 @@ class BuildingConfigPanel extends StatelessWidget {
               TextField(
                 controller: yCtrl,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Y 방향 경간 스팬들 (m, 최대 5경간)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Y-Direction Spans (m, max 5 bays)', 'Y 방향 경간 스팬들 (m, 최대 5경간)'),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -841,9 +896,9 @@ class BuildingConfigPanel extends StatelessWidget {
               TextField(
                 controller: zCtrl,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: '1F → NF 층고 목록 (m, 최대 10층)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Story Heights 1F → NF (m, max 10F)', '1F → NF 층고 목록 (m, 최대 10층)'),
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -853,11 +908,11 @@ class BuildingConfigPanel extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('취소'),
+            child: Text(tr('Cancel', '취소')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('적용 및 재해석'),
+            child: Text(tr('Apply & Solve', '적용 및 재해석')),
           ),
         ],
       ),
@@ -878,7 +933,14 @@ class BuildingConfigPanel extends StatelessWidget {
         );
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('입력 형식이 올바르지 않습니다. 숫자(m)를 쉼표로 구분해 주세요.')),
+          SnackBar(
+            content: Text(
+              tr(
+                'Invalid input format. Enter comma-separated numbers in meters.',
+                '입력 형식이 올바르지 않습니다. 숫자(m)를 쉼표로 구분해 주세요.',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -893,9 +955,9 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          '2D CAD 설계도 (.dxf) 구조 그리드 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+        title: Text(
+          tr('Import 2D CAD Blueprint (.dxf) Grid', '2D CAD 설계도 (.dxf) 구조 그리드 불러오기'),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
@@ -903,16 +965,24 @@ class BuildingConfigPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'ASCII DXF 도면 내용을 붙여넣거나, 내장 한국 건축구조 평면도 샘플(mm 단위 부등경간)을 바로 불러올 수 있습니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              Text(
+                tr(
+                  'Paste ASCII DXF content or load the built-in sample structural floor plan (unequal spans in mm).',
+                  'ASCII DXF 도면 내용을 붙여넣거나, 내장 한국 건축구조 평면도 샘플(mm 단위 부등경간)을 바로 불러올 수 있습니다.',
+                ),
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () =>
                     ctrl.text = DxfPlanImporter.sampleKoreanBlueprintDxf,
                 icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
-                label: const Text('샘플 한국 구조평면도 DXF 채우기 (7.2 / 9.0 / 7.2m)'),
+                label: Text(
+                  tr(
+                    'Load Sample Structural DXF (7.2 / 9.0 / 7.2m)',
+                    '샘플 한국 구조평면도 DXF 채우기 (7.2 / 9.0 / 7.2m)',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -932,10 +1002,13 @@ class BuildingConfigPanel extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Cancel', '취소')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('DXF 파싱 및 3D 생성'),
+            child: Text(tr('Parse DXF & Build 3D', 'DXF 파싱 및 3D 생성')),
           ),
         ],
       ),
@@ -952,8 +1025,9 @@ class BuildingConfigPanel extends StatelessWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('DXF 파싱 오류: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('DXF parse error: $e', 'DXF 파싱 오류: $e'))),
+          );
         }
       }
     }
@@ -965,9 +1039,9 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          'openBIM IFC 4.3 STEP (.ifc) 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+        title: Text(
+          tr('Import openBIM IFC 4.3 STEP (.ifc)', 'openBIM IFC 4.3 STEP (.ifc) 불러오기'),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
         ),
         content: SizedBox(
           width: 430,
@@ -975,15 +1049,23 @@ class BuildingConfigPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Revit/Archicad/Tekla에서 내보낸 IFC 4 / IFC 4.3 STEP 텍스트를 붙여넣으면 층고·그리드·코어 전단벽을 자동 추출합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              Text(
+                tr(
+                  'Paste IFC 4 / IFC 4.3 STEP text exported from Revit/Archicad/Tekla to automatically extract stories, grids, and core shear walls.',
+                  'Revit/Archicad/Tekla에서 내보낸 IFC 4 / IFC 4.3 STEP 텍스트를 붙여넣으면 층고·그리드·코어 전단벽을 자동 추출합니다.',
+                ),
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => ctrl.text = Ifc43Importer.sampleKoreanIfc43,
                 icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
-                label: const Text('샘플 강남 업무빌딩 IFC 4.3 채우기 (5F + 코어벽)'),
+                label: Text(
+                  tr(
+                    'Load Sample 5F Office IFC 4.3 (with Core Walls)',
+                    '샘플 강남 업무빌딩 IFC 4.3 채우기 (5F + 코어벽)',
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -1003,10 +1085,13 @@ class BuildingConfigPanel extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Cancel', '취소')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('IFC 파싱 및 3D 모델링'),
+            child: Text(tr('Parse IFC & Build 3D', 'IFC 파싱 및 3D 모델링')),
           ),
         ],
       ),
@@ -1023,15 +1108,18 @@ class BuildingConfigPanel extends StatelessWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('IFC 파싱 오류: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('IFC parse error: $e', 'IFC 파싱 오류: $e'))),
+          );
         }
       }
     }
   }
 
   Future<void> _showAddRfiDialog(BuildContext context) async {
-    final titleCtrl = TextEditingController(text: '보-기둥 접합부 단면 검토 요청');
+    final titleCtrl = TextEditingController(
+      text: tr('Beam-Column Joint Section Review', '보-기둥 접합부 단면 검토 요청'),
+    );
     int floor = (config.stories / 2).ceil().clamp(1, config.stories);
     double xM = config.totalWidthX * 0.5;
     double yM = config.totalDepthY * 0.5;
@@ -1041,9 +1129,9 @@ class BuildingConfigPanel extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
           backgroundColor: const Color(0xFF131D33),
-          title: const Text(
-            'ISO 19650 3D RFI 질의 핀 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+          title: Text(
+            tr('Add ISO 19650 3D RFI Pin', 'ISO 19650 3D RFI 질의 핀 추가'),
+            style: const TextStyle(color: Colors.white, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1053,15 +1141,15 @@ class BuildingConfigPanel extends StatelessWidget {
                 TextField(
                   controller: titleCtrl,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(
-                    labelText: 'RFI 이슈 제목',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('RFI Issue Title', 'RFI 이슈 제목'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 10),
                 _sliderRow(
-                  label: '위치 층',
+                  label: tr('Floor', '위치 층'),
                   valueLabel: '${floor}F',
                   value: floor.toDouble(),
                   min: 1,
@@ -1070,7 +1158,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => floor = v.round()),
                 ),
                 _sliderRow(
-                  label: 'X 좌표',
+                  label: tr('X Coordinate', 'X 좌표'),
                   valueLabel: '${xM.toStringAsFixed(1)} m',
                   value: xM,
                   min: 0,
@@ -1079,7 +1167,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => xM = v),
                 ),
                 _sliderRow(
-                  label: 'Y 좌표',
+                  label: tr('Y Coordinate', 'Y 좌표'),
                   valueLabel: '${yM.toStringAsFixed(1)} m',
                   value: yM,
                   min: 0,
@@ -1091,21 +1179,24 @@ class BuildingConfigPanel extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel', '취소')),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(
                 ctx,
                 RfiPinSpec(
                   id: 'RFI-${(config.rfiPins.length + 1).toString().padLeft(2, '0')}',
                   title: titleCtrl.text.trim().isEmpty
-                      ? '도면 정합성 질의'
+                      ? tr('Drawing Coordination RFI', '도면 정합성 질의')
                       : titleCtrl.text.trim(),
                   floor: floor,
                   xM: xM,
                   yM: yM,
                 ),
               ),
-              child: const Text('3D 핀 등록'),
+              child: Text(tr('Add 3D Pin', '3D 핀 등록')),
             ),
           ],
         ),
@@ -1123,18 +1214,21 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          'midas Gen (.mgt) 모델 가져오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+        title: Text(
+          tr('Import midas Gen (.mgt) Model', 'midas Gen (.mgt) 모델 가져오기'),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'midas Gen에서 내보낸 .mgt 텍스트(*NODE, *MATERIAL, *SECTION, *CONSTRAINT)를 붙여넣으면 3D 골조와 물성을 자동 복원합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              Text(
+                tr(
+                  'Paste midas Gen .mgt text (*NODE, *MATERIAL, *SECTION, *CONSTRAINT) to restore 3D frame geometry and properties.',
+                  'midas Gen에서 내보낸 .mgt 텍스트(*NODE, *MATERIAL, *SECTION, *CONSTRAINT)를 붙여넣으면 3D 골조와 물성을 자동 복원합니다.',
+                ),
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -1154,10 +1248,13 @@ class BuildingConfigPanel extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Cancel', '취소')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('.mgt 불러오기'),
+            child: Text(tr('Import .mgt', '.mgt 불러오기')),
           ),
         ],
       ),
@@ -1172,15 +1269,19 @@ class BuildingConfigPanel extends StatelessWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'midas .mgt 복원 완료 (절점 ${imported.parsedNodes}개, 요소 ${imported.parsedElements}개)',
+                tr(
+                  'midas .mgt restored (${imported.parsedNodes} nodes, ${imported.parsedElements} elements)',
+                  'midas .mgt 복원 완료 (절점 ${imported.parsedNodes}개, 요소 ${imported.parsedElements}개)',
+                ),
               ),
             ),
           );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('.mgt 파싱 오류: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('.mgt parse error: $e', '.mgt 파싱 오류: $e'))),
+          );
         }
       }
     }
@@ -1192,9 +1293,9 @@ class BuildingConfigPanel extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          '프로젝트 (.bims JSON) 불러오기',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+        title: Text(
+          tr('Import Project (.bims JSON)', '프로젝트 (.bims JSON) 불러오기'),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
         ),
         content: SizedBox(
           width: 420,
@@ -1213,10 +1314,13 @@ class BuildingConfigPanel extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('Cancel', '취소')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: const Text('불러오기'),
+            child: Text(tr('Import', '불러오기')),
           ),
         ],
       ),
@@ -1230,20 +1334,30 @@ class BuildingConfigPanel extends StatelessWidget {
         onConfigChanged(loaded);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('프로젝트 "${loaded.name}"을 불러왔습니다.')),
+            SnackBar(
+              content: Text(
+                tr(
+                  'Loaded project "${loaded.name}".',
+                  '프로젝트 "${loaded.name}"을 불러왔습니다.',
+                ),
+              ),
+            ),
           );
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('JSON 파싱 오류: $e')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('JSON parse error: $e', 'JSON 파싱 오류: $e'))),
+          );
         }
       }
     }
   }
 
   Future<void> _showAddPointLoadDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController(text: '중량 장비 집중하중');
+    final nameCtrl = TextEditingController(
+      text: tr('Heavy Equipment Point Load', '중량 장비 집중하중'),
+    );
     int floor = (config.stories / 2).ceil().clamp(1, config.stories);
     double xM = config.totalWidthX * 0.5;
     double yM = config.totalDepthY * 0.5;
@@ -1255,9 +1369,9 @@ class BuildingConfigPanel extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
           backgroundColor: const Color(0xFF131D33),
-          title: const Text(
-            '내부 장비 집중하중 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15.5),
+          title: Text(
+            tr('Add Equipment Point Load', '내부 장비 집중하중 추가'),
+            style: const TextStyle(color: Colors.white, fontSize: 15.5),
           ),
           content: SizedBox(
             width: 340,
@@ -1268,15 +1382,15 @@ class BuildingConfigPanel extends StatelessWidget {
                   TextField(
                     controller: nameCtrl,
                     style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: '장비 / 하중 명칭',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: tr('Equipment / Load Label', '장비 / 하중 명칭'),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 10),
                   _sliderRow(
-                    label: '적용 층',
+                    label: tr('Target Floor', '적용 층'),
                     valueLabel: '${floor}F',
                     value: floor.toDouble(),
                     min: 1,
@@ -1285,7 +1399,7 @@ class BuildingConfigPanel extends StatelessWidget {
                     onChanged: (v) => setModalState(() => floor = v.round()),
                   ),
                   _sliderRow(
-                    label: '하중 크기 (P)',
+                    label: tr('Load Magnitude (P)', '하중 크기 (P)'),
                     valueLabel: '${loadKN.toStringAsFixed(0)} kN',
                     value: loadKN,
                     min: 20,
@@ -1294,7 +1408,7 @@ class BuildingConfigPanel extends StatelessWidget {
                     onChanged: (v) => setModalState(() => loadKN = v),
                   ),
                   _sliderRow(
-                    label: 'X 좌표',
+                    label: tr('X Coordinate', 'X 좌표'),
                     valueLabel: '${xM.toStringAsFixed(1)} m',
                     value: xM,
                     min: 0,
@@ -1303,7 +1417,7 @@ class BuildingConfigPanel extends StatelessWidget {
                     onChanged: (v) => setModalState(() => xM = v),
                   ),
                   _sliderRow(
-                    label: 'Y 좌표',
+                    label: tr('Y Coordinate', 'Y 좌표'),
                     valueLabel: '${yM.toStringAsFixed(1)} m',
                     value: yM,
                     min: 0,
@@ -1316,7 +1430,9 @@ class BuildingConfigPanel extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          isLive ? '활하중(LL, 계수 1.6)' : '고정장비(DL, 계수 1.2)',
+                          isLive
+                              ? tr('Live Load (LL, factor 1.6)', '활하중(LL, 계수 1.6)')
+                              : tr('Fixed Equipment (DL, factor 1.2)', '고정장비(DL, 계수 1.2)'),
                           style: const TextStyle(color: Colors.white, fontSize: 12),
                         ),
                       ),
@@ -1331,14 +1447,17 @@ class BuildingConfigPanel extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel', '취소')),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(
                 ctx,
                 PointLoadSpec(
                   id: 'PL-${DateTime.now().millisecondsSinceEpoch % 10000}',
                   label: nameCtrl.text.trim().isEmpty
-                      ? '장비 집중하중'
+                      ? tr('Equipment Point Load', '장비 집중하중')
                       : nameCtrl.text.trim(),
                   floor: floor,
                   xM: xM,
@@ -1347,7 +1466,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   isLiveLoad: isLive,
                 ),
               ),
-              child: const Text('추가'),
+              child: Text(tr('Add', '추가')),
             ),
           ],
         ),
@@ -1360,7 +1479,9 @@ class BuildingConfigPanel extends StatelessWidget {
   }
 
   Future<void> _showAddLineLoadDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController(text: '조적벽·칸막이 선하중');
+    final nameCtrl = TextEditingController(
+      text: tr('Masonry Wall / Partition Line Load', '조적벽·칸막이 선하중'),
+    );
     int floor = (config.stories / 2).ceil().clamp(1, config.stories);
     bool alongX = true;
     double offsetFrac = 0.5;
@@ -1371,9 +1492,9 @@ class BuildingConfigPanel extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
           backgroundColor: const Color(0xFF131D33),
-          title: const Text(
-            '벽체·칸막이 선하중(Line Load) 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+          title: Text(
+            tr('Add Wall / Partition Line Load', '벽체·칸막이 선하중(Line Load) 추가'),
+            style: const TextStyle(color: Colors.white, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1383,15 +1504,15 @@ class BuildingConfigPanel extends StatelessWidget {
                 TextField(
                   controller: nameCtrl,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(
-                    labelText: '벽체 / 선하중 명칭',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Wall / Line Load Label', '벽체 / 선하중 명칭'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 10),
                 _sliderRow(
-                  label: '적용 층',
+                  label: tr('Target Floor', '적용 층'),
                   valueLabel: '${floor}F',
                   value: floor.toDouble(),
                   min: 1,
@@ -1400,7 +1521,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => floor = v.round()),
                 ),
                 _sliderRow(
-                  label: '선하중 크기 (w)',
+                  label: tr('Line Load Magnitude (w)', '선하중 크기 (w)'),
                   valueLabel: '${loadKNm.toStringAsFixed(1)} kN/m',
                   value: loadKNm,
                   min: 3,
@@ -1409,7 +1530,9 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => loadKNm = v),
                 ),
                 _sliderRow(
-                  label: alongX ? 'Y 위치 비율' : 'X 위치 비율',
+                  label: alongX
+                      ? tr('Y Position Ratio', 'Y 위치 비율')
+                      : tr('X Position Ratio', 'X 위치 비율'),
                   valueLabel: '${(offsetFrac * 100).toStringAsFixed(0)}%',
                   value: offsetFrac,
                   min: 0.0,
@@ -1421,7 +1544,9 @@ class BuildingConfigPanel extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      alongX ? '방향: X축 가로 벽체' : '방향: Y축 세로 벽체',
+                      alongX
+                          ? tr('Direction: Horizontal Wall (X)', '방향: X축 가로 벽체')
+                          : tr('Direction: Vertical Wall (Y)', '방향: Y축 세로 벽체'),
                       style: const TextStyle(color: Colors.white, fontSize: 12),
                     ),
                     Switch(
@@ -1434,7 +1559,10 @@ class BuildingConfigPanel extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel', '취소')),
+            ),
             FilledButton(
               onPressed: () {
                 final x1 = alongX ? 0.0 : config.totalWidthX * offsetFrac;
@@ -1450,7 +1578,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   LineLoadSpec(
                     id: 'LL-${DateTime.now().millisecondsSinceEpoch % 10000}',
                     label: nameCtrl.text.trim().isEmpty
-                        ? '벽체 선하중'
+                        ? tr('Wall Line Load', '벽체 선하중')
                         : nameCtrl.text.trim(),
                     floor: floor,
                     x1M: x1,
@@ -1462,7 +1590,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   ),
                 );
               },
-              child: const Text('추가'),
+              child: Text(tr('Add', '추가')),
             ),
           ],
         ),
@@ -1475,7 +1603,9 @@ class BuildingConfigPanel extends StatelessWidget {
   }
 
   Future<void> _showAddPatchLoadDialog(BuildContext context) async {
-    final nameCtrl = TextEditingController(text: '기계실·서고 구역 할증');
+    final nameCtrl = TextEditingController(
+      text: tr('Mech / Archive Bay Surcharge', '기계실·서고 구역 할증'),
+    );
     int floor = (config.stories / 2).ceil().clamp(1, config.stories);
     int bayX = 0;
     int bayY = 0;
@@ -1486,9 +1616,9 @@ class BuildingConfigPanel extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
           backgroundColor: const Color(0xFF131D33),
-          title: const Text(
-            '특정 구역(Bay) 부분 면하중 추가',
-            style: TextStyle(color: Colors.white, fontSize: 15),
+          title: Text(
+            tr('Add Local Bay Patch Load', '특정 구역(Bay) 부분 면하중 추가'),
+            style: const TextStyle(color: Colors.white, fontSize: 15),
           ),
           content: SizedBox(
             width: 340,
@@ -1498,15 +1628,15 @@ class BuildingConfigPanel extends StatelessWidget {
                 TextField(
                   controller: nameCtrl,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(
-                    labelText: '구역 명칭',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Zone / Bay Label', '구역 명칭'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 10),
                 _sliderRow(
-                  label: '적용 층',
+                  label: tr('Target Floor', '적용 층'),
                   valueLabel: '${floor}F',
                   value: floor.toDouble(),
                   min: 1,
@@ -1515,8 +1645,8 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => floor = v.round()),
                 ),
                 _sliderRow(
-                  label: 'X 경간 번호 (Bay X)',
-                  valueLabel: '${bayX + 1}번 경간',
+                  label: tr('X Bay Index (Bay X)', 'X 경간 번호 (Bay X)'),
+                  valueLabel: tr('Bay ${bayX + 1}', '${bayX + 1}번 경간'),
                   value: bayX.toDouble(),
                   min: 0,
                   max: (config.baysX - 1).toDouble(),
@@ -1524,8 +1654,8 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => bayX = v.round()),
                 ),
                 _sliderRow(
-                  label: 'Y 경간 번호 (Bay Y)',
-                  valueLabel: '${bayY + 1}번 경간',
+                  label: tr('Y Bay Index (Bay Y)', 'Y 경간 번호 (Bay Y)'),
+                  valueLabel: tr('Bay ${bayY + 1}', '${bayY + 1}번 경간'),
                   value: bayY.toDouble(),
                   min: 0,
                   max: (config.baysY - 1).toDouble(),
@@ -1533,7 +1663,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   onChanged: (v) => setModalState(() => bayY = v.round()),
                 ),
                 _sliderRow(
-                  label: '추가 활하중 할증',
+                  label: tr('Extra Live Load Surcharge', '추가 활하중 할증'),
                   valueLabel: '+${extraQ.toStringAsFixed(1)} kN/m²',
                   value: extraQ,
                   min: 1.0,
@@ -1545,14 +1675,17 @@ class BuildingConfigPanel extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel', '취소')),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(
                 ctx,
                 PatchLoadSpec(
                   id: 'PA-${DateTime.now().millisecondsSinceEpoch % 10000}',
                   label: nameCtrl.text.trim().isEmpty
-                      ? '구역 할증'
+                      ? tr('Bay Patch Load', '구역 할증')
                       : nameCtrl.text.trim(),
                   floor: floor,
                   bayX: bayX,
@@ -1561,7 +1694,7 @@ class BuildingConfigPanel extends StatelessWidget {
                   isLiveLoad: true,
                 ),
               ),
-              child: const Text('추가'),
+              child: Text(tr('Add', '추가')),
             ),
           ],
         ),

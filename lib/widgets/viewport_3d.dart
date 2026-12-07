@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
@@ -10,12 +11,14 @@ import 'mobile_sheets.dart';
 
 /// 3D rendering detail level & transparency mode.
 enum ViewportRenderStyle {
-  solid('정밀 3D'),
-  xray('X-Ray 투시'),
-  wire('해석선');
+  solid('Detail 3D', '정밀 3D'),
+  xray('X-Ray', 'X-Ray 투시'),
+  wire('Wireframe', '해석선');
 
-  final String label;
-  const ViewportRenderStyle(this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const ViewportRenderStyle(this._en, this._ko);
 }
 
 class Viewport3DOptions {
@@ -337,7 +340,11 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+                      _iconBtn(
+                        Icons.refresh_rounded,
+                        tr('Reset Camera', '카메라 리셋'),
+                        _resetCamera,
+                      ),
                       const SizedBox(width: 2),
                       TextButton.icon(
                         style: TextButton.styleFrom(
@@ -351,9 +358,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         ),
                         onPressed: widget.onToggleImmersiveMode,
                         icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
-                        label: const Text(
-                          '전체화면 종료',
-                          style: TextStyle(
+                        label: Text(
+                          tr('Exit Fullscreen', '전체화면 종료'),
+                          style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -429,7 +436,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         scrollDirection: Axis.horizontal,
         children: [
           _quickPill(
-            '검토비',
+            tr('Ratio', '검토비'),
             opts.metric == VisualizationMetric.codeCheckRatio,
             () => widget.onOptionsChanged(
               opts.copyWith(metric: VisualizationMetric.codeCheckRatio),
@@ -452,7 +459,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             activeColor: const Color(0xFFF59E0B),
           ),
           _quickPill(
-            '처짐',
+            tr('Defl.', '처짐'),
             opts.metric == VisualizationMetric.deflection,
             () => widget.onOptionsChanged(
               opts.copyWith(metric: VisualizationMetric.deflection),
@@ -461,7 +468,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ),
           if (widget.onQuickLoadComboChanged != null)
             _quickPill(
-              '지진 Ex',
+              tr('Seismic Ex', '지진 Ex'),
               isSeismic,
               () => widget.onQuickLoadComboChanged!(
                 isSeismic
@@ -472,7 +479,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               icon: Icons.waves_rounded,
             ),
           _quickPill(
-            '변형',
+            tr('Deform', '변형'),
             opts.showDeformed,
             () => widget.onOptionsChanged(
               opts.copyWith(showDeformed: !opts.showDeformed),
@@ -480,7 +487,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             activeColor: const Color(0xFF10B981),
           ),
           _quickPill(
-            '슬래브',
+            tr('Slabs', '슬래브'),
             opts.showSlabs,
             () => widget.onOptionsChanged(
               opts.copyWith(showSlabs: !opts.showSlabs),
@@ -488,7 +495,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             activeColor: const Color(0xFF0EA5E9),
           ),
           _quickPill(
-            '하중표시',
+            tr('Loads', '하중표시'),
             opts.showPointLoads,
             () => widget.onOptionsChanged(
               opts.copyWith(showPointLoads: !opts.showPointLoads),
@@ -618,9 +625,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             onPressed: widget.onOpenMemberSheet,
-            child: const Text(
-              '상세·보강',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            child: Text(
+              tr('Detail', '상세·보강'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(width: 4),
@@ -681,7 +688,10 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                     const SizedBox(width: 3),
                     Text(
                       plain != null
-                          ? '${plain.overallGrade.badge} ${plain.safetyScore}점'
+                          ? tr(
+                              '${plain.overallGrade.badge} ${plain.safetyScore}',
+                              '${plain.overallGrade.badge} ${plain.safetyScore}점',
+                            )
                           : res.maxCodeRatio.toStringAsFixed(2),
                       style: TextStyle(
                         color: scoreColor,
@@ -700,12 +710,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _kpiChip(
-                    'KDS비',
+                    tr('KDS', 'KDS비'),
                     res.maxCodeRatio.toStringAsFixed(2),
                     statusColor,
                   ),
                   _kpiChip(
-                    '처짐',
+                    tr('Defl', '처짐'),
                     '${res.maxDeflectionMm.toStringAsFixed(1)}mm',
                     const Color(0xFFA78BFA),
                   ),
@@ -714,7 +724,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             ),
             if (widget.onOpenEasyGuide != null)
               Tooltip(
-                message: '비전문가 쉬운 해석 보기',
+                message: tr('Open Plain-Language Guide', '비전문가 쉬운 해석 보기'),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(7),
                   onTap: () {
@@ -734,18 +744,18 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         color: const Color(0xFF10B981).withValues(alpha: 0.55),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.lightbulb_outline_rounded,
                           size: 12.5,
                           color: Color(0xFF34D399),
                         ),
-                        SizedBox(width: 2),
+                        const SizedBox(width: 2),
                         Text(
-                          '쉬운해석',
-                          style: TextStyle(
+                          tr('Easy', '쉬운해석'),
+                          style: const TextStyle(
                             color: Color(0xFF34D399),
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -759,7 +769,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             if (widget.onToggleImmersiveMode != null)
               _iconBtn(
                 Icons.fullscreen_rounded,
-                '전체화면 3D 집중 보기',
+                tr('Fullscreen 3D Focus View', '전체화면 3D 집중 보기'),
                 widget.onToggleImmersiveMode!,
               ),
           ],
@@ -808,14 +818,18 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               ],
             ),
           ),
-          _kpiChip('KDS 41 최대비', res.maxCodeRatio.toStringAsFixed(3), statusColor),
           _kpiChip(
-            '최대 σ_comb',
+            tr('Max KDS Ratio', 'KDS 41 최대비'),
+            res.maxCodeRatio.toStringAsFixed(3),
+            statusColor,
+          ),
+          _kpiChip(
+            tr('Max σ_comb', '최대 σ_comb'),
             '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
             const Color(0xFF38BDF8),
           ),
           _kpiChip(
-            '최대 처짐',
+            tr('Max Defl.', '최대 처짐'),
             '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
             const Color(0xFFA78BFA),
           ),
@@ -854,20 +868,20 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   }
 
   Widget _buildMobileCameraRail(BuildingConfig cfg) {
-    const presets = [
+    final presets = [
       ('ISO', -0.68, 0.44),
-      ('정면', 0.0, 0.05),
-      ('측면', -math.pi / 2, 0.05),
-      ('평면', 0.0, 1.46),
+      (tr('Front', '정면'), 0.0, 0.05),
+      (tr('Side', '측면'), -math.pi / 2, 0.05),
+      (tr('Plan', '평면'), 0.0, 1.46),
     ];
     final currentPreset = presets[_camPresetIndex % presets.length];
     final styleShort = switch (widget.options.renderStyle) {
       ViewportRenderStyle.solid => '3D',
       ViewportRenderStyle.xray => 'X-Ray',
-      ViewportRenderStyle.wire => '선형',
+      ViewportRenderStyle.wire => tr('Wire', '선형'),
     };
     final floorShort = widget.options.floorFilter == null
-        ? '전체'
+        ? tr('All', '전체')
         : '${widget.options.floorFilter}F';
 
     Widget railTextBtn(
@@ -919,7 +933,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         children: [
           railTextBtn(
             currentPreset.$1,
-            '시점 전환 (ISO/정면/측면/평면)',
+            tr('Cycle Camera (ISO/Front/Side/Plan)', '시점 전환 (ISO/정면/측면/평면)'),
             () {
               final nextIdx = (_camPresetIndex + 1) % presets.length;
               setState(() => _camPresetIndex = nextIdx);
@@ -931,7 +945,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           const SizedBox(height: 2),
           railTextBtn(
             styleShort,
-            '3D 스타일 전환 (정밀3D/X-Ray/해석선)',
+            tr('Cycle 3D Style (Solid/X-Ray/Wire)', '3D 스타일 전환 (정밀3D/X-Ray/해석선)'),
             () {
               final vals = ViewportRenderStyle.values;
               final next =
@@ -942,7 +956,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           const SizedBox(height: 2),
           railTextBtn(
             floorShort,
-            '층 단면 필터 전환',
+            tr('Cycle Floor Section Filter', '층 단면 필터 전환'),
             () {
               final cur = widget.options.floorFilter;
               if (cur == null) {
@@ -964,14 +978,18 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             _animateDeform
                 ? Icons.pause_circle_outline
                 : Icons.play_circle_outline,
-            '하중 변형 애니메이션',
+            tr('Load Deformation Animation', '하중 변형 애니메이션'),
             _toggleAnimation,
             active: _animateDeform,
           ),
-          _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+          _iconBtn(
+            Icons.refresh_rounded,
+            tr('Reset Camera', '카메라 리셋'),
+            _resetCamera,
+          ),
           _iconBtn(
             Icons.help_outline_rounded,
-            '터치 제스처 가이드',
+            tr('Touch Gesture Guide', '터치 제스처 가이드'),
             () => _showGestureGuide(context),
           ),
         ],
@@ -994,27 +1012,31 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             mainAxisSize: MainAxisSize.min,
             children: [
               _camBtn('ISO', () => _setCameraPreset(-0.68, 0.44)),
-              _camBtn('정면', () => _setCameraPreset(0.0, 0.05)),
-              _camBtn('측면', () => _setCameraPreset(-math.pi / 2, 0.05)),
-              _camBtn('평면', () => _setCameraPreset(0.0, 1.46)),
+              _camBtn(tr('Front', '정면'), () => _setCameraPreset(0.0, 0.05)),
+              _camBtn(tr('Side', '측면'), () => _setCameraPreset(-math.pi / 2, 0.05)),
+              _camBtn(tr('Plan', '평면'), () => _setCameraPreset(0.0, 1.46)),
               const SizedBox(width: 2),
               _iconBtn(
                 Icons.zoom_in_rounded,
-                '확대',
+                tr('Zoom In', '확대'),
                 () => setState(() => _zoom = (_zoom * 1.18).clamp(0.45, 3.2)),
               ),
               _iconBtn(
                 Icons.zoom_out_rounded,
-                '축소',
+                tr('Zoom Out', '축소'),
                 () => setState(() => _zoom = (_zoom * 0.85).clamp(0.45, 3.2)),
               ),
               _iconBtn(
                 _animateDeform ? Icons.pause_circle_outline : Icons.play_circle_outline,
-                '하중 변형 애니메이션',
+                tr('Deformation Animation', '하중 변형 애니메이션'),
                 _toggleAnimation,
                 active: _animateDeform,
               ),
-              _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+              _iconBtn(
+                Icons.refresh_rounded,
+                tr('Reset Camera', '카메라 리셋'),
+                _resetCamera,
+              ),
             ],
           ),
         ),
@@ -1086,9 +1108,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    '층 필터:',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                  Text(
+                    tr('Floor:', '층 필터:'),
+                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                   ),
                   const SizedBox(width: 6),
                   DropdownButton<int?>(
@@ -1101,14 +1123,14 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                     dropdownColor: const Color(0xFF131D33),
                     style: const TextStyle(color: Colors.white, fontSize: 11.5),
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('전체 층'),
+                        child: Text(tr('All Floors', '전체 층')),
                       ),
                       for (int f = 1; f <= cfg.stories; f++)
                         DropdownMenuItem<int?>(
                           value: f,
-                          child: Text('${f}F 단면'),
+                          child: Text(tr('${f}F Section', '${f}F 단면')),
                         ),
                     ],
                     onChanged: (val) {
@@ -1317,9 +1339,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFF24344F)),
       ),
-      child: const Text(
-        '드래그: 3D 회전 • 휠: 확대/축소 • 부재 클릭: KDS 41 상세검토 및 단면 직접 교체',
-        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+      child: Text(
+        tr(
+          'Drag: Rotate 3D • Wheel: Zoom • Click Member: KDS 41 Code Check & Section Swap',
+          '드래그: 3D 회전 • 휠: 확대/축소 • 부재 클릭: KDS 41 상세검토 및 단면 직접 교체',
+        ),
+        style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
       ),
     );
   }
@@ -1370,27 +1395,27 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ),
           const Divider(height: 10, color: Color(0xFF24344F)),
           _inspectorRow(
-            'KDS 41 설계검토비',
+            tr('KDS 41 Code Ratio', 'KDS 41 설계검토비'),
             '${m.codeRatio.toStringAsFixed(3)} (${StressColormap.statusLabel(m.codeRatio)})',
             c,
           ),
           _inspectorRow(
-            '휨 / 전단 / PMM비',
+            tr('Flex / Shear / PMM', '휨 / 전단 / PMM비'),
             '${cc.flexureRatio.toStringAsFixed(2)} / ${cc.shearRatio.toStringAsFixed(2)} / ${cc.pmmRatio.toStringAsFixed(2)}',
             Colors.white,
           ),
           _inspectorRow(
-            '탄성 σ_comb / VM',
+            tr('Elastic σ_comb / VM', '탄성 σ_comb / VM'),
             '${m.combinedStressMPa.toStringAsFixed(1)} / ${m.vonMisesStressMPa.toStringAsFixed(1)} MPa',
             const Color(0xFFCBD5E1),
           ),
           _inspectorRow(
-            '모멘트 / 전단력',
+            tr('Moment / Shear', '모멘트 / 전단력'),
             '${m.maxMomentKNm.toStringAsFixed(1)} kN·m / ${m.maxShearKN.toStringAsFixed(1)} kN',
             const Color(0xFF38BDF8),
           ),
           _inspectorRow(
-            '탄성 / 장기 처짐',
+            tr('Elastic / Long-Term δ', '탄성 / 장기 처짐'),
             '${m.maxDeflectionMm.toStringAsFixed(2)} / ${cc.longTermDeflectionMm.toStringAsFixed(2)} mm',
             const Color(0xFFA78BFA),
           ),
@@ -1398,9 +1423,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             const Divider(height: 12, color: Color(0xFF24344F)),
             Row(
               children: [
-                const Text(
-                  '개별 단면:',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                Text(
+                  tr('Section:', '개별 단면:'),
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -1444,11 +1469,11 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '양단 힌지 (End Release)',
+                      tr('Pinned Ends (End Release)', '양단 힌지 (End Release)'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
+                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
                     ),
                   ),
                   Switch(
@@ -1472,9 +1497,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                   onPressed: () => widget.onMemberOverrideChanged!(m.tag, null),
-                  child: const Text(
-                    '개별 설정 초기화',
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFFF87171)),
+                  child: Text(
+                    tr('Reset Member Override', '개별 설정 초기화'),
+                    style: const TextStyle(fontSize: 10.5, color: Color(0xFFF87171)),
                   ),
                 ),
               ),

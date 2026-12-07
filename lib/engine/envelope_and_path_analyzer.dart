@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
 import 'fem_solver.dart';
 import 'object_placement_analyzer.dart';
 
@@ -168,22 +169,36 @@ class EnvelopeAndPathAnalyzer {
     final allSafe = stepResults.every((s) => !s.isDanger);
 
     final engSummary = crit.insideOpening
-        ? '경로 ${crit.distanceFromStartM.toStringAsFixed(1)}m 지점(${crit.xM.toStringAsFixed(1)}, ${crit.yM.toStringAsFixed(1)}m)이 슬래브 개구부와 간섭합니다.'
-        : '총 이동거리 ${totalLen.toStringAsFixed(1)}m 중 최대 임계치 ${crit.thresholdPercent.toStringAsFixed(1)}% (${crit.distanceFromStartM.toStringAsFixed(1)}m 지점, 펀칭 ${(crit.punchingShearRatio * 100).toStringAsFixed(0)}% / 보 ${(crit.beamRatio * 100).toStringAsFixed(0)}%)';
+        ? tr(
+            'Path at ${crit.distanceFromStartM.toStringAsFixed(1)}m (${crit.xM.toStringAsFixed(1)}, ${crit.yM.toStringAsFixed(1)}m) intersects a slab opening.',
+            '경로 ${crit.distanceFromStartM.toStringAsFixed(1)}m 지점(${crit.xM.toStringAsFixed(1)}, ${crit.yM.toStringAsFixed(1)}m)이 슬래브 개구부와 간섭합니다.',
+          )
+        : tr(
+            'Total path ${totalLen.toStringAsFixed(1)}m — peak threshold ${crit.thresholdPercent.toStringAsFixed(1)}% at ${crit.distanceFromStartM.toStringAsFixed(1)}m (Punching ${(crit.punchingShearRatio * 100).toStringAsFixed(0)}% / Beam ${(crit.beamRatio * 100).toStringAsFixed(0)}%)',
+            '총 이동거리 ${totalLen.toStringAsFixed(1)}m 중 최대 임계치 ${crit.thresholdPercent.toStringAsFixed(1)}% (${crit.distanceFromStartM.toStringAsFixed(1)}m 지점, 펀칭 ${(crit.punchingShearRatio * 100).toStringAsFixed(0)}% / 보 ${(crit.beamRatio * 100).toStringAsFixed(0)}%)',
+          );
 
     String plainVerdict;
     if (crit.insideOpening) {
-      plainVerdict =
-          '위험: 장비 이동 경로가 계단실·개구부(구멍)를 지나갑니다! 반드시 개구부를 우회하는 경로로 옮기세요.';
+      plainVerdict = tr(
+        'Danger: Rigging path crosses a stairwell/slab opening! Reroute around the opening.',
+        '위험: 장비 이동 경로가 계단실·개구부(구멍)를 지나갑니다! 반드시 개구부를 우회하는 경로로 옮기세요.',
+      );
     } else if (!allSafe) {
-      plainVerdict =
-          '위험: 최종 위치보다 옮기는 도중(${crit.distanceFromStartM.toStringAsFixed(1)}m 지점, 바닥 중앙부)에서 힘이 ${crit.thresholdPercent.toStringAsFixed(0)}%로 한계를 넘습니다. 기둥 쪽 벽면을 따라 이동하거나 이동식 철판(하중분산판)을 깔고 옮기세요.';
+      plainVerdict = tr(
+        'Danger: Mid-transit load at ${crit.distanceFromStartM.toStringAsFixed(1)}m reaches ${crit.thresholdPercent.toStringAsFixed(0)}% (over limit). Route along column lines or lay temporary steel plates.',
+        '위험: 최종 위치보다 옮기는 도중(${crit.distanceFromStartM.toStringAsFixed(1)}m 지점, 바닥 중앙부)에서 힘이 ${crit.thresholdPercent.toStringAsFixed(0)}%로 한계를 넘습니다. 기둥 쪽 벽면을 따라 이동하거나 이동식 철판(하중분산판)을 깔고 옮기세요.',
+      );
     } else if (crit.isCaution) {
-      plainVerdict =
-          '주의: 반입 경로 전체는 통과 가능하지만 ${crit.distanceFromStartM.toStringAsFixed(1)}m 지점에서 한계의 ${crit.thresholdPercent.toStringAsFixed(0)}%까지 올라갑니다. 천천히 이동하고 바퀴 밑에 합판·강판을 깔면 더 안전합니다.';
+      plainVerdict = tr(
+        'Caution: Entire path is passable, peaking at ${crit.thresholdPercent.toStringAsFixed(0)}% at ${crit.distanceFromStartM.toStringAsFixed(1)}m. Move slowly over protective steel/plywood sheets.',
+        '주의: 반입 경로 전체는 통과 가능하지만 ${crit.distanceFromStartM.toStringAsFixed(1)}m 지점에서 한계의 ${crit.thresholdPercent.toStringAsFixed(0)}%까지 올라갑니다. 천천히 이동하고 바퀴 밑에 합판·강판을 깔면 더 안전합니다.',
+      );
     } else {
-      plainVerdict =
-          '안전: 반입구에서 최종 설치 위치까지 ${totalLen.toStringAsFixed(1)}m 전 구간(최대 ${crit.thresholdPercent.toStringAsFixed(0)}%) 모두 안전하게 이동할 수 있습니다.';
+      plainVerdict = tr(
+        'Safe: All ${totalLen.toStringAsFixed(1)}m from loading dock to final spot are safe (peak ${crit.thresholdPercent.toStringAsFixed(0)}%).',
+        '안전: 반입구에서 최종 설치 위치까지 ${totalLen.toStringAsFixed(1)}m 전 구간(최대 ${crit.thresholdPercent.toStringAsFixed(0)}%) 모두 안전하게 이동할 수 있습니다.',
+      );
     }
 
     return MovingPathAnalysisResult(
@@ -225,8 +240,10 @@ class EnvelopeAndPathAnalyzer {
               floor: a.floor,
               edgeClearanceM: edgeClearance,
               isOverlapping: true,
-              message:
-                  '${a.floor}층 "${a.name}"와 "${b.name}"의 설치 영역이 서로 겹칩니다! 위치를 분리해주세요.',
+              message: tr(
+                '${a.floor}F "${a.name}" and "${b.name}" footprints overlap! Separate their positions.',
+                '${a.floor}층 "${a.name}"와 "${b.name}"의 설치 영역이 서로 겹칩니다! 위치를 분리해주세요.',
+              ),
             ),
           );
         } else if (edgeClearance < minRecommendedClearanceM) {
@@ -239,8 +256,10 @@ class EnvelopeAndPathAnalyzer {
               floor: a.floor,
               edgeClearanceM: edgeClearance,
               isOverlapping: false,
-              message:
-                  '${a.floor}층 "${a.name}"–"${b.name}" 이격거리 ${edgeClearance.toStringAsFixed(2)}m (권장 ${minRecommendedClearanceM.toStringAsFixed(1)}m 미만 — 중첩 하중 주의)',
+              message: tr(
+                '${a.floor}F "${a.name}"–"${b.name}" clearance ${edgeClearance.toStringAsFixed(2)}m (< ${minRecommendedClearanceM.toStringAsFixed(1)}m recommended — load superposition risk)',
+                '${a.floor}층 "${a.name}"–"${b.name}" 이격거리 ${edgeClearance.toStringAsFixed(2)}m (권장 ${minRecommendedClearanceM.toStringAsFixed(1)}m 미만 — 중첩 하중 주의)',
+              ),
             ),
           );
         }

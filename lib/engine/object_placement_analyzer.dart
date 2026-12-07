@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
 import 'fem_solver.dart';
 
 /// Evaluates how close a placed 3D object (specific floor, weight, footprint size, x/y)
@@ -135,15 +136,32 @@ class ObjectPlacementAnalyzer {
     final colRatioBefore = colBeforeMatch?.codeRatio ?? colRatioAfter;
 
     // 5. Governing factor closest to 100% threshold
-    final candidates = <(double, String)>[
-      (punchingRatio, '슬래브 펀칭전단 (관통파괴)'),
-      (slabStressAfter, '슬래브 국부 휨·면압'),
-      (beamRatioAfter, '지지 보 강도 ($govBeamTag)'),
-      (colRatioAfter, '지지 기둥 PMM ($govColTag)'),
+    final candidates = <(double, String, String)>[
+      (
+        punchingRatio,
+        'punching',
+        tr('Slab Punching Shear', '슬래브 펀칭전단 (관통파괴)'),
+      ),
+      (
+        slabStressAfter,
+        'slab',
+        tr('Local Slab Flexure & Bearing', '슬래브 국부 휨·면압'),
+      ),
+      (
+        beamRatioAfter,
+        'beam',
+        tr('Supporting Beam ($govBeamTag)', '지지 보 강도 ($govBeamTag)'),
+      ),
+      (
+        colRatioAfter,
+        'column',
+        tr('Supporting Column PMM ($govColTag)', '지지 기둥 PMM ($govColTag)'),
+      ),
     ];
     candidates.sort((a, b) => b.$1.compareTo(a.$1));
     final governingRatio = candidates.first.$1;
-    final governingLabel = candidates.first.$2;
+    final governingKey = candidates.first.$2;
+    final governingLabel = candidates.first.$3;
 
     // 6. Fast exact allowable maximum weight (kg) to reach 100% threshold
     double limitWeightFromSlope(double before, double after) {
@@ -170,25 +188,37 @@ class ObjectPlacementAnalyzer {
         target.contactPressureKNm2 / math.max(config.liveLoadKNm2, 0.5);
     final String advice;
     if (governingRatio > 1.0) {
-      if (governingLabel.contains('펀칭전단')) {
-        advice =
-            '접지 면적이 작아 슬래브 관통(펀칭) 위험이 임계치를 초과했습니다. 하부 강재 하중분산판으로 사이즈를 키우거나 슬래브 두께를 보강하세요.';
-      } else if (governingLabel.contains('슬래브')) {
-        advice =
-            '슬래브 국부 휨응력이 임계치를 초과했습니다. 사물을 기둥/보 교차부 인접 위치로 이동하거나 하중분산판을 적용하세요.';
-      } else if (governingLabel.contains('지지 보')) {
-        advice =
-            '하부 지지 보($govBeamTag)가 임계치를 초과했습니다. 보 단면을 보강하거나 기둥 바로 인접부로 재배치하세요.';
+      if (governingKey == 'punching') {
+        advice = tr(
+          'Small footprint exceeds slab punching shear threshold. Add a wider steel spreader plate underneath or increase slab thickness.',
+          '접지 면적이 작아 슬래브 관통(펀칭) 위험이 임계치를 초과했습니다. 하부 강재 하중분산판으로 사이즈를 키우거나 슬래브 두께를 보강하세요.',
+        );
+      } else if (governingKey == 'slab') {
+        advice = tr(
+          'Local slab flexural stress exceeds the limit. Relocate near a column/beam intersection or add a spreader plate.',
+          '슬래브 국부 휨응력이 임계치를 초과했습니다. 사물을 기둥/보 교차부 인접 위치로 이동하거나 하중분산판을 적용하세요.',
+        );
+      } else if (governingKey == 'beam') {
+        advice = tr(
+          'Supporting beam ($govBeamTag) exceeds capacity. Upgrade the beam section or relocate directly adjacent to a column.',
+          '하부 지지 보($govBeamTag)가 임계치를 초과했습니다. 보 단면을 보강하거나 기둥 바로 인접부로 재배치하세요.',
+        );
       } else {
-        advice =
-            '하부 기둥($govColTag) 축력·PMM이 임계치를 초과했습니다. 저층부 배치 또는 기둥 단면 보강을 검토하세요.';
+        advice = tr(
+          'Supporting column ($govColTag) axial/PMM exceeds capacity. Relocate to a lower floor or strengthen the column section.',
+          '하부 기둥($govColTag) 축력·PMM이 임계치를 초과했습니다. 저층부 배치 또는 기둥 단면 보강을 검토하세요.',
+        );
       }
     } else if (governingRatio >= 0.80) {
-      advice =
-          '임계치(100%)까지 여유가 ${(100.0 - governingRatio * 100.0).toStringAsFixed(1)}% 남았습니다. 기둥 인접부 배치 또는 접지 면적 확대를 권장합니다.';
+      advice = tr(
+        '${(100.0 - governingRatio * 100.0).toStringAsFixed(1)}% margin left to threshold (100%). Shifting closer to a column or enlarging footprint is recommended.',
+        '임계치(100%)까지 여유가 ${(100.0 - governingRatio * 100.0).toStringAsFixed(1)}% 남았습니다. 기둥 인접부 배치 또는 접지 면적 확대를 권장합니다.',
+      );
     } else {
-      advice =
-          '현재 층($floor F) 및 배치 위치에서 임계치 대비 안전한 여유를 확보했습니다. (최대 약 ${(allowableMaxWeightKg / 1000.0).toStringAsFixed(1)}톤까지 허용)';
+      advice = tr(
+        'Safe structural margin secured at ${floor}F (max allowable ~${(allowableMaxWeightKg / 1000.0).toStringAsFixed(1)} t).',
+        '현재 층($floor F) 및 배치 위치에서 임계치 대비 안전한 여유를 확보했습니다. (최대 약 ${(allowableMaxWeightKg / 1000.0).toStringAsFixed(1)}톤까지 허용)',
+      );
     }
 
     return ObjectThresholdAssessment(

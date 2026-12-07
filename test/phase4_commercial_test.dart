@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:bim_stress_sim/engine/app_l10n.dart';
 import 'package:bim_stress_sim/engine/envelope_and_path_analyzer.dart';
 import 'package:bim_stress_sim/engine/fem_solver.dart';
 import 'package:bim_stress_sim/engine/modal_vibration_analyzer.dart';
@@ -15,6 +16,9 @@ import 'package:bim_stress_sim/engine/unit_converter.dart';
 import 'package:bim_stress_sim/models/structural_models.dart';
 
 void main() {
+  setUp(() => AppL10n.setLang(AppLang.en));
+  tearDown(() => AppL10n.setLang(AppLang.en));
+
   group('v4.0 Commercial Edition Verification (Plate FEM, Modal, Envelope, Moving Path, PDF, Easy Guide)', () {
     test('Mindlin-Reissner Q4 Plate Shell FEM solves floor deflection & models slab openings', () {
       final cfg = BuildingPresets.rcOffice5F;
@@ -79,13 +83,22 @@ void main() {
 
       // Tune RPM directly to floor natural frequency -> must trigger resonance risk
       final resonantRpm = calm.floorNaturalFreqHz * 60.0;
-      final resonant = ModalVibrationAnalyzer.analyze(
+      final resonantEn = ModalVibrationAnalyzer.analyze(
         config: cfg,
         plateResult: plate,
         equipmentOperatingRpm: resonantRpm,
       );
-      expect(resonant.isResonanceRisk, isTrue);
-      expect(resonant.plainLanguageSummary, contains('공진'));
+      expect(resonantEn.isResonanceRisk, isTrue);
+      expect(resonantEn.plainLanguageSummary.toLowerCase(), contains('resonance'));
+
+      // Verify Korean output when language is switched to KO
+      AppL10n.setLang(AppLang.ko);
+      final resonantKo = ModalVibrationAnalyzer.analyze(
+        config: cfg,
+        plateResult: plate,
+        equipmentOperatingRpm: resonantRpm,
+      );
+      expect(resonantKo.plainLanguageSummary, contains('공진'));
     });
 
     test('All-Combo Envelope (LC1..LC7), Moving Load Path & Object Clearance checks work accurately', () {

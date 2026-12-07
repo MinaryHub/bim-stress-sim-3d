@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../engine/app_l10n.dart';
 import 'object_placement_models.dart';
 import 'phase3_models.dart';
 export 'object_placement_models.dart';
@@ -8,41 +9,49 @@ export 'phase4_models.dart';
 
 /// Structural system type aligned with KDS 41.
 enum StructuralSystem {
-  rc('RC (철근콘크리트조)'),
-  steel('Steel (철골조)'),
-  src('SRC (철골철근콘크리트조)');
+  rc('RC (Reinforced Concrete)', 'RC (철근콘크리트조)'),
+  steel('Steel (Structural Steel)', 'Steel (철골조)'),
+  src('SRC (Composite Steel-RC)', 'SRC (철골철근콘크리트조)');
 
-  final String label;
-  const StructuralSystem(this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const StructuralSystem(this._en, this._ko);
 }
 
 /// Base support boundary condition.
 enum SupportType {
-  fixed('고정단 (Fixed)'),
-  pinned('힌지단 (Pinned)');
+  fixed('Fixed Support', '고정단 (Fixed)'),
+  pinned('Pinned Support', '힌지단 (Pinned)');
 
-  final String label;
-  const SupportType(this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const SupportType(this._en, this._ko);
 }
 
 /// KDS 41 12 00 occupancy live load presets.
 enum OccupancyType {
-  residential('주거시설 (공동주택)', 2.0),
-  office('업무시설 (사무실)', 2.5),
-  retail('판매·상업시설', 4.0),
-  serverRoom('전산실·데이터센터', 5.0),
-  storage('경량 창고·서고', 6.0),
-  mechanical('기계실·공조실', 7.5);
+  residential('Residential (Apartment)', '주거시설 (공동주택)', 2.0),
+  office('Office Building', '업무시설 (사무실)', 2.5),
+  retail('Retail / Commercial', '판매·상업시설', 4.0),
+  serverRoom('Data Center / Server Room', '전산실·데이터센터', 5.0),
+  storage('Light Storage / Archive', '경량 창고·서고', 6.0),
+  mechanical('Mechanical / HVAC Room', '기계실·공조실', 7.5);
 
-  final String label;
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
   final double defaultLiveLoadKNm2;
-  const OccupancyType(this.label, this.defaultLiveLoadKNm2);
+  const OccupancyType(this._en, this._ko, this.defaultLiveLoadKNm2);
 }
 
 /// KDS 41 gravity & lateral (Seismic/Wind) load combinations.
 enum LoadCombinationType {
   service(
+    'LC1: 1.0D + 1.0L (Service)',
     'LC1: 1.0D + 1.0L (사용성)',
+    'Serviceability, allowable stress & long-term deflection check',
     'KDS 41 사용성·허용응력·장기처짐 검토',
     1.0,
     1.0,
@@ -50,7 +59,9 @@ enum LoadCombinationType {
     false,
   ),
   ulsDead(
+    'LC2: 1.4D (Dead ULS)',
     'LC2: 1.4D (고정하중 극한)',
+    'Strength design governed by self-weight & finishes',
     'KDS 41 강도설계 (자중·마감 지배)',
     1.4,
     0.0,
@@ -58,7 +69,9 @@ enum LoadCombinationType {
     true,
   ),
   ulsGravity(
+    'LC3: 1.2D + 1.6L (Gravity ULS)',
     'LC3: 1.2D + 1.6L (중력 극한)',
+    'Standard ultimate gravity load combination',
     'KDS 41 강도설계 (표준 내부하중 극한)',
     1.2,
     1.6,
@@ -66,7 +79,9 @@ enum LoadCombinationType {
     true,
   ),
   patternLive(
+    'LC4: 1.2D + 1.6L (Checkerboard)',
     'LC4: 1.2D + 1.6L (체커보드)',
+    'Pattern live load arrangement for peak bending moment',
     'KDS 41 활하중 패턴 배치 (최대 휨응력)',
     1.2,
     1.6,
@@ -74,7 +89,9 @@ enum LoadCombinationType {
     true,
   ),
   ulsSeismicX(
+    'LC5: 1.2D + 1.0L + 1.0Ex (Seismic X)',
     'LC5: 1.2D + 1.0L + 1.0Ex (지진 X)',
+    'Equivalent lateral seismic load (X) + P-Delta',
     'KDS 41 17 00 등가정적 지진하중(X) + P-Delta',
     1.2,
     1.0,
@@ -83,7 +100,9 @@ enum LoadCombinationType {
     seismicXFactor: 1.0,
   ),
   ulsSeismicY(
+    'LC6: 1.2D + 1.0L + 1.0Ey (Seismic Y)',
     'LC6: 1.2D + 1.0L + 1.0Ey (지진 Y)',
+    'Equivalent lateral seismic load (Y) + P-Delta',
     'KDS 41 17 00 등가정적 지진하중(Y) + P-Delta',
     1.2,
     1.0,
@@ -92,7 +111,9 @@ enum LoadCombinationType {
     seismicYFactor: 1.0,
   ),
   ulsWindX(
+    'LC7: 1.2D + 1.0L + 1.0Wx (Wind X)',
     'LC7: 1.2D + 1.0L + 1.0Wx (풍하중 X)',
+    'Design wind load (X) + inter-story drift check',
     'KDS 41 12 00 설계풍하중(X) + 층간변위 검토',
     1.2,
     1.0,
@@ -101,8 +122,12 @@ enum LoadCombinationType {
     windXFactor: 1.0,
   );
 
-  final String label;
-  final String description;
+  final String _labelEn;
+  final String _labelKo;
+  final String _descEn;
+  final String _descKo;
+  String get label => tr(_labelEn, _labelKo);
+  String get description => tr(_descEn, _descKo);
   final double deadFactor;
   final double liveFactor;
   final bool checkerboardLive;
@@ -115,8 +140,10 @@ enum LoadCombinationType {
       seismicXFactor != 0 || seismicYFactor != 0 || windXFactor != 0;
 
   const LoadCombinationType(
-    this.label,
-    this.description,
+    this._labelEn,
+    this._labelKo,
+    this._descEn,
+    this._descKo,
     this.deadFactor,
     this.liveFactor,
     this.checkerboardLive,
@@ -129,17 +156,19 @@ enum LoadCombinationType {
 
 /// Metric / diagram rendered on the 3D structural viewport.
 enum VisualizationMetric {
-  codeCheckRatio('KDS 41 설계검토비 (Code Ratio)', ''),
-  stressRatio('탄성 응력비 (Stress Ratio)', ''),
-  combinedStress('조합응력 (σ_comb)', 'MPa'),
-  vonMises('von Mises 응력', 'MPa'),
-  deflection('처짐 (δ_max)', 'mm'),
-  bmd('휨모멘트도 (BMD 3D)', 'kN·m'),
-  sfd('전단력도 (SFD 3D)', 'kN');
+  codeCheckRatio('KDS 41 Code Ratio', 'KDS 41 설계검토비 (Code Ratio)', ''),
+  stressRatio('Elastic Stress Ratio', '탄성 응력비 (Stress Ratio)', ''),
+  combinedStress('Combined Stress (σ_comb)', '조합응력 (σ_comb)', 'MPa'),
+  vonMises('von Mises Stress', 'von Mises 응력', 'MPa'),
+  deflection('Deflection (δ_max)', '처짐 (δ_max)', 'mm'),
+  bmd('Bending Moment (BMD 3D)', '휨모멘트도 (BMD 3D)', 'kN·m'),
+  sfd('Shear Force (SFD 3D)', '전단력도 (SFD 3D)', 'kN');
 
-  final String label;
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
   final String unit;
-  const VisualizationMetric(this.label, this.unit);
+  const VisualizationMetric(this._en, this._ko, this.unit);
 
   bool get isDiagramMode =>
       this == VisualizationMetric.bmd || this == VisualizationMetric.sfd;
@@ -148,7 +177,9 @@ enum VisualizationMetric {
 /// Structural material specification (KS / KDS 41 database).
 class MaterialSpec {
   final String code;
-  final String name;
+  final String nameEn;
+  final String nameKo;
+  String get name => tr(nameEn, nameKo);
   final bool isSteel;
   final double elasticModulusMPa; // E (MPa)
   final double poissonRatio; // nu
@@ -157,7 +188,8 @@ class MaterialSpec {
 
   const MaterialSpec({
     required this.code,
-    required this.name,
+    required this.nameEn,
+    required this.nameKo,
     required this.isSteel,
     required this.elasticModulusMPa,
     required this.poissonRatio,
@@ -195,7 +227,8 @@ class MaterialSpec {
   static const List<MaterialSpec> catalog = [
     MaterialSpec(
       code: 'CONC-C24',
-      name: '콘크리트 C24 (fck=24 MPa)',
+      nameEn: 'Concrete C24 (fck=24 MPa)',
+      nameKo: '콘크리트 C24 (fck=24 MPa)',
       isSteel: false,
       elasticModulusMPa: 25800,
       poissonRatio: 0.20,
@@ -204,7 +237,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'CONC-C27',
-      name: '콘크리트 C27 (fck=27 MPa)',
+      nameEn: 'Concrete C27 (fck=27 MPa)',
+      nameKo: '콘크리트 C27 (fck=27 MPa)',
       isSteel: false,
       elasticModulusMPa: 26700,
       poissonRatio: 0.20,
@@ -213,7 +247,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'CONC-C30',
-      name: '콘크리트 C30 (fck=30 MPa)',
+      nameEn: 'Concrete C30 (fck=30 MPa)',
+      nameKo: '콘크리트 C30 (fck=30 MPa)',
       isSteel: false,
       elasticModulusMPa: 27600,
       poissonRatio: 0.20,
@@ -222,7 +257,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'CONC-C35',
-      name: '콘크리트 C35 (fck=35 MPa)',
+      nameEn: 'Concrete C35 (fck=35 MPa)',
+      nameKo: '콘크리트 C35 (fck=35 MPa)',
       isSteel: false,
       elasticModulusMPa: 29000,
       poissonRatio: 0.20,
@@ -231,7 +267,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'SS275',
-      name: '구조용 강재 SS275 (Fy=275 MPa)',
+      nameEn: 'Structural Steel SS275 (Fy=275 MPa)',
+      nameKo: '구조용 강재 SS275 (Fy=275 MPa)',
       isSteel: true,
       elasticModulusMPa: 205000,
       poissonRatio: 0.30,
@@ -240,7 +277,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'SM355',
-      name: '용접구조용 강재 SM355 (Fy=355 MPa)',
+      nameEn: 'Welded Steel SM355 (Fy=355 MPa)',
+      nameKo: '용접구조용 강재 SM355 (Fy=355 MPa)',
       isSteel: true,
       elasticModulusMPa: 205000,
       poissonRatio: 0.30,
@@ -249,7 +287,8 @@ class MaterialSpec {
     ),
     MaterialSpec(
       code: 'SM460',
-      name: '고강도 강재 SM460 (Fy=460 MPa)',
+      nameEn: 'High-Strength Steel SM460 (Fy=460 MPa)',
+      nameKo: '고강도 강재 SM460 (Fy=460 MPa)',
       isSteel: true,
       elasticModulusMPa: 205000,
       poissonRatio: 0.30,
@@ -267,7 +306,9 @@ enum SectionShape { rect, hBeam }
 /// Cross-section profile specification (KS standard sizes).
 class SectionSpec {
   final String code;
-  final String label;
+  final String labelEn;
+  final String labelKo;
+  String get label => tr(labelEn, labelKo);
   final SectionShape shape;
   final double widthMm;
   final double heightMm;
@@ -276,7 +317,8 @@ class SectionSpec {
 
   const SectionSpec({
     required this.code,
-    required this.label,
+    required this.labelEn,
+    required this.labelKo,
     required this.shape,
     required this.widthMm,
     required this.heightMm,
@@ -369,42 +411,48 @@ class SectionSpec {
   static const List<SectionSpec> columnCatalog = [
     SectionSpec(
       code: 'C-450x450',
-      label: 'RC 기둥 450×450',
+      labelEn: 'RC Column 450×450',
+      labelKo: 'RC 기둥 450×450',
       shape: SectionShape.rect,
       widthMm: 450,
       heightMm: 450,
     ),
     SectionSpec(
       code: 'C-500x500',
-      label: 'RC 기둥 500×500',
+      labelEn: 'RC Column 500×500',
+      labelKo: 'RC 기둥 500×500',
       shape: SectionShape.rect,
       widthMm: 500,
       heightMm: 500,
     ),
     SectionSpec(
       code: 'C-600x600',
-      label: 'RC 기둥 600×600',
+      labelEn: 'RC Column 600×600',
+      labelKo: 'RC 기둥 600×600',
       shape: SectionShape.rect,
       widthMm: 600,
       heightMm: 600,
     ),
     SectionSpec(
       code: 'C-700x700',
-      label: 'RC 기둥 700×700',
+      labelEn: 'RC Column 700×700',
+      labelKo: 'RC 기둥 700×700',
       shape: SectionShape.rect,
       widthMm: 700,
       heightMm: 700,
     ),
     SectionSpec(
       code: 'C-800x800',
-      label: 'RC 기둥 800×800',
+      labelEn: 'RC Column 800×800',
+      labelKo: 'RC 기둥 800×800',
       shape: SectionShape.rect,
       widthMm: 800,
       heightMm: 800,
     ),
     SectionSpec(
       code: 'H-300x300x10x15',
-      label: 'H-300×300×10×15 (철골기둥)',
+      labelEn: 'H-300×300×10×15 (Steel Col)',
+      labelKo: 'H-300×300×10×15 (철골기둥)',
       shape: SectionShape.hBeam,
       widthMm: 300,
       heightMm: 300,
@@ -413,7 +461,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-350x350x12x19',
-      label: 'H-350×350×12×19 (철골기둥)',
+      labelEn: 'H-350×350×12×19 (Steel Col)',
+      labelKo: 'H-350×350×12×19 (철골기둥)',
       shape: SectionShape.hBeam,
       widthMm: 350,
       heightMm: 350,
@@ -422,7 +471,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-400x400x13x21',
-      label: 'H-400×400×13×21 (철골기둥)',
+      labelEn: 'H-400×400×13×21 (Steel Col)',
+      labelKo: 'H-400×400×13×21 (철골기둥)',
       shape: SectionShape.hBeam,
       widthMm: 400,
       heightMm: 400,
@@ -431,7 +481,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-428x407x20x35',
-      label: 'H-428×407×20×35 (중량기둥)',
+      labelEn: 'H-428×407×20×35 (Heavy Col)',
+      labelKo: 'H-428×407×20×35 (중량기둥)',
       shape: SectionShape.hBeam,
       widthMm: 407,
       heightMm: 428,
@@ -443,42 +494,48 @@ class SectionSpec {
   static const List<SectionSpec> beamCatalog = [
     SectionSpec(
       code: 'G-350x550',
-      label: 'RC 보 350×550',
+      labelEn: 'RC Beam 350×550',
+      labelKo: 'RC 보 350×550',
       shape: SectionShape.rect,
       widthMm: 350,
       heightMm: 550,
     ),
     SectionSpec(
       code: 'G-400x600',
-      label: 'RC 보 400×600',
+      labelEn: 'RC Beam 400×600',
+      labelKo: 'RC 보 400×600',
       shape: SectionShape.rect,
       widthMm: 400,
       heightMm: 600,
     ),
     SectionSpec(
       code: 'G-400x650',
-      label: 'RC 보 400×650',
+      labelEn: 'RC Beam 400×650',
+      labelKo: 'RC 보 400×650',
       shape: SectionShape.rect,
       widthMm: 400,
       heightMm: 650,
     ),
     SectionSpec(
       code: 'G-450x750',
-      label: 'RC 보 450×750',
+      labelEn: 'RC Beam 450×750',
+      labelKo: 'RC 보 450×750',
       shape: SectionShape.rect,
       widthMm: 450,
       heightMm: 750,
     ),
     SectionSpec(
       code: 'G-500x850',
-      label: 'RC 보 500×850',
+      labelEn: 'RC Beam 500×850',
+      labelKo: 'RC 보 500×850',
       shape: SectionShape.rect,
       widthMm: 500,
       heightMm: 850,
     ),
     SectionSpec(
       code: 'H-400x200x8x13',
-      label: 'H-400×200×8×13 (철골보)',
+      labelEn: 'H-400×200×8×13 (Steel Beam)',
+      labelKo: 'H-400×200×8×13 (철골보)',
       shape: SectionShape.hBeam,
       widthMm: 200,
       heightMm: 400,
@@ -487,7 +544,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-500x200x10x16',
-      label: 'H-500×200×10×16 (철골보)',
+      labelEn: 'H-500×200×10×16 (Steel Beam)',
+      labelKo: 'H-500×200×10×16 (철골보)',
       shape: SectionShape.hBeam,
       widthMm: 200,
       heightMm: 500,
@@ -496,7 +554,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-600x200x11x17',
-      label: 'H-600×200×11×17 (철골보)',
+      labelEn: 'H-600×200×11×17 (Steel Beam)',
+      labelKo: 'H-600×200×11×17 (철골보)',
       shape: SectionShape.hBeam,
       widthMm: 200,
       heightMm: 600,
@@ -505,7 +564,8 @@ class SectionSpec {
     ),
     SectionSpec(
       code: 'H-700x300x13x24',
-      label: 'H-700×300×13×24 (대스팬 보)',
+      labelEn: 'H-700×300×13×24 (Long-Span Beam)',
+      labelKo: 'H-700×300×13×24 (대스팬 보)',
       shape: SectionShape.hBeam,
       widthMm: 300,
       heightMm: 700,
@@ -1154,11 +1214,11 @@ class BuildingPresets {
       ];
 
   static BuildingConfig get rcOffice5F => BuildingConfig(
-        name: '표준 5층 RC 업무시설 (코어벽)',
+        name: tr('Standard 5F RC Office (Core Wall)', '표준 5층 RC 업무시설 (코어벽)'),
         system: StructuralSystem.rc,
         spansX: const [6.8, 8.4, 6.8],
         spansY: const [7.2, 7.2],
-        storyHeights: const [5.1, 3.9, 3.9, 3.9, 3.9], // 1F 로비 고층고
+        storyHeights: const [5.1, 3.9, 3.9, 3.9, 3.9], // 1F high lobby
         slabThicknessMm: 180,
         material: MaterialSpec.byCode('CONC-C27'),
         columnSection: SectionSpec.columnByCode('C-600x600'),
@@ -1170,10 +1230,10 @@ class BuildingPresets {
         liveLoadKNm2: 2.5,
         includeSelfWeight: true,
         loadCombination: LoadCombinationType.ulsGravity,
-        pointLoads: const [
+        pointLoads: [
           PointLoadSpec(
             id: 'PL-1',
-            label: '3층 서버랙 집중하중',
+            label: tr('3F Server Rack Point Load', '3층 서버랙 집중하중'),
             floor: 3,
             xM: 11.0,
             yM: 3.6,
@@ -1182,7 +1242,7 @@ class BuildingPresets {
           ),
           PointLoadSpec(
             id: 'PL-2',
-            label: '옥상 냉각탑 장비',
+            label: tr('Roof Cooling Tower', '옥상 냉각탑 장비'),
             floor: 5,
             xM: 11.0,
             yM: 10.8,
@@ -1190,10 +1250,10 @@ class BuildingPresets {
             isLiveLoad: false,
           ),
         ],
-        lineLoads: const [
+        lineLoads: [
           LineLoadSpec(
             id: 'LL-1',
-            label: '2층 방화구획 조적벽',
+            label: tr('2F Masonry Fire Partition', '2층 방화구획 조적벽'),
             floor: 2,
             x1M: 6.8,
             y1M: 0.0,
@@ -1203,10 +1263,10 @@ class BuildingPresets {
             isLiveLoad: false,
           ),
         ],
-        patchLoads: const [
+        patchLoads: [
           PatchLoadSpec(
             id: 'PA-1',
-            label: '3층 전산실 구역 할증',
+            label: tr('3F Server Zone Surcharge', '3층 전산실 구역 할증'),
             floor: 3,
             bayX: 1,
             bayY: 0,
@@ -1214,10 +1274,10 @@ class BuildingPresets {
             isLiveLoad: true,
           ),
         ],
-        shearWalls: const [
+        shearWalls: [
           ShearWallSpec(
             id: 'SW-1',
-            label: '코어 E/V 전단벽 (X)',
+            label: tr('Core E/V Shear Wall (X)', '코어 E/V 전단벽 (X)'),
             axis: WallAxis.alongX,
             gridLineIndex: 1,
             bayIndex: 1,
@@ -1226,20 +1286,20 @@ class BuildingPresets {
             thicknessMm: 300,
           ),
         ],
-        rfiPins: const [
+        rfiPins: [
           RfiPinSpec(
             id: 'RFI-01',
-            title: '3F 전산실 장비 패드 보강 확인',
+            title: tr('Check 3F Server Equipment Pad', '3F 전산실 장비 패드 보강 확인'),
             floor: 3,
             xM: 11.0,
             yM: 3.6,
-            author: '구조담당',
+            author: tr('Structural Eng.', '구조담당'),
           ),
         ],
       );
 
   static BuildingConfig get steelCommercial4F => BuildingConfig(
-        name: '4층 철골(H형강) 상업·오피스',
+        name: tr('4F Steel (H-Beam) Commercial Office', '4층 철골(H형강) 상업·오피스'),
         system: StructuralSystem.steel,
         spansX: const [8.4, 8.4, 8.4],
         spansY: const [7.2, 6.0, 7.2],
@@ -1255,10 +1315,10 @@ class BuildingPresets {
         liveLoadKNm2: 4.0,
         includeSelfWeight: true,
         loadCombination: LoadCombinationType.ulsGravity,
-        pointLoads: const [
+        pointLoads: [
           PointLoadSpec(
             id: 'PL-3',
-            label: '2층 공조기(AHU)',
+            label: tr('2F AHU Unit', '2층 공조기(AHU)'),
             floor: 2,
             xM: 12.6,
             yM: 10.2,
@@ -1273,7 +1333,7 @@ class BuildingPresets {
       );
 
   static BuildingConfig get rcApartment6F => BuildingConfig(
-        name: '6층 RC 공동주택 (주거)',
+        name: tr('6F RC Residential Apartment', '6층 RC 공동주택 (주거)'),
         system: StructuralSystem.rc,
         spansX: const [6.0, 6.0, 6.0, 6.0],
         spansY: const [6.0, 6.0],
@@ -1293,7 +1353,7 @@ class BuildingPresets {
       );
 
   static BuildingConfig get steelDataCenter3F => BuildingConfig(
-        name: '3층 대공간 철골 데이터센터',
+        name: tr('3F Long-Span Steel Data Center', '3층 대공간 철골 데이터센터'),
         system: StructuralSystem.steel,
         spansX: const [9.0, 10.2, 9.0],
         spansY: const [8.4, 8.4],
@@ -1309,10 +1369,10 @@ class BuildingPresets {
         liveLoadKNm2: 7.5,
         includeSelfWeight: true,
         loadCombination: LoadCombinationType.ulsGravity,
-        pointLoads: const [
+        pointLoads: [
           PointLoadSpec(
             id: 'PL-4',
-            label: '2층 UPS 배터리 뱅크',
+            label: tr('2F UPS Battery Bank', '2층 UPS 배터리 뱅크'),
             floor: 2,
             xM: 14.1,
             yM: 4.2,
@@ -1321,7 +1381,7 @@ class BuildingPresets {
           ),
           PointLoadSpec(
             id: 'PL-5',
-            label: '3층 대형 Chiller',
+            label: tr('3F Heavy Chiller', '3층 대형 Chiller'),
             floor: 3,
             xM: 14.1,
             yM: 12.6,
@@ -1333,12 +1393,14 @@ class BuildingPresets {
 }
 
 enum MemberRole {
-  column('기둥 (Column)'),
-  beamX('X-거더 (Beam-X)'),
-  beamY('Y-보 (Beam-Y)');
+  column('Column', '기둥 (Column)'),
+  beamX('Girder-X', 'X-거더 (Beam-X)'),
+  beamY('Beam-Y', 'Y-보 (Beam-Y)');
 
-  final String label;
-  const MemberRole(this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const MemberRole(this._en, this._ko);
 }
 
 /// KDS 41 20 00 (RC) / KDS 41 30 00 (Steel) detailed member design code check result.

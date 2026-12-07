@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'app_l10n.dart';
+
 /// Engineering CAE stress contour colormap (Blue -> Cyan -> Green -> Yellow -> Orange -> Red).
 class StressColormap {
   static const List<Color> stops = [
@@ -35,8 +37,8 @@ class StressColormap {
   }
 
   static String statusLabel(double ratio) {
-    if (ratio > 1.0) return 'NG (응력 초과)';
-    if (ratio > 0.80) return '주의 (80% 초과)';
-    return 'OK (안전)';
+    if (ratio > 1.0) return tr('NG (Overstressed)', 'NG (응력 초과)');
+    if (ratio > 0.80) return tr('Caution (>80%)', '주의 (80% 초과)');
+    return tr('OK (Safe)', 'OK (안전)');
   }
 }

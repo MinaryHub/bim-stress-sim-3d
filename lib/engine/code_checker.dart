@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
 
 /// KDS 41 20 00 (RC) and KDS 41 30 00 (Steel) Member Design Code Checker.
 class Kds41CodeChecker {
@@ -112,17 +113,22 @@ class Kds41CodeChecker {
 
     String mode;
     if (rV >= pmm && rV >= rM) {
-      mode = '전단강도 (Web Shear)';
+      mode = tr('Web Shear (φVn)', '전단강도 (Web Shear)');
     } else if (role == MemberRole.column) {
       mode = rP >= 0.20
-          ? 'H1-1a PMM 조합 (KL/r=${klr.toStringAsFixed(0)})'
-          : 'H1-1b PMM 조합';
+          ? tr(
+              'H1-1a PMM Interaction (KL/r=${klr.toStringAsFixed(0)})',
+              'H1-1a PMM 조합 (KL/r=${klr.toStringAsFixed(0)})',
+            )
+          : tr('H1-1b PMM Interaction', 'H1-1b PMM 조합');
     } else {
-      mode = ltbGoverned ? '휨강도 (LTB 좌굴 반영)' : '소성휨강도 (φMp)';
+      mode = ltbGoverned
+          ? tr('Flexure (LTB Buckling)', '휨강도 (LTB 좌굴 반영)')
+          : tr('Plastic Flexure (φMp)', '소성휨강도 (φMp)');
     }
 
     return CodeCheckDetail(
-      codeStandard: 'KDS 41 30 00 (강구조)',
+      codeStandard: tr('KDS 41 30 00 (Steel)', 'KDS 41 30 00 (강구조)'),
       governingMode: mode,
       axialCapacityKN: phiPnKN,
       momentCapacityKNm: phiMnY,
@@ -204,8 +210,13 @@ class Kds41CodeChecker {
       final rV = vuKN / math.max(phiVnKN, 1.0);
 
       final mode = rV > pmm
-          ? '기둥 전단강도 (φVn)'
-          : (rP > rM ? 'P-M 축압축 지배 (ρ=${(rhoCol * 100).toStringAsFixed(1)}%)' : 'P-M 휨압축 상관도');
+          ? tr('Column Shear (φVn)', '기둥 전단강도 (φVn)')
+          : (rP > rM
+              ? tr(
+                  'P-M Axial Compression (ρ=${(rhoCol * 100).toStringAsFixed(1)}%)',
+                  'P-M 축압축 지배 (ρ=${(rhoCol * 100).toStringAsFixed(1)}%)',
+                )
+              : tr('P-M Flexure-Compression Interaction', 'P-M 휨압축 상관도'));
 
       return CodeCheckDetail(
         codeStandard: 'KDS 41 20 00 (RC)',
@@ -253,8 +264,11 @@ class Kds41CodeChecker {
       final longTermDeflMm = (elasticDeflMm / ieOverIg) * 1.55;
 
       final mode = rV > pmm
-          ? 'RC 전단강도 (φ(Vc+Vs))'
-          : 'RC 휨강도 (SD400 ρ=${(rhoBeam * 100).toStringAsFixed(1)}%)';
+          ? tr('RC Shear (φ(Vc+Vs))', 'RC 전단강도 (φ(Vc+Vs))')
+          : tr(
+              'RC Flexure (SD400 ρ=${(rhoBeam * 100).toStringAsFixed(1)}%)',
+              'RC 휨강도 (SD400 ρ=${(rhoBeam * 100).toStringAsFixed(1)}%)',
+            );
 
       return CodeCheckDetail(
         codeStandard: 'KDS 41 20 00 (RC)',

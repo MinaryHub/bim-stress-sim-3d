@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/auto_updater.dart';
 import '../engine/envelope_and_path_analyzer.dart';
 import '../engine/fem_solver.dart';
@@ -41,7 +42,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   Viewport3DOptions _viewOptions = const Viewport3DOptions();
   int? _selectedMemberId;
   int _mobileTab = 0;
-  int _leftPanelMode = 0; // 0: 사물·도면 배치, 1: 상세 구조설정
+  int _leftPanelMode = 0; // 0: Objects & Plan, 1: Structure Config
   bool _mobileImmersive3D = false;
   Uint8List? _blueprintImageBytes;
   String? _blueprintFileName;
@@ -76,6 +77,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   @override
   void initState() {
     super.initState();
+    AppL10n.notifier.addListener(_onLanguageChanged);
     _config = BuildingPresets.rcOffice5F;
     _result = StructuralFemSolver.solve(_config);
     _resultNotifier = ValueNotifier<SimulationResult>(_result);
@@ -84,7 +86,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       ProjectRevisionManager.createRevision(
         existing: _revisions,
         result: _result,
-        note: '초기 기준 모델 생성 (RC 5F 코어벽)',
+        note: tr('Initial baseline model (RC 5F Core Wall)', '초기 기준 모델 생성 (RC 5F 코어벽)'),
         status: Iso19650Status.wip,
       ),
     );
@@ -94,8 +96,19 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     }
   }
 
+  void _onLanguageChanged() {
+    if (!mounted) return;
+    setState(() {
+      _result = StructuralFemSolver.solve(_config);
+      _resultNotifier.value = _result;
+      _recomputeCommercialAnalytics(_config, _result);
+    });
+    _persistWorkspaceQuietly();
+  }
+
   @override
   void dispose() {
+    AppL10n.notifier.removeListener(_onLanguageChanged);
     _resultNotifier.dispose();
     super.dispose();
   }
@@ -143,6 +156,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final saved = await ProjectWorkspaceStore.loadWorkspace();
     if (!mounted || saved == null) return;
     try {
+      final savedLang = saved['lang'] as String?;
+      if (savedLang != null) {
+        AppL10n.setLang(AppLang.fromCode(savedLang));
+      }
       final cfgMap = saved['config'];
       if (cfgMap is Map<String, dynamic>) {
         final restoredCfg = BuildingConfig.fromJson(cfgMap);
@@ -179,6 +196,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     ProjectWorkspaceStore.saveWorkspace({
       'version': AppVersionInfo.currentVersion,
       'savedAt': DateTime.now().toIso8601String(),
+      'lang': AppL10n.lang.name,
       'config': _config.toJson(),
       'openings': _slabOpenings.map((o) => o.toJson()).toList(),
       'easyExplainMode': _easyExplainMode,
@@ -260,7 +278,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     _updateConfig(_config.copyWith(rfiPins: [..._config.rfiPins, pin]));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('3D RFI 핀 등록됨: ${pin.title} (${pin.floor}F)'),
+        content: Text(
+          tr(
+            '3D RFI pin added: ${pin.title} (${pin.floor}F)',
+            '3D RFI 핀 등록됨: ${pin.title} (${pin.floor}F)',
+          ),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -364,7 +387,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      '비전문가 쉬운 구조 해석 (${AppVersionInfo.displayVersion})',
+                      tr(
+                        'Plain-Language Structural Guide (${AppVersionInfo.displayVersion})',
+                        '비전문가 쉬운 구조 해석 (${AppVersionInfo.displayVersion})',
+                      ),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
@@ -447,13 +473,20 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
   void _captureBaseline() {
     setState(() {
-      _baseline =
-          BaselineSnapshot.fromResult('기준안 (${_config.name})', _result);
+      _baseline = BaselineSnapshot.fromResult(
+        tr('Baseline (${_config.name})', '기준안 (${_config.name})'),
+        _result,
+      );
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('현재 모델이 보강 전 기준안(Baseline)으로 저장되었습니다.'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(
+          tr(
+            'Current model saved as pre-retrofit Baseline.',
+            '현재 모델이 보강 전 기준안(Baseline)으로 저장되었습니다.',
+          ),
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -468,7 +501,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     setState(() => _revisions.add(rev));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('리비전 ${rev.revisionCode} (${rev.status.code})가 저장되었습니다.'),
+        content: Text(
+          tr(
+            'Saved Revision ${rev.revisionCode} (${rev.status.code}).',
+            '리비전 ${rev.revisionCode} (${rev.status.code})가 저장되었습니다.',
+          ),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -494,7 +532,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     _updateConfig(restored);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('리비전 ${rev.revisionCode} (${rev.note})로 복원했습니다.'),
+        content: Text(
+          tr(
+            'Restored Revision ${rev.revisionCode} (${rev.note}).',
+            '리비전 ${rev.revisionCode} (${rev.note})로 복원했습니다.',
+          ),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -571,8 +614,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         SnackBar(
           content: Text(
             savedPath != null
-                ? 'A4 정식 PDF 구조검토서 발급 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB): $savedPath'
-                : 'PDF 생성 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB · 웹에서는 데스크톱/모바일 앱에서 저장)',
+                ? tr(
+                    'A4 PDF Structural Report saved (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB): $savedPath',
+                    'A4 정식 PDF 구조검토서 발급 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB): $savedPath',
+                  )
+                : tr(
+                    'PDF generated (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB • file save available on Desktop/Mobile app)',
+                    'PDF 생성 완료 (${(pdfBytes.length / 1024).toStringAsFixed(1)} KB · 웹에서는 데스크톱/모바일 앱에서 저장)',
+                  ),
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -601,9 +650,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         .toList();
     _updateConfig(_config.copyWith(placedObjects: updated));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('장비를 가장 가까운 기둥 옆 안전 위치로 이동했습니다.'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(
+          tr(
+            'Moved equipment to the safest spot next to the nearest column.',
+            '장비를 가장 가까운 기둥 옆 안전 위치로 이동했습니다.',
+          ),
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -623,9 +677,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         .toList();
     _updateConfig(_config.copyWith(placedObjects: updated));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('장비 하부에 +60cm 하중분산 강판을 적용해 바닥 뚫림 위험을 낮췄습니다.'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(
+          tr(
+            'Applied +60 cm steel spreader plate underneath to reduce punching shear.',
+            '장비 하부에 +60cm 하중분산 강판을 적용해 바닥 뚫림 위험을 낮췄습니다.',
+          ),
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -645,13 +704,21 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       config: _config,
       object: obj,
       waypoints: [
-        const PathWaypoint(xM: 1.0, yM: 1.0, label: '화물 반입구'),
+        PathWaypoint(
+          xM: 1.0,
+          yM: 1.0,
+          label: tr('Loading Dock', '화물 반입구'),
+        ),
         PathWaypoint(
           xM: (obj.xM * 0.5 + 0.5).clamp(0.8, _config.totalWidthX - 0.8),
           yM: (obj.yM * 0.5 + 0.5).clamp(0.8, _config.totalDepthY - 0.8),
-          label: '중간 이동구간',
+          label: tr('Mid-Span Transit', '중간 이동구간'),
         ),
-        PathWaypoint(xM: obj.xM, yM: obj.yM, label: '최종 설치 위치'),
+        PathWaypoint(
+          xM: obj.xM,
+          yM: obj.yM,
+          label: tr('Final Install Spot', '최종 설치 위치'),
+        ),
       ],
       openings: _slabOpenings,
       sampleSteps: 8,
@@ -813,7 +880,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           floatingActionButton: (isMobile && _mobileTab == 0 && !hideChrome)
               ? FloatingActionButton(
                   heroTag: 'mobileQuickFieldFab',
-                  tooltip: '현장 빠른 작업',
+                  tooltip: tr('Quick Field Actions', '현장 빠른 작업'),
                   backgroundColor: const Color(0xFF0EA5E9),
                   foregroundColor: Colors.white,
                   elevation: 4,
@@ -854,10 +921,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         });
       },
       destinations: [
-        const NavigationDestination(
-          icon: Icon(Icons.view_in_ar_outlined),
-          selectedIcon: Icon(Icons.view_in_ar_rounded),
-          label: '3D 해석뷰',
+        NavigationDestination(
+          icon: const Icon(Icons.view_in_ar_outlined),
+          selectedIcon: const Icon(Icons.view_in_ar_rounded),
+          label: tr('3D View', '3D 해석뷰'),
         ),
         NavigationDestination(
           icon: Badge(
@@ -872,7 +939,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             label: Text('$placedObjectsCount'),
             child: const Icon(Icons.inventory_2_rounded),
           ),
-          label: '사물·도면',
+          label: tr('Objects', '사물·도면'),
         ),
         NavigationDestination(
           icon: Badge(
@@ -887,7 +954,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             label: Text('$pointLoadsCount'),
             child: const Icon(Icons.tune_rounded),
           ),
-          label: '건물·하중',
+          label: tr('Model', '건물·하중'),
         ),
         NavigationDestination(
           icon: Badge(
@@ -912,10 +979,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           ),
           label: 'KDS·QA',
         ),
-        const NavigationDestination(
-          icon: Icon(Icons.file_download_outlined),
-          selectedIcon: Icon(Icons.file_download_rounded),
-          label: '내보내기',
+        NavigationDestination(
+          icon: const Icon(Icons.file_download_outlined),
+          selectedIcon: const Icon(Icons.file_download_rounded),
+          label: tr('Export', '내보내기'),
         ),
       ],
       ),
@@ -1047,11 +1114,55 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         ],
       ),
       actions: [
+        // 1-Tap Language Switcher (English default <-> Korean)
+        Padding(
+          padding: EdgeInsets.only(right: isMobile ? 2 : 6),
+          child: Tooltip(
+            message: tr(
+              'Switch Language (English / 한국어)',
+              '언어 전환 (English / 한국어)',
+            ),
+            child: OutlinedButton.icon(
+              key: const Key('languageToggleButton'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 6 : 8,
+                  vertical: 5,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: const Color(0xFF1E293B).withValues(alpha: 0.7),
+                side: const BorderSide(color: Color(0xFF38BDF8), width: 0.9),
+                foregroundColor: const Color(0xFFBAE6FD),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                AppL10n.toggle();
+              },
+              icon: const Icon(Icons.translate_rounded, size: 13),
+              label: Text(
+                isMobile
+                    ? (AppL10n.isEn ? 'EN' : '한')
+                    : (AppL10n.isEn ? 'EN / 한' : '한국어 / EN'),
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
         if (isDesktop)
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Tooltip(
-              message: '단위계 전환 (SI / 공학 tonf / US kip)',
+              message: tr(
+                'Switch Unit System (SI / Metric tonf / US kip)',
+                '단위계 전환 (SI / 공학 tonf / US kip)',
+              ),
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
@@ -1110,16 +1221,21 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               },
               icon: const Icon(Icons.lightbulb_outline_rounded, size: 13.5),
               label: Text(
-                _easyExplainMode ? '쉬운 설명 ON' : '쉬운 설명',
+                _easyExplainMode
+                    ? tr('Easy Guide ON', '쉬운 설명 ON')
+                    : tr('Easy Guide', '쉬운 설명'),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.only(right: 6),
+          padding: EdgeInsets.only(right: isMobile ? 2 : 6),
           child: isMobile
               ? IconButton(
-                  tooltip: '정밀해석실 (판요소·진동·포락·이동경로)',
+                  tooltip: tr(
+                    'Engineering Lab (Plate FEM · Vibration · Envelope · Path)',
+                    '정밀해석실 (판요소·진동·포락·이동경로)',
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => _openCommercialLab(isMobile: true),
                   icon: const Icon(
@@ -1141,21 +1257,21 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   ),
                   onPressed: () => _openCommercialLab(isMobile: false),
                   icon: const Icon(Icons.science_outlined, size: 13.5),
-                  label: const Text(
-                    '정밀해석실',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  label: Text(
+                    tr('Eng. Lab', '정밀해석실'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                 ),
         ),
         if (!isMobile)
           IconButton(
-            tooltip: '실행 취소 (Undo)',
+            tooltip: tr('Undo', '실행 취소 (Undo)'),
             onPressed: _undoStack.isEmpty ? null : _undo,
             icon: const Icon(Icons.undo_rounded, size: 18),
           ),
         if (!isMobile)
           IconButton(
-            tooltip: '다시 실행 (Redo)',
+            tooltip: tr('Redo', '다시 실행 (Redo)'),
             onPressed: _redoStack.isEmpty ? null : _redo,
             icon: const Icon(Icons.redo_rounded, size: 18),
           ),
@@ -1188,8 +1304,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               ),
               label: Text(
                 hasUpdate
-                    ? '업데이트 v${_latestUpdateCheck!.latestVersion}'
-                    : 'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})',
+                    ? tr(
+                        'Update v${_latestUpdateCheck!.latestVersion}',
+                        '업데이트 v${_latestUpdateCheck!.latestVersion}',
+                      )
+                    : tr(
+                        'v${AppVersionInfo.currentVersion} • Rev(${_revisions.length})',
+                        'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})',
+                      ),
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
@@ -1202,7 +1324,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 backgroundColor: statusColor.withValues(alpha: 0.14),
                 foregroundColor: statusColor,
                 padding: EdgeInsets.symmetric(
-                  horizontal: isMobile ? 8 : 10,
+                  horizontal: isMobile ? 7 : 10,
                   vertical: 6,
                 ),
                 minimumSize: Size.zero,
@@ -1217,7 +1339,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               icon: const Icon(Icons.my_location_rounded, size: 14),
               label: Text(
                 isDesktop || isTablet
-                    ? '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})'
+                    ? tr(
+                        'Critical: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
+                        '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
+                      )
                     : _result.criticalMember!.tag,
                 style:
                     const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
@@ -1231,7 +1356,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               child: FilledButton.tonalIcon(
                 onPressed: () => Scaffold.of(ctx).openEndDrawer(),
                 icon: const Icon(Icons.analytics_outlined, size: 16),
-                label: const Text('결과/QA', style: TextStyle(fontSize: 12)),
+                label: Text(
+                  tr('Results/QA', '결과/QA'),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
           ),
@@ -1266,21 +1394,24 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 icon: const Icon(Icons.inventory_2_outlined, size: 14),
                 label: Text(
                   _config.placedObjects.isEmpty
-                      ? '사물·도면'
-                      : '사물·도면(${_config.placedObjects.length})',
+                      ? tr('Objects·Plan', '사물·도면')
+                      : tr(
+                          'Objects(${_config.placedObjects.length})',
+                          '사물·도면(${_config.placedObjects.length})',
+                        ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
-              const ButtonSegment(
+              ButtonSegment(
                 value: 1,
-                icon: Icon(Icons.tune_rounded, size: 14),
+                icon: const Icon(Icons.tune_rounded, size: 14),
                 label: Text(
-                  '구조 설정',
+                  tr('Structure', '구조 설정'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5),
+                  style: const TextStyle(fontSize: 11.5),
                 ),
               ),
             ],

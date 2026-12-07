@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
@@ -173,11 +174,11 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    _ratioBar('휨 검토비 (Flexure)', cc.flexureRatio),
+                    _ratioBar(tr('Flexure Ratio', '휨 검토비 (Flexure)'), cc.flexureRatio),
                     const SizedBox(height: 8),
-                    _ratioBar('전단 검토비 (Shear)', cc.shearRatio),
+                    _ratioBar(tr('Shear Ratio', '전단 검토비 (Shear)'), cc.shearRatio),
                     const SizedBox(height: 8),
-                    _ratioBar('축력·휨 조합 (PMM)', cc.pmmRatio),
+                    _ratioBar(tr('Axial + Bending (PMM)', '축력·휨 조합 (PMM)'), cc.pmmRatio),
                   ],
                 ),
               ),
@@ -187,7 +188,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _metricTile(
-                      '조합응력',
+                      tr('Combined Stress', '조합응력'),
                       '${member.combinedStressMPa.toStringAsFixed(1)} MPa',
                       const Color(0xFF38BDF8),
                     ),
@@ -195,7 +196,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _metricTile(
-                      '최대 모멘트',
+                      tr('Max Moment', '최대 모멘트'),
                       '${member.maxMomentKNm.toStringAsFixed(1)} kN·m',
                       const Color(0xFFE879F9),
                     ),
@@ -207,7 +208,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _metricTile(
-                      '최대 전단력',
+                      tr('Max Shear', '최대 전단력'),
                       '${member.maxShearKN.toStringAsFixed(1)} kN',
                       const Color(0xFFF59E0B),
                     ),
@@ -215,7 +216,7 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _metricTile(
-                      '장기처짐 (Ie)',
+                      tr('Long-Term Defl. (Ie)', '장기처짐 (Ie)'),
                       '${cc.longTermDeflectionMm.toStringAsFixed(2)} mm',
                       const Color(0xFFA78BFA),
                     ),
@@ -224,9 +225,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               // One-Tap Section Upgrade / Downgrade
-              const Text(
-                '원터치 단면 보강 · 개별 변경',
-                style: TextStyle(
+              Text(
+                tr('1-Tap Section Upgrade & Override', '원터치 단면 보강 · 개별 변경'),
+                style: const TextStyle(
                   color: Color(0xFFCBD5E1),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -255,9 +256,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                             }
                           : null,
                       icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-                      label: const Text(
-                        '단면 축소',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        tr('Step Down', '단면 축소'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -282,9 +283,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                             }
                           : null,
                       icon: const Icon(Icons.upgrade_rounded, size: 17),
-                      label: const Text(
-                        '단면 1단계 보강',
-                        style: TextStyle(
+                      label: Text(
+                        tr('Upgrade +1 Step', '단면 1단계 보강'),
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -341,10 +342,10 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          '보 양단 힌지 접합 (End Pin Release)',
-                          style: TextStyle(
+                          tr('Beam End Pin Release', '보 양단 힌지 접합 (End Pin Release)'),
+                          style: const TextStyle(
                             color: Color(0xFFE2E8F0),
                             fontSize: 12,
                           ),
@@ -389,20 +390,22 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                         );
                         final pin = RfiPinSpec(
                           id: 'RFI-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                          title:
-                              '${member.tag} (${member.codeRatio.toStringAsFixed(2)}) 현장 확인',
+                          title: tr(
+                            'Field check: ${member.tag} (${member.codeRatio.toStringAsFixed(2)})',
+                            '${member.tag} (${member.codeRatio.toStringAsFixed(2)}) 현장 확인',
+                          ),
                           floor: member.floor,
                           xM: (startNode.x + endNode.x) / 2.0,
                           yM: (startNode.y + endNode.y) / 2.0,
-                          author: '모바일 현장점검',
+                          author: tr('Mobile Inspector', '모바일 현장점검'),
                         );
                         onAddRfiPin(pin);
                         Navigator.of(context).pop();
                       },
                       icon: const Icon(Icons.push_pin_outlined, size: 16),
-                      label: const Text(
-                        '3D RFI 핀 등록',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        tr('Add 3D RFI Pin', '3D RFI 핀 등록'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -413,9 +416,9 @@ class MobileMemberInspectorSheet extends StatelessWidget {
                         HapticFeedback.selectionClick();
                         onMemberOverrideChanged(member.tag, null);
                       },
-                      child: const Text(
-                        '기본 복원',
-                        style: TextStyle(
+                      child: Text(
+                        tr('Reset Default', '기본 복원'),
+                        style: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontSize: 12,
                         ),
@@ -541,12 +544,15 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
   late int _loadFloor;
   double _loadKN = 90.0;
   bool _isLiveLoad = true;
-  final _loadLabelCtrl = TextEditingController(text: '현장 중량장비');
+  late final TextEditingController _loadLabelCtrl;
   final _rfiTitleCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _loadLabelCtrl = TextEditingController(
+      text: tr('Site Heavy Equipment', '현장 중량장비'),
+    );
     _loadFloor = (widget.config.stories / 2).ceil().clamp(1, widget.config.stories);
   }
 
@@ -563,7 +569,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
     final newLoad = PointLoadSpec(
       id: 'PL-M${DateTime.now().millisecondsSinceEpoch % 1000}',
       label: _loadLabelCtrl.text.trim().isEmpty
-          ? '현장 집중하중'
+          ? tr('Site Point Load', '현장 집중하중')
           : _loadLabelCtrl.text.trim(),
       floor: _loadFloor.clamp(1, cfg.stories),
       xM: cfg.totalWidthX / 2.0,
@@ -581,7 +587,10 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
     HapticFeedback.lightImpact();
     final cfg = widget.config;
     final title = _rfiTitleCtrl.text.trim().isEmpty
-        ? '${_loadFloor}F 현장 구조 검토 요청'
+        ? tr(
+            '${_loadFloor}F field structural check request',
+            '${_loadFloor}F 현장 구조 검토 요청',
+          )
         : _rfiTitleCtrl.text.trim();
     final pin = RfiPinSpec(
       id: 'RFI-M${DateTime.now().millisecondsSinceEpoch % 1000}',
@@ -589,7 +598,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
       floor: _loadFloor.clamp(1, cfg.stories),
       xM: cfg.totalWidthX * 0.5,
       yM: cfg.totalDepthY * 0.5,
-      author: '모바일 현장엔지니어',
+      author: tr('Mobile Field Eng.', '모바일 현장엔지니어'),
     );
     widget.onConfigChanged(
       cfg.copyWith(rfiPins: [...cfg.rfiPins, pin]),
@@ -703,9 +712,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '모바일 현장 빠른 작업',
-                          style: TextStyle(
+                        Text(
+                          tr('Mobile Quick Field Actions', '모바일 현장 빠른 작업'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 15.5,
                             fontWeight: FontWeight.w800,
@@ -750,7 +759,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                           ),
                           child: Text(
                             widget.hasUpdate
-                                ? '업데이트 있음'
+                                ? tr('Update Available', '업데이트 있음')
                                 : 'v${AppVersionInfo.currentVersion}',
                             style: TextStyle(
                               color: widget.hasUpdate
@@ -780,14 +789,14 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                 children: [
                   _quickActionTile(
                     icon: Icons.lightbulb_outline_rounded,
-                    label: '쉬운 설명',
+                    label: tr('Easy Guide', '쉬운 설명'),
                     color: const Color(0xFF10B981),
                     onTap: widget.onOpenEasyGuide,
                   ),
                   const SizedBox(width: 6),
                   _quickActionTile(
                     icon: Icons.science_outlined,
-                    label: '정밀해석실',
+                    label: tr('Eng. Lab', '정밀해석실'),
                     color: const Color(0xFF38BDF8),
                     onTap: widget.onOpenEngineeringLab,
                   ),
@@ -801,7 +810,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   const SizedBox(width: 6),
                   _quickActionTile(
                     icon: Icons.undo_rounded,
-                    label: '되돌리기',
+                    label: tr('Undo', '되돌리기'),
                     color: const Color(0xFFA78BFA),
                     onTap: widget.canUndo ? widget.onUndo : null,
                   ),
@@ -809,7 +818,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
               ),
               const SizedBox(height: 12),
               // 1. Building Presets Carousel
-              _sectionTitle('건물 프리셋 빠른 전환'),
+              _sectionTitle(tr('Quick Building Presets', '건물 프리셋 빠른 전환')),
               const SizedBox(height: 8),
               SizedBox(
                 height: 76,
@@ -876,7 +885,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
               ),
               const SizedBox(height: 14),
               // 2. Load Combination Quick Chips
-              _sectionTitle('KDS 41 하중 조합 전환'),
+              _sectionTitle(tr('KDS 41 Load Combinations', 'KDS 41 하중 조합 전환')),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -884,13 +893,13 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                 children: LoadCombinationType.values.map((lc) {
                   final active = cfg.loadCombination == lc;
                   final shortLabel = switch (lc) {
-                    LoadCombinationType.service => 'LC1 사용성',
+                    LoadCombinationType.service => tr('LC1 Service', 'LC1 사용성'),
                     LoadCombinationType.ulsDead => 'LC2 1.4D',
                     LoadCombinationType.ulsGravity => 'LC3 1.2D+1.6L',
-                    LoadCombinationType.patternLive => 'LC4 체커보드',
-                    LoadCombinationType.ulsSeismicX => 'LC5 지진 Ex',
-                    LoadCombinationType.ulsSeismicY => 'LC6 지진 Ey',
-                    LoadCombinationType.ulsWindX => 'LC7 풍 Wx',
+                    LoadCombinationType.patternLive => tr('LC4 Pattern', 'LC4 체커보드'),
+                    LoadCombinationType.ulsSeismicX => tr('LC5 Seismic Ex', 'LC5 지진 Ex'),
+                    LoadCombinationType.ulsSeismicY => tr('LC6 Seismic Ey', 'LC6 지진 Ey'),
+                    LoadCombinationType.ulsWindX => tr('LC7 Wind Wx', 'LC7 풍 Wx'),
                   };
                   return ChoiceChip(
                     label: Text(
@@ -921,7 +930,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
               ),
               const SizedBox(height: 14),
               // 3. Quick Point Load Placement
-              _sectionTitle('내부 장비 집중하중 빠른 추가'),
+              _sectionTitle(tr('Quick Concentrated Equipment Load', '내부 장비 집중하중 빠른 추가')),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -936,22 +945,25 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     TextField(
                       controller: _loadLabelCtrl,
                       style: const TextStyle(color: Colors.white, fontSize: 13),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        labelText: '장비명 (예: 냉동기, 변압기, 서버랙)',
-                        labelStyle: TextStyle(
+                        labelText: tr(
+                          'Equipment Name (e.g., Chiller, Transformer, Rack)',
+                          '장비명 (예: 냉동기, 변압기, 서버랙)',
+                        ),
+                        labelStyle: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontSize: 11.5,
                         ),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text(
-                          '설치 층:',
-                          style: TextStyle(
+                        Text(
+                          tr('Floor:', '설치 층:'),
+                          style: const TextStyle(
                             color: Color(0xFF94A3B8),
                             fontSize: 11.5,
                           ),
@@ -987,9 +999,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Text(
-                          '하중 크기:',
-                          style: TextStyle(
+                        Text(
+                          tr('Load Magnitude:', '하중 크기:'),
+                          style: const TextStyle(
                             color: Color(0xFF94A3B8),
                             fontSize: 11.5,
                           ),
@@ -1006,7 +1018,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                         const Spacer(),
                         ChoiceChip(
                           label: Text(
-                            _isLiveLoad ? '활하중(L)' : '고정(D)',
+                            _isLiveLoad
+                                ? tr('Live (L)', '활하중(L)')
+                                : tr('Dead (D)', '고정(D)'),
                             style: const TextStyle(fontSize: 11),
                           ),
                           selected: _isLiveLoad,
@@ -1033,9 +1047,12 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                         ),
                         onPressed: _addQuickPointLoad,
                         icon: const Icon(Icons.add_circle_outline, size: 17),
-                        label: const Text(
-                          '3D 모델 중앙에 집중하중 즉시 배치',
-                          style: TextStyle(
+                        label: Text(
+                          tr(
+                            'Place Point Load at 3D Floor Center',
+                            '3D 모델 중앙에 집중하중 즉시 배치',
+                          ),
+                          style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1047,7 +1064,7 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
               ),
               const SizedBox(height: 14),
               // 4. Quick 3D RFI Pin
-              _sectionTitle('현장 3D RFI 질의 핀 추가'),
+              _sectionTitle(tr('Add Field 3D RFI Issue Pin', '현장 3D RFI 질의 핀 추가')),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -1055,14 +1072,17 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     child: TextField(
                       controller: _rfiTitleCtrl,
                       style: const TextStyle(color: Colors.white, fontSize: 12.5),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        hintText: '예: 3층 보 균열 의심 확인',
-                        hintStyle: TextStyle(
+                        hintText: tr(
+                          'e.g., Inspect 3F beam crack suspicion',
+                          '예: 3층 보 균열 의심 확인',
+                        ),
+                        hintStyle: const TextStyle(
                           color: Color(0xFF64748B),
                           fontSize: 12,
                         ),
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ),
@@ -1070,7 +1090,10 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   FilledButton.tonalIcon(
                     onPressed: _addQuickRfi,
                     icon: const Icon(Icons.push_pin_rounded, size: 16),
-                    label: const Text('등록', style: TextStyle(fontSize: 12)),
+                    label: Text(
+                      tr('Add', '등록'),
+                      style: const TextStyle(fontSize: 12),
+                    ),
                   ),
                 ],
               ),
@@ -1093,9 +1116,9 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                         Navigator.of(context).pop();
                       },
                       icon: const Icon(Icons.compare_arrows_rounded, size: 16),
-                      label: const Text(
-                        '기준안 저장',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        tr('Save Baseline', '기준안 저장'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -1112,15 +1135,15 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                       onPressed: () {
                         HapticFeedback.lightImpact();
                         widget.onCommitRevision(
-                          '모바일 현장 점검 스냅샷',
+                          tr('Mobile field check snapshot', '모바일 현장 점검 스냅샷'),
                           Iso19650Status.wip,
                         );
                         Navigator.of(context).pop();
                       },
                       icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                      label: const Text(
-                        '리비전 저장',
-                        style: TextStyle(fontSize: 12),
+                      label: Text(
+                        tr('Save Revision', '리비전 저장'),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                   ),
@@ -1177,27 +1200,39 @@ class MobileGestureGuideSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const Text(
-              '모바일 3D 터치 제스처 가이드',
-              style: TextStyle(
+            Text(
+              tr('Mobile 3D Touch Gesture Guide', '모바일 3D 터치 제스처 가이드'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 12),
-            _row(Icons.swipe_rounded, '1손가락 드래그', '3D 구조 골조 360° 자유 회전'),
-            _row(Icons.pinch_rounded, '2손가락 핀치 · 이동', '확대/축소 및 화면 패닝 이동'),
-            _row(Icons.touch_app_rounded, '더블 탭', '카메라 시점(ISO) 및 줌 즉시 초기화'),
+            _row(
+              Icons.swipe_rounded,
+              tr('1-Finger Drag', '1손가락 드래그'),
+              tr('Free 360° 3D structural frame orbit', '3D 구조 골조 360° 자유 회전'),
+            ),
+            _row(
+              Icons.pinch_rounded,
+              tr('2-Finger Pinch & Pan', '2손가락 핀치 · 이동'),
+              tr('Zoom in/out and pan camera smoothly', '확대/축소 및 화면 패닝 이동'),
+            ),
+            _row(
+              Icons.touch_app_rounded,
+              tr('Double Tap', '더블 탭'),
+              tr('Reset camera angle (ISO) & zoom instantly', '카메라 시점(ISO) 및 줌 즉시 초기화'),
+            ),
             _row(
               Icons.ads_click_rounded,
-              '보·기둥 부재 탭',
-              'KDS 41 검토비 확인 및 원터치 단면 보강',
+              tr('Tap Beam / Column', '보·기둥 부재 탭'),
+              tr('Inspect KDS 41 ratio & 1-tap section upgrade', 'KDS 41 검토비 확인 및 원터치 단면 보강'),
             ),
             _row(
               Icons.fullscreen_rounded,
-              '전체화면 3D 버튼',
-              'HUD를 숨기고 전체 화면으로 모델 정밀 탐색',
+              tr('Fullscreen 3D Button', '전체화면 3D 버튼'),
+              tr('Hide HUD panels for immersive model view', 'HUD를 숨기고 전체 화면으로 모델 정밀 탐색'),
             ),
           ],
         ),

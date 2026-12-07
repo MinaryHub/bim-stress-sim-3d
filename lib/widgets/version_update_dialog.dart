@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/auto_updater.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
@@ -33,7 +34,7 @@ class VersionUpdateDialog extends StatefulWidget {
 }
 
 class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
-  int _tab = 0; // 0: 자동 업데이트, 1: ISO 19650 리비전 관리, 2: 변경 이력
+  int _tab = 0; // 0: Auto Update, 1: ISO 19650 Revisions, 2: Changelog
   bool _checking = false;
   bool _downloading = false;
   bool _installing = false;
@@ -90,7 +91,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       _downloading = false;
       _downloadedPath = path;
       if (path == null) {
-        _installStatusMessage = '패키지 다운로드에 실패했습니다. 네트워크 상태를 확인하거나 브라우저에서 직접 받아주세요.';
+        _installStatusMessage = tr(
+          'Package download failed. Check your network connection or download directly in your browser.',
+          '패키지 다운로드에 실패했습니다. 네트워크 상태를 확인하거나 브라우저에서 직접 받아주세요.',
+        );
         _installIsWarning = true;
       }
     });
@@ -113,22 +117,38 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
       switch (status) {
         case PackageInstallStatus.started:
           _installStatusMessage = AutoUpdaterService.isAndroid
-              ? 'Android 패키지 설치 화면을 열었습니다. [업데이트]를 눌러 기존 앱을 유지한 채 바로 업데이트하세요.'
-              : '다운로드한 업데이트 패키지를 열었습니다.';
+              ? tr(
+                  'Opened Android package installer. Tap [Update] to update in place while keeping your existing app data.',
+                  'Android 패키지 설치 화면을 열었습니다. [업데이트]를 눌러 기존 앱을 유지한 채 바로 업데이트하세요.',
+                )
+              : tr(
+                  'Opened the downloaded update package.',
+                  '다운로드한 업데이트 패키지를 열었습니다.',
+                );
           _installIsWarning = false;
         case PackageInstallStatus.permissionRequired:
-          _installStatusMessage =
-              '설치 권한 필요: 방금 열린 Android 설정에서 "이 출처 허용(알 수 없는 앱 설치)"을 켠 뒤, 다시 [APK 바로 설치]를 눌러주세요.';
+          _installStatusMessage = tr(
+            'Permission required: Enable "Allow from this source (Install unknown apps)" in Android Settings, then tap [Install APK Now] again.',
+            '설치 권한 필요: 방금 열린 Android 설정에서 "이 출처 허용(알 수 없는 앱 설치)"을 켠 뒤, 다시 [APK 바로 설치]를 눌러주세요.',
+          );
           _installIsWarning = true;
         case PackageInstallStatus.signatureMismatch:
-          _installStatusMessage =
-              '서명 불일치 감지: 현재 기기에 설치된 구버전(임시 서명)과 새 APK의 릴리스 서명이 달라 Android가 덮어쓰기를 차단합니다. 구버전을 1회 삭제 후 새 APK를 설치하면 이후부터는 삭제 없이 바로 업데이트됩니다.';
+          _installStatusMessage = tr(
+            'Signature mismatch: An older temporarily signed build is installed on this device. Uninstall the old build once and install the new APK; future updates will install in place.',
+            '서명 불일치 감지: 현재 기기에 설치된 구버전(임시 서명)과 새 APK의 릴리스 서명이 달라 Android가 덮어쓰기를 차단합니다. 구버전을 1회 삭제 후 새 APK를 설치하면 이후부터는 삭제 없이 바로 업데이트됩니다.',
+          );
           _installIsWarning = true;
         case PackageInstallStatus.unsupported:
         case PackageInstallStatus.failed:
           _installStatusMessage = AutoUpdaterService.isAndroid
-              ? 'APK 설치 화면을 실행하지 못했습니다. [브라우저에서 열기]로 GitHub Releases에서 직접 다운로드해 설치해주세요.'
-              : '파일을 열지 못했습니다. 위 경로에서 직접 실행해주세요.';
+              ? tr(
+                  'Could not launch APK installer. Use [Open in Browser] to download and install from GitHub Releases.',
+                  'APK 설치 화면을 실행하지 못했습니다. [브라우저에서 열기]로 GitHub Releases에서 직접 다운로드해 설치해주세요.',
+                )
+              : tr(
+                  'Could not open the file. Please run it directly from the path above.',
+                  '파일을 열지 못했습니다. 위 경로에서 직접 실행해주세요.',
+                );
           _installIsWarning = true;
       }
     });
@@ -184,10 +204,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '버전 관리 · 자동 업데이트',
+                    Text(
+                      tr('Version & Auto-Update', '버전 관리 · 자동 업데이트'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -232,7 +252,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     ? null
                     : const Icon(Icons.system_update_alt_rounded, size: 15),
                 label: Text(
-                  compactTabs ? '업데이트' : '자동 업데이트',
+                  compactTabs
+                      ? tr('Update', '업데이트')
+                      : tr('Auto Update', '자동 업데이트'),
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
@@ -242,7 +264,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     ? null
                     : const Icon(Icons.history_rounded, size: 15),
                 label: Text(
-                  compactTabs ? '리비전' : '모델 리비전',
+                  compactTabs
+                      ? tr('Revisions', '리비전')
+                      : tr('Model Revisions', '모델 리비전'),
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
@@ -251,7 +275,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                 icon: compactTabs
                     ? null
                     : const Icon(Icons.article_outlined, size: 15),
-                label: const Text('변경 이력', style: TextStyle(fontSize: 11.5)),
+                label: Text(
+                  tr('Changelog', '변경 이력'),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
               ),
             ],
             selected: {_tab},
@@ -321,9 +348,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '현재 설치 버전',
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                        Text(
+                          tr('Installed Version', '현재 설치 버전'),
+                          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                         ),
                         Text(
                           AppVersionInfo.displayVersion,
@@ -334,7 +361,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                           ),
                         ),
                         Text(
-                          '해석 엔진: ${widget.currentResult.solverEngineLabel}',
+                          tr(
+                            'Solver Engine: ${widget.currentResult.solverEngineLabel}',
+                            '해석 엔진: ${widget.currentResult.solverEngineLabel}',
+                          ),
                           style: const TextStyle(
                             color: Color(0xFF38BDF8),
                             fontSize: 11,
@@ -353,7 +383,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                           )
                         : const Icon(Icons.refresh_rounded, size: 16),
                     label: Text(
-                      _checking ? '확인 중...' : '업데이트 확인',
+                      _checking
+                          ? tr('Checking...', '확인 중...')
+                          : tr('Check Updates', '업데이트 확인'),
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -362,12 +394,15 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
               const SizedBox(height: 10),
               if (upd == null)
                 Text(
-                  'GitHub Releases(${AppVersionInfo.githubOwner}/${AppVersionInfo.githubRepo})에서 최신 버전을 확인하세요.',
+                  tr(
+                    'Check GitHub Releases (${AppVersionInfo.githubOwner}/${AppVersionInfo.githubRepo}) for the latest build.',
+                    'GitHub Releases(${AppVersionInfo.githubOwner}/${AppVersionInfo.githubRepo})에서 최신 버전을 확인하세요.',
+                  ),
                   style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
                 )
               else if (!upd.success)
                 Text(
-                  upd.errorMessage ?? '업데이트 확인 실패',
+                  upd.errorMessage ?? tr('Update check failed', '업데이트 확인 실패'),
                   style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 11.5),
                 )
               else ...[
@@ -401,8 +436,14 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                       Expanded(
                         child: Text(
                           upd.hasUpdate
-                              ? '새 버전 v${upd.latestVersion} 사용 가능! (현재 v${upd.currentVersion})'
-                              : '최신 버전(v${upd.currentVersion})을 사용 중입니다. (GitHub 최신: v${upd.latestVersion})',
+                              ? tr(
+                                  'New version v${upd.latestVersion} available! (Current v${upd.currentVersion})',
+                                  '새 버전 v${upd.latestVersion} 사용 가능! (현재 v${upd.currentVersion})',
+                                )
+                              : tr(
+                                  'You are on the latest version (v${upd.currentVersion}). (GitHub latest: v${upd.latestVersion})',
+                                  '최신 버전(v${upd.currentVersion})을 사용 중입니다. (GitHub 최신: v${upd.latestVersion})',
+                                ),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,
@@ -419,7 +460,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                     children: [
                       Expanded(
                         child: Text(
-                          'OS 패키지: ${upd.matchedAsset!.name} (${upd.matchedAsset!.sizeLabel})',
+                          tr(
+                            'OS Package: ${upd.matchedAsset!.name} (${upd.matchedAsset!.sizeLabel})',
+                            'OS 패키지: ${upd.matchedAsset!.name} (${upd.matchedAsset!.sizeLabel})',
+                          ),
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Color(0xFFCBD5E1),
@@ -434,7 +478,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                             : () => _downloadMatchedAsset(upd.matchedAsset!),
                         icon: const Icon(Icons.download_rounded, size: 15),
                         label: Text(
-                          _downloading ? '다운로드 중...' : '자동 다운로드',
+                          _downloading
+                              ? tr('Downloading...', '다운로드 중...')
+                              : tr('Download', '자동 다운로드'),
                           style: const TextStyle(fontSize: 11.5),
                         ),
                       ),
@@ -446,14 +492,17 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   LinearProgressIndicator(value: _downloadProgress),
                   const SizedBox(height: 4),
                   Text(
-                    '다운로드 진행률: ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+                    tr(
+                      'Download progress: ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+                      '다운로드 진행률: ${(_downloadProgress * 100).toStringAsFixed(0)}%',
+                    ),
                     style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
                   ),
                 ],
                 if (_downloadedPath != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '다운로드 완료: $_downloadedPath',
+                    tr('Downloaded: $_downloadedPath', '다운로드 완료: $_downloadedPath'),
                     style: const TextStyle(color: Color(0xFF10B981), fontSize: 11),
                   ),
                   const SizedBox(height: 8),
@@ -469,10 +518,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                       ),
                       label: Text(
                         _installing
-                            ? '설치 화면 여는 중...'
+                            ? tr('Opening installer...', '설치 화면 여는 중...')
                             : AutoUpdaterService.isAndroid
-                                ? 'APK 바로 설치 (업데이트)'
-                                : '다운로드 패키지 열기',
+                                ? tr('Install APK Now (Update)', 'APK 바로 설치 (업데이트)')
+                                : tr('Open Downloaded Package', '다운로드 패키지 열기'),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -517,9 +566,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                             onPressed: () =>
                                 AutoUpdaterService.requestUninstallSelf(),
                             icon: const Icon(Icons.delete_outline_rounded, size: 14),
-                            label: const Text(
-                              '구버전 앱 삭제 화면 열기',
-                              style: TextStyle(fontSize: 11),
+                            label: Text(
+                              tr('Open Uninstall Screen', '구버전 앱 삭제 화면 열기'),
+                              style: const TextStyle(fontSize: 11),
                             ),
                           ),
                         ],
@@ -539,26 +588,39 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                         );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('릴리스 URL이 복사되었습니다.')),
+                            SnackBar(
+                              content: Text(
+                                tr('Release URL copied.', '릴리스 URL이 복사되었습니다.'),
+                              ),
+                            ),
                           );
                         }
                       },
                       icon: const Icon(Icons.link_rounded, size: 14),
-                      label: const Text('릴리스 URL 복사', style: TextStyle(fontSize: 11)),
+                      label: Text(
+                        tr('Copy Release URL', '릴리스 URL 복사'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
                     OutlinedButton.icon(
                       onPressed: () =>
                           AutoUpdaterService.openLocation(upd.releasePageUrl),
                       icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                      label: const Text('브라우저에서 열기', style: TextStyle(fontSize: 11)),
+                      label: Text(
+                        tr('Open in Browser', '브라우저에서 열기'),
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
                   ],
                 ),
                 if (AutoUpdaterService.isAndroid) ...[
                   const SizedBox(height: 10),
-                  const Text(
-                    '※ v3.3.0 이하(임시 서명) 버전이 설치된 경우 1회 기존 앱 삭제 후 새 APK를 설치해야 하며, v3.3.1부터는 고정 릴리스 서명으로 삭제 없이 바로 업데이트됩니다.',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                  Text(
+                    tr(
+                      'Note: If an older v3.3.0 or earlier build (temporary signing) is installed, uninstall it once before installing the new APK. From v3.3.1 onward, fixed release signing enables direct in-place updates.',
+                      '※ v3.3.0 이하(임시 서명) 버전이 설치된 경우 1회 기존 앱 삭제 후 새 APK를 설치해야 하며, v3.3.1부터는 고정 릴리스 서명으로 삭제 없이 바로 업데이트됩니다.',
+                    ),
+                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
                   ),
                 ],
               ],
@@ -594,8 +656,11 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                         controller: _noteCtrl,
                         style: const TextStyle(color: Colors.white, fontSize: 12),
                         decoration: InputDecoration(
-                          labelText: '새 리비전 메모 ($nextCode)',
-                          hintText: '예: 3층 서버랙 하중 반영 및 보 단면 보강',
+                          labelText: tr('New Revision Note ($nextCode)', '새 리비전 메모 ($nextCode)'),
+                          hintText: tr(
+                            'e.g., Added 3F server rack load & beam retrofit',
+                            '예: 3층 서버랙 하중 반영 및 보 단면 보강',
+                          ),
                           border: const OutlineInputBorder(),
                           isDense: true,
                         ),
@@ -629,7 +694,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                   },
                   icon: const Icon(Icons.save_outlined, size: 15),
                   label: Text(
-                    '현재 BIM 모델 리비전 저장 ($nextCode • ${_newRevStatus.label})',
+                    tr(
+                      'Save Current BIM Revision ($nextCode • ${_newRevStatus.label})',
+                      '현재 BIM 모델 리비전 저장 ($nextCode • ${_newRevStatus.label})',
+                    ),
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -639,10 +707,10 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
         ),
         Expanded(
           child: widget.revisions.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    '저장된 리비전이 없습니다.',
-                    style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                    tr('No saved revisions yet.', '저장된 리비전이 없습니다.'),
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
                   ),
                 )
               : ListView.builder(
@@ -741,9 +809,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                                     size: 14,
                                     color: Color(0xFF10B981),
                                   ),
-                                  label: const Text(
-                                    '승인 승격(C)',
-                                    style: TextStyle(
+                                  label: Text(
+                                    tr('Promote (C)', '승인 승격(C)'),
+                                    style: const TextStyle(
                                       fontSize: 11,
                                       color: Color(0xFF10B981),
                                     ),
@@ -759,9 +827,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
                                   Navigator.pop(context);
                                 },
                                 icon: const Icon(Icons.restore_rounded, size: 14),
-                                label: const Text(
-                                  '이 버전으로 복원',
-                                  style: TextStyle(fontSize: 11),
+                                label: Text(
+                                  tr('Restore Revision', '이 버전으로 복원'),
+                                  style: const TextStyle(fontSize: 11),
                                 ),
                               ),
                             ],

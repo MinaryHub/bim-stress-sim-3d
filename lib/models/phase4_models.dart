@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
+import '../engine/app_l10n.dart';
 import 'structural_models.dart';
 
 /// Supported engineering unit systems for commercial international/domestic workflows.
 enum UnitSystem {
   si('SI (kN · mm · MPa)', 'kN', 'mm', 'MPa', 'm', 'kN/m²'),
-  metricTonf('공학 (tonf · cm · kgf/cm²)', 'tonf', 'cm', 'kgf/cm²', 'm', 'kgf/m²'),
+  metricTonf('Metric (tonf · cm · kgf/cm²)', 'tonf', 'cm', 'kgf/cm²', 'm', 'kgf/m²'),
   usImperial('US (kip · in · ksi)', 'kip', 'in', 'ksi', 'ft', 'psf');
 
   final String label;
@@ -352,13 +353,24 @@ class ObjectClearanceWarning {
 
 /// Non-expert plain-language safety grade.
 enum SimpleSafetyGrade {
-  safe('안전', '안심하고 사용·설치할 수 있습니다'),
-  caution('주의', '한계에 가까워 위치 조정이나 보강을 권장합니다'),
-  danger('위험', '현재 상태로 설치 시 균열·파손 위험이 높습니다');
+  safe('Safe', '안전', 'Safe to operate and install with margin', '안심하고 사용·설치할 수 있습니다'),
+  caution('Caution', '주의', 'Near limit — relocating or reinforcing recommended', '한계에 가까워 위치 조정이나 보강을 권장합니다'),
+  danger('Danger', '위험', 'High risk of cracking or failure if installed as-is', '현재 상태로 설치 시 균열·파손 위험이 높습니다');
 
-  final String badge;
-  final String tagline;
-  const SimpleSafetyGrade(this.badge, this.tagline);
+  final String _badgeEn;
+  final String _badgeKo;
+  final String _taglineEn;
+  final String _taglineKo;
+
+  String get badge => tr(_badgeEn, _badgeKo);
+  String get tagline => tr(_taglineEn, _taglineKo);
+
+  const SimpleSafetyGrade(
+    this._badgeEn,
+    this._badgeKo,
+    this._taglineEn,
+    this._taglineKo,
+  );
 }
 
 class PlainLanguageMetricCard {

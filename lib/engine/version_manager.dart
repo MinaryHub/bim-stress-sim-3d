@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
 
 /// Semantic Version (SemVer) parser and comparator.
 class SemVer implements Comparable<SemVer> {
@@ -185,13 +186,15 @@ class AppVersionInfo {
 
 /// ISO 19650 CDE container status for project model version control.
 enum Iso19650Status {
-  wip('S0', 'WIP (작업 중)'),
-  shared('S3', 'Shared (검토·공유)'),
-  published('A1', 'Published (승인·배포)');
+  wip('S0', 'WIP (Work in Progress)', 'WIP (작업 중)'),
+  shared('S3', 'Shared (Review & Coord.)', 'Shared (검토·공유)'),
+  published('A1', 'Published (Approved)', 'Published (승인·배포)');
 
   final String code;
-  final String label;
-  const Iso19650Status(this.code, this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const Iso19650Status(this.code, this._en, this._ko);
 }
 
 /// Versioned snapshot of a BIM structural model aligned with ISO 19650 BEP Section 4.

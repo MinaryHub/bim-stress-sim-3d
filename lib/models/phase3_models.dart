@@ -1,10 +1,14 @@
+import '../engine/app_l10n.dart';
+
 /// Orientation axis of a 2D Q4 Shell Shear Wall panel.
 enum WallAxis {
-  alongX('X방향 전단벽'),
-  alongY('Y방향 전단벽');
+  alongX('Shear Wall (X)', 'X방향 전단벽'),
+  alongY('Shear Wall (Y)', 'Y방향 전단벽');
 
-  final String label;
-  const WallAxis(this.label);
+  final String _en;
+  final String _ko;
+  String get label => tr(_en, _ko);
+  const WallAxis(this._en, this._ko);
 }
 
 /// Core / Structural Shear Wall specification modeled as 4-node Q4 Shell Finite Elements.

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
 import 'rust_ffi_solver.dart';
 
 /// Modal Eigenvalue (Rust FFI + Dart fallback) & AISC Design Guide 11 / KDS 41
@@ -88,10 +89,10 @@ class ModalVibrationAnalyzer {
             frequencyHz: f,
             periodSec: 1.0 / f,
             dominantDirection: m == 0
-                ? '1차 주진동 모드 (수평 횡진동)'
+                ? tr('1st Fundamental Mode (Lateral Sway)', '1차 주진동 모드 (수평 횡진동)')
                 : m == 1
-                    ? '2차 고차 모드 (S자 횡진동)'
-                    : '3차 고차 모드 (복합 진동)',
+                    ? tr('2nd Higher Mode (S-Curve Sway)', '2차 고차 모드 (S자 횡진동)')
+                    : tr('3rd Higher Mode (Complex Sway)', '3차 고차 모드 (복합 진동)'),
             normalizedStoryProfile: shape,
           ),
         );
@@ -107,10 +108,10 @@ class ModalVibrationAnalyzer {
             frequencyHz: f,
             periodSec: 1.0 / f,
             dominantDirection: m == 0
-                ? '1차 주진동 모드 (수평 횡진동)'
+                ? tr('1st Fundamental Mode (Lateral Sway)', '1차 주진동 모드 (수평 횡진동)')
                 : m == 1
-                    ? '2차 고차 모드 (S자 횡진동)'
-                    : '3차 고차 모드 (복합 진동)',
+                    ? tr('2nd Higher Mode (S-Curve Sway)', '2차 고차 모드 (S자 횡진동)')
+                    : tr('3rd Higher Mode (Complex Sway)', '3차 고차 모드 (복합 진동)'),
             normalizedStoryProfile: dartRes[m].shape,
           ),
         );
@@ -138,6 +139,8 @@ class ModalVibrationAnalyzer {
       (o) =>
           o.category.contains('의료') ||
           o.category.contains('정밀') ||
+          o.category.contains('Medical') ||
+          o.category.contains('Precision') ||
           o.name.contains('MRI') ||
           o.name.contains('CT'),
     );
@@ -155,14 +158,20 @@ class ModalVibrationAnalyzer {
 
     String plainSummary;
     if (isResonanceRisk) {
-      plainSummary =
-          '주의: 장비 회전 진동(${equipFreqHz.toStringAsFixed(1)}Hz)이 바닥 고유진동수(${floorFreqHz.toStringAsFixed(1)}Hz)와 겹쳐 공진(울림) 위험이 있습니다. 방진패드(아이솔레이터) 설치를 권장합니다.';
+      plainSummary = tr(
+        'Caution: Equipment forcing freq (${equipFreqHz.toStringAsFixed(1)} Hz) matches floor natural freq (${floorFreqHz.toStringAsFixed(1)} Hz) — resonance risk! Install anti-vibration isolators.',
+        '주의: 장비 회전 진동(${equipFreqHz.toStringAsFixed(1)}Hz)이 바닥 고유진동수(${floorFreqHz.toStringAsFixed(1)}Hz)와 겹쳐 공진(울림) 위험이 있습니다. 방진패드(아이솔레이터) 설치를 권장합니다.',
+      );
     } else if (!passesComfort) {
-      plainSummary =
-          '바닥 진동 가속도(${walkingAccelPctG.toStringAsFixed(2)}%g)가 기준(${allowAccelPctG.toStringAsFixed(2)}%g)을 초과해 사람이 걷거나 장비 가동 시 출렁임이 느껴질 수 있습니다.';
+      plainSummary = tr(
+        'Floor acceleration (${walkingAccelPctG.toStringAsFixed(2)}%g) exceeds limit (${allowAccelPctG.toStringAsFixed(2)}%g); noticeable bounce may occur during walking or operation.',
+        '바닥 진동 가속도(${walkingAccelPctG.toStringAsFixed(2)}%g)가 기준(${allowAccelPctG.toStringAsFixed(2)}%g)을 초과해 사람이 걷거나 장비 가동 시 출렁임이 느껴질 수 있습니다.',
+      );
     } else {
-      plainSummary =
-          '바닥 고유진동수 ${floorFreqHz.toStringAsFixed(1)}Hz, 보행 진동 ${walkingAccelPctG.toStringAsFixed(2)}%g로 흔들림 없이 쾌적하고 안정적인 바닥입니다.';
+      plainSummary = tr(
+        'Floor natural frequency ${floorFreqHz.toStringAsFixed(1)} Hz and walking accel ${walkingAccelPctG.toStringAsFixed(2)}%g — solid and comfortable floor performance.',
+        '바닥 고유진동수 ${floorFreqHz.toStringAsFixed(1)}Hz, 보행 진동 ${walkingAccelPctG.toStringAsFixed(2)}%g로 흔들림 없이 쾌적하고 안정적인 바닥입니다.',
+      );
     }
 
     return ModalVibrationResult(

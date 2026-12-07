@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../engine/app_l10n.dart';
 import 'structural_models.dart';
 
 /// Physical 3D object / heavy equipment placed on a specific building floor
@@ -20,7 +21,7 @@ class PlacedObjectSpec {
   const PlacedObjectSpec({
     required this.id,
     required this.name,
-    this.category = '장비/사물',
+    this.category = 'Equipment',
     required this.floor,
     required this.xM,
     required this.yM,
@@ -97,11 +98,11 @@ class PlacedObjectSpec {
 
 /// Real-world heavy object / equipment presets with realistic weights & footprint sizes.
 class PlacedObjectPresets {
-  static const List<PlacedObjectSpec> catalog = [
+  static List<PlacedObjectSpec> get catalog => [
     PlacedObjectSpec(
       id: 'PRESET-MRI',
-      name: 'MRI 의료장비',
-      category: '의료/정밀',
+      name: tr('MRI Medical Scanner', 'MRI 의료장비'),
+      category: tr('Medical/Precision', '의료/정밀'),
       floor: 3,
       xM: 11.0,
       yM: 7.2,
@@ -112,8 +113,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-RACK',
-      name: '고밀도 AI 서버랙',
-      category: 'IT/전산',
+      name: tr('High-Density AI Rack', '고밀도 AI 서버랙'),
+      category: tr('IT/Data Center', 'IT/전산'),
       floor: 3,
       xM: 11.0,
       yM: 3.6,
@@ -124,8 +125,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-CNC',
-      name: '산업용 CNC/프레스',
-      category: '산업/기계',
+      name: tr('Industrial CNC/Press', '산업용 CNC/프레스'),
+      category: tr('Industrial/Machinery', '산업/기계'),
       floor: 2,
       xM: 11.0,
       yM: 7.2,
@@ -136,8 +137,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-TANK',
-      name: '대형 수조/물탱크',
-      category: '수조/저장',
+      name: tr('Large Water Tank', '대형 수조/물탱크'),
+      category: tr('Storage/Tank', '수조/저장'),
       floor: 5,
       xM: 11.0,
       yM: 7.2,
@@ -148,8 +149,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-ESS',
-      name: 'ESS 배터리/금고',
-      category: '전력/특수',
+      name: tr('ESS Battery / Vault', 'ESS 배터리/금고'),
+      category: tr('Power/Special', '전력/특수'),
       floor: 3,
       xM: 11.0,
       yM: 7.2,
@@ -160,8 +161,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-CHILLER',
-      name: '대형 냉동기/AHU',
-      category: '공조/설비',
+      name: tr('Heavy Chiller / AHU', '대형 냉동기/AHU'),
+      category: tr('HVAC/MEP', '공조/설비'),
       floor: 5,
       xM: 11.0,
       yM: 7.2,
@@ -173,8 +174,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-CT',
-      name: 'CT 의료 스캐너',
-      category: '의료/정밀',
+      name: tr('CT Medical Scanner', 'CT 의료 스캐너'),
+      category: tr('Medical/Precision', '의료/정밀'),
       floor: 3,
       xM: 11.0,
       yM: 7.2,
@@ -185,8 +186,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-UPS',
-      name: 'UPS 배터리 뱅크',
-      category: 'IT/전산',
+      name: tr('UPS Battery Bank', 'UPS 배터리 뱅크'),
+      category: tr('IT/Data Center', 'IT/전산'),
       floor: 3,
       xM: 10.0,
       yM: 4.0,
@@ -197,8 +198,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-FORKLIFT',
-      name: '2.5톤 전동 지게차',
-      category: '물류/이동',
+      name: tr('2.5t Electric Forklift', '2.5톤 전동 지게차'),
+      category: tr('Logistics/Mobile', '물류/이동'),
       floor: 2,
       xM: 7.2,
       yM: 7.2,
@@ -209,8 +210,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-VAULT',
-      name: '대형 내화금고/서고',
-      category: '금융/보관',
+      name: tr('Fireproof Safe / Archive', '대형 내화금고/서고'),
+      category: tr('Finance/Archive', '금융/보관'),
       floor: 2,
       xM: 11.0,
       yM: 3.6,
@@ -221,8 +222,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-MOLD',
-      name: '대형 사출성형기',
-      category: '산업/기계',
+      name: tr('Injection Molding Press', '대형 사출성형기'),
+      category: tr('Industrial/Machinery', '산업/기계'),
       floor: 1,
       xM: 11.0,
       yM: 7.2,
@@ -233,8 +234,8 @@ class PlacedObjectPresets {
     ),
     PlacedObjectSpec(
       id: 'PRESET-3DP',
-      name: '금속 3D 프린터',
-      category: '산업/정밀',
+      name: tr('Metal 3D Printer', '금속 3D 프린터'),
+      category: tr('Industrial/Precision', '산업/정밀'),
       floor: 3,
       xM: 11.0,
       yM: 7.2,
@@ -299,10 +300,16 @@ class ObjectThresholdAssessment {
   bool get isNearThreshold => governingRatio >= 0.80 && governingRatio <= 1.0;
 
   String get verdictLabel {
-    if (governingRatio > 1.0) return '임계치 초과 (보강·이동 필수)';
-    if (governingRatio >= 0.95) return '임계치 임박 (95% 이상)';
-    if (governingRatio >= 0.80) return '주의 구간 (80~95%)';
-    return '안전 여유 확보';
+    if (governingRatio > 1.0) {
+      return tr('Exceeds Threshold (Retrofit / Relocate)', '임계치 초과 (보강·이동 필수)');
+    }
+    if (governingRatio >= 0.95) {
+      return tr('Near Limit (≥95%)', '임계치 임박 (95% 이상)');
+    }
+    if (governingRatio >= 0.80) {
+      return tr('Caution Zone (80~95%)', '주의 구간 (80~95%)');
+    }
+    return tr('Safe Margin Secured', '안전 여유 확보');
   }
 }
 
@@ -323,16 +330,22 @@ class BlueprintSpecTemplate {
   static List<BlueprintSpecTemplate> get templates => [
         BlueprintSpecTemplate(
           code: 'S-101',
-          title: '업무시설 RC 구조평면도',
-          subtitle: '5F • C27 • 슬래브 180mm • 활하중 2.5 kN/m²',
+          title: tr('Office RC Structural Plan', '업무시설 RC 구조평면도'),
+          subtitle: tr(
+            '5F • C27 • Slab 180mm • Live 2.5 kN/m²',
+            '5F • C27 • 슬래브 180mm • 활하중 2.5 kN/m²',
+          ),
           config: BuildingPresets.rcOffice5F,
         ),
         BlueprintSpecTemplate(
           code: 'S-201',
-          title: '지식산업센터 공장동 도면',
-          subtitle: '6F • C30 • 슬래브 250mm • 중하중 6.0 kN/m²',
+          title: tr('Industrial Factory Building Plan', '지식산업센터 공장동 도면'),
+          subtitle: tr(
+            '6F • C30 • Slab 250mm • Heavy 6.0 kN/m²',
+            '6F • C30 • 슬래브 250mm • 중하중 6.0 kN/m²',
+          ),
           config: BuildingConfig(
-            name: '지식산업센터 공장동 (S-201)',
+            name: tr('Industrial Factory (S-201)', '지식산업센터 공장동 (S-201)'),
             system: StructuralSystem.rc,
             spansX: const [8.4, 8.4, 8.4],
             spansY: const [8.0, 8.0],
@@ -351,7 +364,7 @@ class BlueprintSpecTemplate {
             shearWalls: const [
               ShearWallSpec(
                 id: 'SW-IND',
-                label: '코어 전단벽 (X)',
+                label: 'Core Shear Wall (X)',
                 axis: WallAxis.alongX,
                 gridLineIndex: 1,
                 bayIndex: 1,
@@ -364,10 +377,13 @@ class BlueprintSpecTemplate {
         ),
         BlueprintSpecTemplate(
           code: 'S-301',
-          title: '근생·상가 리모델링 도면',
-          subtitle: '4F • C24 • 슬래브 150mm • 활하중 4.0 kN/m²',
+          title: tr('Retail / Commercial Remodeling Plan', '근생·상가 리모델링 도면'),
+          subtitle: tr(
+            '4F • C24 • Slab 150mm • Live 4.0 kN/m²',
+            '4F • C24 • 슬래브 150mm • 활하중 4.0 kN/m²',
+          ),
           config: BuildingConfig(
-            name: '근생·상가 리모델링 (S-301)',
+            name: tr('Commercial Remodeling (S-301)', '근생·상가 리모델링 (S-301)'),
             system: StructuralSystem.rc,
             spansX: const [6.4, 7.2, 6.4],
             spansY: const [6.6, 6.6],
@@ -387,10 +403,13 @@ class BlueprintSpecTemplate {
         ),
         BlueprintSpecTemplate(
           code: 'S-401',
-          title: '철골 대스팬 장비·물류동 도면',
-          subtitle: '3F • SM355 • 슬래브 210mm • 기계실 7.5 kN/m²',
+          title: tr('Long-Span Steel Equipment & Logistics', '철골 대스팬 장비·물류동 도면'),
+          subtitle: tr(
+            '3F • SM355 • Slab 210mm • Mech 7.5 kN/m²',
+            '3F • SM355 • 슬래브 210mm • 기계실 7.5 kN/m²',
+          ),
           config: BuildingConfig(
-            name: '철골 장비·물류동 (S-401)',
+            name: tr('Steel Equipment Hall (S-401)', '철골 장비·물류동 (S-401)'),
             system: StructuralSystem.steel,
             spansX: const [9.0, 9.0, 9.0],
             spansY: const [8.0, 8.0],

@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/unit_converter.dart';
 import '../models/structural_models.dart';
 
-/// Non-Expert Plain-Language Structural Analysis Explainer Panel ("비전문가 쉬운 해석 가이드").
+/// Non-Expert Plain-Language Structural Analysis Explainer Panel.
 /// Designed so building owners, facility managers, and equipment installers can immediately
 /// understand structural safety, analogies, and one-tap fixes without KDS 41 jargon.
 class PlainLanguageGuidePanel extends StatefulWidget {
@@ -97,9 +98,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                         height: 1.0,
                       ),
                     ),
-                    const Text(
-                      '안전점수',
-                      style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 8),
+                    Text(
+                      tr('Score', '안전점수'),
+                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 8),
                     ),
                   ],
                 ),
@@ -124,7 +125,10 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '비전문가 쉬운 판정: ${r.overallGrade.badge}',
+                              tr(
+                                'Plain-Language Verdict: ${r.overallGrade.badge}',
+                                '비전문가 쉬운 판정: ${r.overallGrade.badge}',
+                              ),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: accent,
@@ -192,8 +196,14 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                   Expanded(
                     child: Text(
                       _showDetails
-                          ? '쉬운 비유 설명 · 행동 가이드 접기'
-                          : '쉬운 비유(${r.metricCards.length}개) · 행동 가이드 · 용어사전 펼치기',
+                          ? tr(
+                              'Hide Plain Analogies & Action Guide',
+                              '쉬운 비유 설명 · 행동 가이드 접기',
+                            )
+                          : tr(
+                              'Show Analogies (${r.metricCards.length}) · Action Guide · Glossary',
+                              '쉬운 비유(${r.metricCards.length}개) · 행동 가이드 · 용어사전 펼치기',
+                            ),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xFF38BDF8),
@@ -217,9 +227,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
           if (_showDetails) ...[
           // Metric Cards with Everyday Analogies
           const SizedBox(height: 9),
-          const Text(
-            '핵심 안전 지표 (일상 비유로 쉽게 보기)',
-            style: TextStyle(
+          Text(
+            tr('Key Safety Indicators (Everyday Analogies)', '핵심 안전 지표 (일상 비유로 쉽게 보기)'),
+            style: const TextStyle(
               color: Color(0xFF38BDF8),
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -283,7 +293,7 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '공학 근거: ${card.technicalTerm}',
+                    tr('Engineering Basis: ${card.technicalTerm}', '공학 근거: ${card.technicalTerm}'),
                     style: const TextStyle(
                       color: Color(0xFF64748B),
                       fontSize: 9.5,
@@ -296,9 +306,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
 
           // Concrete Action Steps
           const SizedBox(height: 6),
-          const Text(
-            '추천 행동 가이드 (이렇게 하시면 안전합니다)',
-            style: TextStyle(
+          Text(
+            tr('Recommended Action Steps', '추천 행동 가이드 (이렇게 하시면 안전합니다)'),
+            style: const TextStyle(
               color: Color(0xFF10B981),
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -330,9 +340,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                 FilledButton.tonalIcon(
                   onPressed: widget.onMoveNearColumn,
                   icon: const Icon(Icons.my_location_rounded, size: 14),
-                  label: const Text(
-                    '기둥 옆 안전자리로 이동',
-                    style: TextStyle(fontSize: 11),
+                  label: Text(
+                    tr('Move Near Column', '기둥 옆 안전자리로 이동'),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ),
               if (widget.primaryAssessment != null &&
@@ -340,25 +350,27 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                 FilledButton.tonalIcon(
                   onPressed: widget.onAddSpreaderPlate,
                   icon: const Icon(Icons.layers_rounded, size: 14),
-                  label: const Text(
-                    '하중분산 철판(+60cm) 깔기',
-                    style: TextStyle(fontSize: 11),
+                  label: Text(
+                    tr('Add Spreader Plate (+60cm)', '하중분산 철판(+60cm) 깔기'),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ),
               FilledButton.icon(
                 onPressed: widget.exportingPdf ? null : widget.onExportPdfReport,
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 14),
                 label: Text(
-                  widget.exportingPdf ? 'PDF 생성 중...' : 'A4 PDF 구조검토서 발급',
+                  widget.exportingPdf
+                      ? tr('Generating PDF...', 'PDF 생성 중...')
+                      : tr('Export A4 PDF Report', 'A4 PDF 구조검토서 발급'),
                   style: const TextStyle(fontSize: 11),
                 ),
               ),
               OutlinedButton.icon(
                 onPressed: widget.onOpenEngineeringLab,
                 icon: const Icon(Icons.science_outlined, size: 14),
-                label: const Text(
-                  '정밀해석실(판요소·진동·이동경로)',
-                  style: TextStyle(fontSize: 11),
+                label: Text(
+                  tr('Engineering Lab (Plate·Modal·Path)', '정밀해석실(판요소·진동·이동경로)'),
+                  style: const TextStyle(fontSize: 11),
                 ),
               ),
             ],
@@ -379,10 +391,10 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
                     color: Color(0xFF94A3B8),
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '어려운 건축 구조 용어 쉽게 보기 (사전)',
-                      style: TextStyle(
+                      tr('Structural Terms Made Simple (Glossary)', '어려운 건축 구조 용어 쉽게 보기 (사전)'),
+                      style: const TextStyle(
                         color: Color(0xFF94A3B8),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -552,23 +564,29 @@ class _CommercialEngineeringLabDialogState
             children: [
               const Icon(Icons.engineering_rounded, color: Color(0xFF38BDF8), size: 22),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '상용 정밀 해석실 (Plate FEM · 진동 · 포락 · 반입경로)',
+                      tr(
+                        'Commercial Engineering Lab (Plate FEM · Modal · Envelope · Path)',
+                        '상용 정밀 해석실 (Plate FEM · 진동 · 포락 · 반입경로)',
+                      ),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      '전문가 정밀 검증과 비전문가 쉬운 판정을 동시에 제공합니다',
+                      tr(
+                        'Combines expert FEM code verification with plain-language safety verdicts',
+                        '전문가 정밀 검증과 비전문가 쉬운 판정을 동시에 제공합니다',
+                      ),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
                     ),
                   ],
                 ),
@@ -606,28 +624,36 @@ class _CommercialEngineeringLabDialogState
                 ButtonSegment(
                   value: 0,
                   label: Text(
-                    compact ? '판요소' : '판요소·개구부',
+                    compact
+                        ? tr('Plate', '판요소')
+                        : tr('Plate·Openings', '판요소·개구부'),
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
                 ButtonSegment(
                   value: 1,
                   label: Text(
-                    compact ? '진동' : '고유치·진동',
+                    compact
+                        ? tr('Modal', '진동')
+                        : tr('Modal·Vibration', '고유치·진동'),
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
                 ButtonSegment(
                   value: 2,
                   label: Text(
-                    compact ? '포락' : '전조합 포락',
+                    compact
+                        ? tr('Envelope', '포락')
+                        : tr('All Envelope', '전조합 포락'),
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
                 ButtonSegment(
                   value: 3,
                   label: Text(
-                    compact ? '경로·3D' : '반입경로·3D단면',
+                    compact
+                        ? tr('Path·3D', '경로·3D')
+                        : tr('Path·3D Cut', '반입경로·3D단면'),
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
@@ -685,17 +711,26 @@ class _CommercialEngineeringLabDialogState
       padding: const EdgeInsets.all(14),
       children: [
         _infoBanner(
-          '2D Mindlin-Reissner Q4 판요소(Plate Shell) 슬래브 정밀 해석',
-          '바닥판을 ${p.nx}×${p.ny} 유한요소 격자로 쪼개 계단실/엘리베이터 구멍(개구부) 주변의 힘 집중과 실제 바닥 처짐을 계산합니다.',
+          tr(
+            '2D Mindlin-Reissner Q4 Plate Shell Slab FEM Analysis',
+            '2D Mindlin-Reissner Q4 판요소(Plate Shell) 슬래브 정밀 해석',
+          ),
+          tr(
+            'Meshes the floor slab into a ${p.nx}×${p.ny} FEM grid to compute stress concentration around stairwell/elevator openings and true slab deflection.',
+            '바닥판을 ${p.nx}×${p.ny} 유한요소 격자로 쪼개 계단실/엘리베이터 구멍(개구부) 주변의 힘 집중과 실제 바닥 처짐을 계산합니다.',
+          ),
         ),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: _kpiBox(
-                '판요소 최대 처짐 (${p.floor}층)',
+                tr('Plate Max Deflection (${p.floor}F)', '판요소 최대 처짐 (${p.floor}층)'),
                 UnitConverter.formatDisplacement(p.maxDeflectionMm, u),
-                '허용 ${UnitConverter.formatDisplacement(p.allowableDeflectionMm, u)}',
+                tr(
+                  'Limit ${UnitConverter.formatDisplacement(p.allowableDeflectionMm, u)}',
+                  '허용 ${UnitConverter.formatDisplacement(p.allowableDeflectionMm, u)}',
+                ),
                 p.deflectionRatio > 1.0
                     ? const Color(0xFFEF4444)
                     : const Color(0xFF10B981),
@@ -704,7 +739,7 @@ class _CommercialEngineeringLabDialogState
             const SizedBox(width: 8),
             Expanded(
               child: _kpiBox(
-                '판요소 최대 휨응력',
+                tr('Plate Peak Bending Stress', '판요소 최대 휨응력'),
                 UnitConverter.formatStress(p.maxPlateStressMpa, u),
                 p.solverLabel,
                 const Color(0xFF38BDF8),
@@ -734,10 +769,13 @@ class _CommercialEngineeringLabDialogState
         const SizedBox(height: 10),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                '바닥 개구부(계단실 · ELV · 반입구) 관리',
-                style: TextStyle(
+                tr(
+                  'Slab Openings (Stairwell · Elevator · Hatch)',
+                  '바닥 개구부(계단실 · ELV · 반입구) 관리',
+                ),
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -751,7 +789,9 @@ class _CommercialEngineeringLabDialogState
                   ...widget.openings,
                   SlabOpening(
                     id: id,
-                    label: widget.openings.isEmpty ? '계단실/ELV 개구부' : '장비 반입구',
+                    label: widget.openings.isEmpty
+                        ? tr('Stairwell/ELV Opening', '계단실/ELV 개구부')
+                        : tr('Equipment Hatch', '장비 반입구'),
                     floor: 0,
                     xM: (widget.config.totalWidthX * 0.25).clamp(2.0, 12.0),
                     yM: (widget.config.totalDepthY * 0.30).clamp(2.0, 10.0),
@@ -762,15 +802,21 @@ class _CommercialEngineeringLabDialogState
                 widget.onOpeningsChanged(next);
               },
               icon: const Icon(Icons.add_box_outlined, size: 15),
-              label: const Text('개구부 추가', style: TextStyle(fontSize: 11)),
+              label: Text(
+                tr('Add Opening', '개구부 추가'),
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 6),
         if (widget.openings.isEmpty)
-          const Text(
-            '등록된 슬래브 개구부가 없습니다. [개구부 추가]를 눌러 계단실·반입구 주변 응력 집중을 확인해보세요.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+          Text(
+            tr(
+              'No slab openings yet. Click [Add Opening] to inspect stress concentration around stairwells or hatches.',
+              '등록된 슬래브 개구부가 없습니다. [개구부 추가]를 눌러 계단실·반입구 주변 응력 집중을 확인해보세요.',
+            ),
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
           )
         else
           ...widget.openings.map(
@@ -788,7 +834,10 @@ class _CommercialEngineeringLabDialogState
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${op.label} • 중심 (${op.xM.toStringAsFixed(1)}, ${op.yM.toStringAsFixed(1)}m) • 크기 ${op.widthM.toStringAsFixed(1)}×${op.depthM.toStringAsFixed(1)}m',
+                      tr(
+                        '${op.label} • Center (${op.xM.toStringAsFixed(1)}, ${op.yM.toStringAsFixed(1)}m) • Size ${op.widthM.toStringAsFixed(1)}×${op.depthM.toStringAsFixed(1)}m',
+                        '${op.label} • 중심 (${op.xM.toStringAsFixed(1)}, ${op.yM.toStringAsFixed(1)}m) • 크기 ${op.widthM.toStringAsFixed(1)}×${op.depthM.toStringAsFixed(1)}m',
+                      ),
                       style: const TextStyle(color: Colors.white, fontSize: 11),
                     ),
                   ),
@@ -814,7 +863,10 @@ class _CommercialEngineeringLabDialogState
       padding: const EdgeInsets.all(14),
       children: [
         _infoBanner(
-          '고유치(Modal) 해석 & 바닥 진동·공진 검토 (AISC DG11)',
+          tr(
+            'Modal Eigenvalue & Floor Vibration / Resonance Check (AISC DG11)',
+            '고유치(Modal) 해석 & 바닥 진동·공진 검토 (AISC DG11)',
+          ),
           m.plainLanguageSummary,
           accent: m.isResonanceRisk
               ? const Color(0xFFEF4444)
@@ -827,9 +879,9 @@ class _CommercialEngineeringLabDialogState
           children: [
             Expanded(
               child: _kpiBox(
-                '바닥 수직 고유진동수',
+                tr('Floor Vertical Natural Freq.', '바닥 수직 고유진동수'),
                 '${m.floorNaturalFreqHz.toStringAsFixed(2)} Hz',
-                '5Hz 이상 쾌적 권장',
+                tr('≥5 Hz recommended', '5Hz 이상 쾌적 권장'),
                 m.floorNaturalFreqHz >= 5.0
                     ? const Color(0xFF10B981)
                     : const Color(0xFFF59E0B),
@@ -838,9 +890,12 @@ class _CommercialEngineeringLabDialogState
             const SizedBox(width: 8),
             Expanded(
               child: _kpiBox(
-                '보행 진동 가속도',
+                tr('Walking Peak Accel.', '보행 진동 가속도'),
                 '${m.walkingPeakAccelPercentG.toStringAsFixed(3)} %g',
-                '허용 기준 ≤ ${m.allowableAccelPercentG.toStringAsFixed(2)} %g',
+                tr(
+                  'Limit ≤ ${m.allowableAccelPercentG.toStringAsFixed(2)} %g',
+                  '허용 기준 ≤ ${m.allowableAccelPercentG.toStringAsFixed(2)} %g',
+                ),
                 m.passesComfortCriterion
                     ? const Color(0xFF10B981)
                     : const Color(0xFFEF4444),
@@ -861,10 +916,13 @@ class _CommercialEngineeringLabDialogState
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '회전 장비 가동 속도 (RPM) 공진 시뮬레이션',
-                      style: TextStyle(
+                      tr(
+                        'Rotating Equipment RPM Resonance Simulator',
+                        '회전 장비 가동 속도 (RPM) 공진 시뮬레이션',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -891,7 +949,10 @@ class _CommercialEngineeringLabDialogState
                 onChanged: widget.onEquipmentRpmChanged,
               ),
               Text(
-                '※ 냉동기·펌프·CNC·공조기 등 회전 기계의 RPM을 맞추면 바닥과의 공진(울림) 위험을 즉시 진단합니다.',
+                tr(
+                  '※ Dial in chiller, pump, CNC, or AHU operating RPM to instantly detect floor resonance risk.',
+                  '※ 냉동기·펌프·CNC·공조기 등 회전 기계의 RPM을 맞추면 바닥과의 공진(울림) 위험을 즉시 진단합니다.',
+                ),
                 style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
               ),
             ],
@@ -899,7 +960,10 @@ class _CommercialEngineeringLabDialogState
         ),
         const SizedBox(height: 10),
         Text(
-          '건물 전체 고유진동 모드 (${m.solverBackend})',
+          tr(
+            'Building Global Natural Modes (${m.solverBackend})',
+            '건물 전체 고유진동 모드 (${m.solverBackend})',
+          ),
           style: const TextStyle(
             color: Color(0xFF38BDF8),
             fontSize: 11.5,
@@ -963,15 +1027,23 @@ class _CommercialEngineeringLabDialogState
       padding: const EdgeInsets.all(14),
       children: [
         _infoBanner(
-          'KDS 41 전 하중조합 자동 포락(Envelope: LC1~LC7) 해석',
-          '평상시·자중·활하중·체커보드·지진(X/Y)·풍하중 7가지 시나리오를 한 번에 계산해 가장 불리한 최악 조건(지배 조합)을 자동으로 찾습니다.',
+          tr(
+            'All-Combo KDS 41 Load Envelope (LC1~LC7) Solver',
+            'KDS 41 전 하중조합 자동 포락(Envelope: LC1~LC7) 해석',
+          ),
+          tr(
+            'Evaluates all 7 load cases (service, dead, gravity, checkerboard, seismic X/Y, wind) at once to find the governing worst case.',
+            '평상시·자중·활하중·체커보드·지진(X/Y)·풍하중 7가지 시나리오를 한 번에 계산해 가장 불리한 최악 조건(지배 조합)을 자동으로 찾습니다.',
+          ),
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
           onPressed: widget.onRunAllComboEnvelope,
           icon: const Icon(Icons.bolt_rounded, size: 16),
           label: Text(
-            env == null ? 'LC1~LC7 전체 조합 일괄 해석 실행' : '포락 해석 다시 실행',
+            env == null
+                ? tr('Run All LC1~LC7 Envelope Analysis', 'LC1~LC7 전체 조합 일괄 해석 실행')
+                : tr('Re-Run Envelope Analysis', '포락 해석 다시 실행'),
             style: const TextStyle(fontSize: 12),
           ),
         ),
@@ -990,7 +1062,10 @@ class _CommercialEngineeringLabDialogState
               ),
             ),
             child: Text(
-              '지배 하중조합: ${env.governingCombo.shortCode}  •  최대 검토비 ${(env.worstCodeRatio * 100).toStringAsFixed(1)}%  •  최대 처짐 ${UnitConverter.formatDisplacement(env.worstDeflectionMm, u)}  •  총 초과 부재 ${env.totalUniqueOverstressed}개',
+              tr(
+                'Governing: ${env.governingCombo.shortCode}  •  Max Ratio ${(env.worstCodeRatio * 100).toStringAsFixed(1)}%  •  Max δ ${UnitConverter.formatDisplacement(env.worstDeflectionMm, u)}  •  NG Members: ${env.totalUniqueOverstressed}',
+                '지배 하중조합: ${env.governingCombo.shortCode}  •  최대 검토비 ${(env.worstCodeRatio * 100).toStringAsFixed(1)}%  •  최대 처짐 ${UnitConverter.formatDisplacement(env.worstDeflectionMm, u)}  •  총 초과 부재 ${env.totalUniqueOverstressed}개',
+              ),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11.5,
@@ -1038,7 +1113,10 @@ class _CommercialEngineeringLabDialogState
                     ),
                     Expanded(
                       child: Text(
-                        '지배부재 ${e.criticalMemberId} · δ=${UnitConverter.formatDisplacement(e.maxDeflectionMm, u)}',
+                        tr(
+                          'Critical ${e.criticalMemberId} · δ=${UnitConverter.formatDisplacement(e.maxDeflectionMm, u)}',
+                          '지배부재 ${e.criticalMemberId} · δ=${UnitConverter.formatDisplacement(e.maxDeflectionMm, u)}',
+                        ),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFFCBD5E1),
@@ -1070,8 +1148,14 @@ class _CommercialEngineeringLabDialogState
       padding: const EdgeInsets.all(14),
       children: [
         _infoBanner(
-          '장비 반입 이동경로 시뮬레이션 · 3D 단면 절단 · 임계 파괴 배율',
-          '장비를 출입구(반입구)에서 설치 자리까지 지게차·대차로 밀고 갈 때 통과하는 바닥 전체의 안전성을 검증하고, 3D 단면을 잘라 내부를 관찰합니다.',
+          tr(
+            'Equipment Moving Path · 3D Section Cut · Load Scale Test',
+            '장비 반입 이동경로 시뮬레이션 · 3D 단면 절단 · 임계 파괴 배율',
+          ),
+          tr(
+            'Checks every slab bay along the rigging route from loading dock to final spot, and slices the 3D frame for interior inspection.',
+            '장비를 출입구(반입구)에서 설치 자리까지 지게차·대차로 밀고 갈 때 통과하는 바닥 전체의 안전성을 검증하고, 3D 단면을 잘라 내부를 관찰합니다.',
+          ),
         ),
         const SizedBox(height: 10),
         // 1. Moving Load Path Simulator
@@ -1085,8 +1169,8 @@ class _CommercialEngineeringLabDialogState
                 icon: const Icon(Icons.route_rounded, size: 15),
                 label: Text(
                   widget.config.placedObjects.isEmpty
-                      ? '먼저 사물을 1개 이상 배치하세요'
-                      : '반입구 → 설치위치 이동경로 안전 검증',
+                      ? tr('Place at least 1 object first', '먼저 사물을 1개 이상 배치하세요')
+                      : tr('Verify Dock → Final Spot Moving Path', '반입구 → 설치위치 이동경로 안전 검증'),
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
@@ -1160,9 +1244,12 @@ class _CommercialEngineeringLabDialogState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '3D 단면 절단(Section Cut) · 특정 층 단독 보기 · 하중 배율 시험',
-                style: TextStyle(
+              Text(
+                tr(
+                  '3D Section Cut · Floor Isolation · Incremental Load Multiplier',
+                  '3D 단면 절단(Section Cut) · 특정 층 단독 보기 · 하중 배율 시험',
+                ),
+                style: const TextStyle(
                   color: Color(0xFF38BDF8),
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -1171,9 +1258,9 @@ class _CommercialEngineeringLabDialogState
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Text(
-                    '층 단독 보기:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                  Text(
+                    tr('Isolate Floor:', '층 단독 보기:'),
+                    style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1182,7 +1269,10 @@ class _CommercialEngineeringLabDialogState
                       child: Row(
                         children: [
                           ChoiceChip(
-                            label: const Text('전체 층', style: TextStyle(fontSize: 10.5)),
+                            label: Text(
+                              tr('All Floors', '전체 층'),
+                              style: const TextStyle(fontSize: 10.5),
+                            ),
                             selected: widget.isolatedFloor == null,
                             onSelected: (_) => widget.onIsolatedFloorChanged(null),
                           ),
@@ -1192,7 +1282,10 @@ class _CommercialEngineeringLabDialogState
                             return Padding(
                               padding: const EdgeInsets.only(right: 4),
                               child: ChoiceChip(
-                                label: Text('$fl층만', style: const TextStyle(fontSize: 10.5)),
+                                label: Text(
+                                  tr('${fl}F Only', '$fl층만'),
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
                                 selected: widget.isolatedFloor == fl,
                                 onSelected: (_) => widget.onIsolatedFloorChanged(fl),
                               ),
@@ -1207,9 +1300,9 @@ class _CommercialEngineeringLabDialogState
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Text(
-                    'X축 3D 단면 절단:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                  Text(
+                    tr('X-Axis 3D Section Cut:', 'X축 3D 단면 절단:'),
+                    style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
                   ),
                   Expanded(
                     child: Slider(
@@ -1228,9 +1321,9 @@ class _CommercialEngineeringLabDialogState
               ),
               Row(
                 children: [
-                  const Text(
-                    '임계 파괴 증분 배율:',
-                    style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
+                  Text(
+                    tr('Load Scale Multiplier:', '임계 파괴 증분 배율:'),
+                    style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11),
                   ),
                   Expanded(
                     child: Slider(
@@ -1271,10 +1364,13 @@ class _CommercialEngineeringLabDialogState
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '도면 2점 축척 보정 (PDF/이미지 기준선 거리)',
-                      style: TextStyle(
+                      tr(
+                        'Blueprint 2-Point Scale Calibration (Ref. Length)',
+                        '도면 2점 축척 보정 (PDF/이미지 기준선 거리)',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -1282,7 +1378,10 @@ class _CommercialEngineeringLabDialogState
                     ),
                   ),
                   Text(
-                    '기준선 = ${widget.calibration.realDistanceM.toStringAsFixed(1)}m',
+                    tr(
+                      'Ref = ${widget.calibration.realDistanceM.toStringAsFixed(1)}m',
+                      '기준선 = ${widget.calibration.realDistanceM.toStringAsFixed(1)}m',
+                    ),
                     style: const TextStyle(
                       color: Color(0xFF38BDF8),
                       fontSize: 11,
@@ -1304,7 +1403,10 @@ class _CommercialEngineeringLabDialogState
                 ),
               ),
               Text(
-                '보정된 도면 전체 폭 환산: 약 ${widget.calibration.impliedTotalWidthM.toStringAsFixed(1)} m (기준 스팬에 자동 매칭)',
+                tr(
+                  'Calibrated Blueprint Width: ~${widget.calibration.impliedTotalWidthM.toStringAsFixed(1)} m (auto-matched to frame span)',
+                  '보정된 도면 전체 폭 환산: 약 ${widget.calibration.impliedTotalWidthM.toStringAsFixed(1)} m (기준 스팬에 자동 매칭)',
+                ),
                 style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
               ),
             ],

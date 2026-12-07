@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../engine/app_l10n.dart';
 import '../engine/file_saver.dart';
 import '../engine/mgt_exporter.dart';
 import '../engine/midas_api_client.dart';
@@ -70,16 +71,19 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               foregroundColor: const Color(0xFFCBD5E1),
               side: const BorderSide(color: Color(0xFF24344F)),
             ),
-            segments: const [
-              ButtonSegment(
+            segments: [
+              const ButtonSegment(
                 value: 0,
                 icon: Icon(Icons.analytics_outlined, size: 15),
                 label: Text('KDS 41·QA', style: TextStyle(fontSize: 11.5)),
               ),
               ButtonSegment(
                 value: 1,
-                icon: Icon(Icons.file_download_outlined, size: 15),
-                label: Text('내보내기', style: TextStyle(fontSize: 11.5)),
+                icon: const Icon(Icons.file_download_outlined, size: 15),
+                label: Text(
+                  tr('Export', '내보내기'),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
               ),
             ],
             selected: {_tabIndex},
@@ -112,7 +116,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
         ],
         // 1. Before / After Design Comparison Card
         _card(
-          title: '보강 전/후 대안 비교 (What-if)',
+          title: tr('Before / After Comparison (What-if)', '보강 전/후 대안 비교 (What-if)'),
           icon: Icons.compare_arrows_rounded,
           child: _buildComparisonWidget(res),
         ),
@@ -120,53 +124,77 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
 
         // 2. QA/QC Gate 1~3 Verification Card
         _card(
-          title: 'BEP QA/QC 검증 게이트 (Gate 1~3)',
+          title: tr('BEP QA/QC Verification Gates (1~3)', 'BEP QA/QC 검증 게이트 (Gate 1~3)'),
           icon: Icons.verified_user_outlined,
           child: Column(
             children: [
               _gateRow(
-                'Gate 1: 절점·요소 정합성',
-                '절점 ${res.nodes.length} / 부재 ${res.members.length} (미연결 0)',
+                tr('Gate 1: Node/Member Topology', 'Gate 1: 절점·요소 정합성'),
+                tr(
+                  '${res.nodes.length} Nodes / ${res.members.length} Members (0 Orphan)',
+                  '절점 ${res.nodes.length} / 부재 ${res.members.length} (미연결 0)',
+                ),
                 qa.gate1TopologyPass,
               ),
               const SizedBox(height: 6),
               _gateRow(
-                'Gate 2: 내부 하중 집계',
-                '총 계수하중 ${qa.totalFactoredLoadKN.toStringAsFixed(0)} kN',
+                tr('Gate 2: Factored Load Tally', 'Gate 2: 내부 하중 집계'),
+                tr(
+                  'Total Factored Load ${qa.totalFactoredLoadKN.toStringAsFixed(0)} kN',
+                  '총 계수하중 ${qa.totalFactoredLoadKN.toStringAsFixed(0)} kN',
+                ),
                 qa.gate2LoadsPass,
               ),
               const SizedBox(height: 6),
               _gateRow(
-                'Gate 3: 정적 평형 검산 (ΣFz = ΣRz)',
-                '수직반력 ${qa.totalSupportReactionKN.toStringAsFixed(0)} kN (오차 ${qa.equilibriumErrorPercent.toStringAsFixed(3)}%)',
+                tr('Gate 3: Static Equilibrium (ΣFz = ΣRz)', 'Gate 3: 정적 평형 검산 (ΣFz = ΣRz)'),
+                tr(
+                  'Vertical Reaction ${qa.totalSupportReactionKN.toStringAsFixed(0)} kN (Err ${qa.equilibriumErrorPercent.toStringAsFixed(3)}%)',
+                  '수직반력 ${qa.totalSupportReactionKN.toStringAsFixed(0)} kN (오차 ${qa.equilibriumErrorPercent.toStringAsFixed(3)}%)',
+                ),
                 qa.gate3EquilibriumPass,
               ),
               if (qa.totalLateralLoadKN > 1.0) ...[
                 const SizedBox(height: 6),
                 _gateRow(
-                  'Gate 3: 수평 횡하중 평형 (ΣFh = ΣRh)',
-                  '밑면전단력 ${qa.totalLateralReactionKN.toStringAsFixed(0)} kN (오차 ${qa.lateralEquilibriumErrorPercent.toStringAsFixed(3)}%)',
+                  tr('Gate 3: Lateral Equilibrium (ΣFh = ΣRh)', 'Gate 3: 수평 횡하중 평형 (ΣFh = ΣRh)'),
+                  tr(
+                    'Base Shear ${qa.totalLateralReactionKN.toStringAsFixed(0)} kN (Err ${qa.lateralEquilibriumErrorPercent.toStringAsFixed(3)}%)',
+                    '밑면전단력 ${qa.totalLateralReactionKN.toStringAsFixed(0)} kN (오차 ${qa.lateralEquilibriumErrorPercent.toStringAsFixed(3)}%)',
+                  ),
                   qa.lateralEquilibriumErrorPercent < 0.1,
                 ),
                 const SizedBox(height: 6),
                 _gateRow(
-                  'Gate 3: 층간변위각 (KDS 41 ≤ 0.015)',
-                  '최대 Δ/h=${qa.maxDriftRatio.toStringAsFixed(4)} • P-Δ θ=${qa.maxPDeltaTheta.toStringAsFixed(3)}',
+                  tr('Gate 3: Story Drift Ratio (≤ 0.015)', 'Gate 3: 층간변위각 (KDS 41 ≤ 0.015)'),
+                  tr(
+                    'Max Δ/h=${qa.maxDriftRatio.toStringAsFixed(4)} • P-Δ θ=${qa.maxPDeltaTheta.toStringAsFixed(3)}',
+                    '최대 Δ/h=${qa.maxDriftRatio.toStringAsFixed(4)} • P-Δ θ=${qa.maxPDeltaTheta.toStringAsFixed(3)}',
+                  ),
                   qa.gate3DriftPass,
                 ),
               ],
               const SizedBox(height: 6),
               _gateRow(
-                'Gate 3: KDS 41 강도·펀칭전단',
+                tr('Gate 3: KDS 41 Strength & Punching', 'Gate 3: KDS 41 강도·펀칭전단'),
                 qa.overstressedMemberCount == 0 && qa.maxPunchingShearRatio <= 1.0
-                    ? '전 부재 안전 (펀칭비 ${qa.maxPunchingShearRatio.toStringAsFixed(2)})'
-                    : 'NG ${qa.overstressedMemberCount}개 / 펀칭비 ${qa.maxPunchingShearRatio.toStringAsFixed(2)}',
+                    ? tr(
+                        'All Members OK (Punching ${qa.maxPunchingShearRatio.toStringAsFixed(2)})',
+                        '전 부재 안전 (펀칭비 ${qa.maxPunchingShearRatio.toStringAsFixed(2)})',
+                      )
+                    : tr(
+                        '${qa.overstressedMemberCount} NG / Punching ${qa.maxPunchingShearRatio.toStringAsFixed(2)}',
+                        'NG ${qa.overstressedMemberCount}개 / 펀칭비 ${qa.maxPunchingShearRatio.toStringAsFixed(2)}',
+                      ),
                 qa.gate3StressPass,
               ),
               const SizedBox(height: 6),
               _gateRow(
-                'Gate 3: 보 장기처짐 사용성 (L/240)',
-                '최대 처짐 ${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                tr('Gate 3: Long-Term Deflection (L/240)', 'Gate 3: 보 장기처짐 사용성 (L/240)'),
+                tr(
+                  'Max Deflection ${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                  '최대 처짐 ${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                ),
                 qa.gate3DeflectionPass,
               ),
             ],
@@ -176,7 +204,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
 
         if (res.config.loadCombination.hasLateralLoad && res.storyDrifts.isNotEmpty) ...[
           _card(
-            title: '층간변위(Story Drift) 및 P-Delta 분포',
+            title: tr('Story Drift & P-Delta Profile', '층간변위(Story Drift) 및 P-Delta 분포'),
             icon: Icons.bar_chart_rounded,
             child: _buildStoryDriftChart(res.storyDrifts),
           ),
@@ -185,7 +213,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
 
         if (res.shearWalls.isNotEmpty) ...[
           _card(
-            title: '코어 전단벽 (2D Q4 Shell) 전단 검토',
+            title: tr('Core Shear Wall (2D Q4 Shell) Check', '코어 전단벽 (2D Q4 Shell) 전단 검토'),
             icon: Icons.view_column_rounded,
             child: _buildShearWallSummary(res.shearWalls),
           ),
@@ -194,7 +222,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
 
         // 3. Internal Gravity Load Breakdown
         _card(
-          title: '내부 하중 구성 (비계수 기준)',
+          title: tr('Internal Gravity Load Breakdown (Unfactored)', '내부 하중 구성 (비계수 기준)'),
           icon: Icons.pie_chart_outline_rounded,
           child: _buildLoadBreakdown(qa),
         ),
@@ -202,7 +230,7 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
 
         // 4. Top Vulnerable Members by KDS 41 Code Ratio
         _card(
-          title: 'KDS 41 주요 취약부재 (클릭 시 3D 강조)',
+          title: tr('Critical Members (Click to Highlight 3D)', 'KDS 41 주요 취약부재 (클릭 시 3D 강조)'),
           icon: Icons.format_list_numbered_rounded,
           child: Column(
             children: topMembers.map((m) {
@@ -319,17 +347,20 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '현재 모델을 기준안(보강 전)으로 스냅샷 저장한 뒤 단면이나 하중을 변경하면 응력·처짐·물량 변화를 즉시 비교합니다.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+          Text(
+            tr(
+              'Save the current model as a pre-retrofit baseline snapshot, then modify sections or loads to compare stress, deflection, and quantities instantly.',
+              '현재 모델을 기준안(보강 전)으로 스냅샷 저장한 뒤 단면이나 하중을 변경하면 응력·처짐·물량 변화를 즉시 비교합니다.',
+            ),
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
           ),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
             onPressed: widget.onCaptureBaseline,
             icon: const Icon(Icons.bookmark_add_outlined, size: 15),
-            label: const Text(
-              '현재안 스냅샷 저장 (보강 전 기준)',
-              style: TextStyle(fontSize: 11.5),
+            label: Text(
+              tr('Save Baseline Snapshot (Pre-Retrofit)', '현재안 스냅샷 저장 (보강 전 기준)'),
+              style: const TextStyle(fontSize: 11.5),
             ),
           ),
         ],
@@ -376,27 +407,27 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         diffRow(
-          'KDS 41 최대비',
+          tr('Max KDS 41 Ratio', 'KDS 41 최대비'),
           base.maxCodeRatio.toStringAsFixed(2),
           res.maxCodeRatio.toStringAsFixed(2),
           dRatio,
         ),
         diffRow(
-          '최대 처짐 (mm)',
+          tr('Max Deflection (mm)', '최대 처짐 (mm)'),
           base.maxDeflectionMm.toStringAsFixed(1),
           res.maxDeflectionMm.toStringAsFixed(1),
           dDefl,
         ),
         if (res.config.material.isSteel)
           diffRow(
-            '철골 물량 (ton)',
+            tr('Steel Weight (ton)', '철골 물량 (ton)'),
             base.takeoff.steelWeightTon.toStringAsFixed(1),
             res.takeoff.steelWeightTon.toStringAsFixed(1),
             dSteel,
           )
         else
           diffRow(
-            '콘크리트 (m³)',
+            tr('Concrete Volume (m³)', '콘크리트 (m³)'),
             base.takeoff.concreteVolumeM3.toStringAsFixed(0),
             res.takeoff.concreteVolumeM3.toStringAsFixed(0),
             dConc,
@@ -408,7 +439,10 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: widget.onCaptureBaseline,
-                child: const Text('기준 갱신', style: TextStyle(fontSize: 11)),
+                child: Text(
+                  tr('Update Baseline', '기준 갱신'),
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -416,9 +450,9 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               child: TextButton(
                 style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 onPressed: widget.onClearBaseline,
-                child: const Text(
-                  '비교 해제',
-                  style: TextStyle(fontSize: 11, color: Color(0xFFF87171)),
+                child: Text(
+                  tr('Clear Comparison', '비교 해제'),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFF87171)),
                 ),
               ),
             ),
@@ -438,13 +472,13 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
     final safeTotal = total > 1e-6 ? total : 1.0;
 
     final entries = [
-      ('자중 (Self-Weight)', qa.totalSelfWeightKN, const Color(0xFF38BDF8)),
-      ('마감·설비 (SDL)', qa.totalSdlKN, const Color(0xFF818CF8)),
-      ('바닥 활하중 (LL)', qa.totalLiveKN, const Color(0xFF34D399)),
-      ('장비 집중하중', qa.totalPointLoadKN, const Color(0xFFFF4D6D)),
-      ('벽체 선하중', qa.totalLineLoadKN, const Color(0xFFF59E0B)),
-      ('구역 할증하중', qa.totalPatchLoadKN, const Color(0xFFC084FC)),
-    ].where((e) => e.$2 > 0.01 || e.$1.startsWith('자중')).toList();
+      (tr('Self-Weight (SW)', '자중 (Self-Weight)'), qa.totalSelfWeightKN, const Color(0xFF38BDF8)),
+      (tr('Superimposed Dead (SDL)', '마감·설비 (SDL)'), qa.totalSdlKN, const Color(0xFF818CF8)),
+      (tr('Floor Live Load (LL)', '바닥 활하중 (LL)'), qa.totalLiveKN, const Color(0xFF34D399)),
+      (tr('Equipment Point Loads', '장비 집중하중'), qa.totalPointLoadKN, const Color(0xFFFF4D6D)),
+      (tr('Wall Line Loads', '벽체 선하중'), qa.totalLineLoadKN, const Color(0xFFF59E0B)),
+      (tr('Zone Patch Loads', '구역 할증하중'), qa.totalPatchLoadKN, const Color(0xFFC084FC)),
+    ].where((e) => e.$2 > 0.01 || e.$1.contains('Self-Weight')).toList();
 
     return Column(
       children: [
@@ -574,7 +608,10 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                 ),
               ),
               Text(
-                'V=${w.shearForceKN.toStringAsFixed(0)}kN • 비 ${w.utilizationRatio.toStringAsFixed(2)}',
+                tr(
+                  'V=${w.shearForceKN.toStringAsFixed(0)}kN • Ratio ${w.utilizationRatio.toStringAsFixed(2)}',
+                  'V=${w.shearForceKN.toStringAsFixed(0)}kN • 비 ${w.utilizationRatio.toStringAsFixed(2)}',
+                ),
                 style: TextStyle(
                   color: c,
                   fontSize: 10.5,
@@ -607,17 +644,17 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
             baseline: widget.baseline,
           ),
           'html',
-          '인쇄·PDF용 검토서 (.html)',
+          tr('Printable Calculation Report (.html)', '인쇄·PDF용 검토서 (.html)'),
         ),
       _ExportFormat.csv => (
           MidasMgtExporter.generateMemberCsv(widget.result),
           'csv',
-          '전수 부재 응력표 (.csv)',
+          tr('All-Member Stress Table (.csv)', '전수 부재 응력표 (.csv)'),
         ),
       _ExportFormat.projectJson => (
           MidasMgtExporter.generateProjectJson(widget.result.config),
           'bims',
-          '프로젝트 파일 (.bims)',
+          tr('Project File (.bims)', '프로젝트 파일 (.bims)'),
         ),
     };
 
@@ -656,7 +693,10 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                         ),
                       ),
                       Text(
-                        '엔진: ${widget.result.solverEngineLabel}',
+                        tr(
+                          'Engine: ${widget.result.solverEngineLabel}',
+                          '엔진: ${widget.result.solverEngineLabel}',
+                        ),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Color(0xFF94A3B8),
@@ -679,9 +719,9 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                     ),
                     onPressed: widget.onOpenVersionDialog,
                     icon: const Icon(Icons.system_update_alt_rounded, size: 14),
-                    label: const Text(
-                      '업데이트',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    label: Text(
+                      tr('Update', '업데이트'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                     ),
                   ),
               ],
@@ -694,8 +734,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
               _formatChip(_ExportFormat.mgt, 'midas .mgt'),
               _formatChip(_ExportFormat.midasApi, 'midas API'),
               _formatChip(_ExportFormat.htmlReport, 'PDF/HTML'),
-              _formatChip(_ExportFormat.csv, '부재표 .csv'),
-              _formatChip(_ExportFormat.projectJson, '저장 .bims'),
+              _formatChip(_ExportFormat.csv, tr('Members .csv', '부재표 .csv')),
+              _formatChip(_ExportFormat.projectJson, tr('Save .bims', '저장 .bims')),
             ],
           ),
           const SizedBox(height: 8),
@@ -713,14 +753,22 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('$label 내용이 클립보드에 복사되었습니다.'),
+                          content: Text(
+                            tr(
+                              'Copied $label to clipboard.',
+                              '$label 내용이 클립보드에 복사되었습니다.',
+                            ),
+                          ),
                           duration: const Duration(seconds: 2),
                         ),
                       );
                     }
                   },
                   icon: const Icon(Icons.copy_rounded, size: 15),
-                  label: const Text('복사', style: TextStyle(fontSize: 12)),
+                  label: Text(
+                    tr('Copy', '복사'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -738,8 +786,11 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                         SnackBar(
                           content: Text(
                             savedPath != null
-                                ? '파일 저장 완료: $savedPath'
-                                : '웹 환경에서는 클립보드 복사 버튼을 이용해 주세요.',
+                                ? tr('File saved: $savedPath', '파일 저장 완료: $savedPath')
+                                : tr(
+                                    'On web, please use the Copy button.',
+                                    '웹 환경에서는 클립보드 복사 버튼을 이용해 주세요.',
+                                  ),
                           ),
                           duration: const Duration(seconds: 3),
                         ),
@@ -747,7 +798,10 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                     }
                   },
                   icon: const Icon(Icons.save_alt_rounded, size: 15),
-                  label: const Text('파일 저장', style: TextStyle(fontSize: 12)),
+                  label: Text(
+                    tr('Save File', '파일 저장'),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ],
@@ -763,9 +817,12 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                 ),
                 onPressed: widget.onExportPdfReport,
                 icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                label: const Text(
-                  'A4 정식 PDF 구조검토서 발급 & 공유 (2D 히트맵 · KDS 41 · 서명란)',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                label: Text(
+                  tr(
+                    'Export & Share A4 PDF Structural Report (2D Heatmap · KDS 41 · Sign-off)',
+                    'A4 정식 PDF 구조검토서 발급 & 공유 (2D 히트맵 · KDS 41 · 서명란)',
+                  ),
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -775,9 +832,12 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
             OutlinedButton.icon(
               onPressed: () => _showMidasApiPushDialog(context),
               icon: const Icon(Icons.cloud_upload_outlined, size: 15),
-              label: const Text(
-                'midas Gen NX API 실시간 전송 (MAPI-Key)',
-                style: TextStyle(fontSize: 11.5),
+              label: Text(
+                tr(
+                  'Push Live to midas Gen NX API (MAPI-Key)',
+                  'midas Gen NX API 실시간 전송 (MAPI-Key)',
+                ),
+                style: const TextStyle(fontSize: 11.5),
               ),
             ),
           ],
@@ -818,18 +878,21 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131D33),
-        title: const Text(
-          'midas Gen NX REST API 실시간 푸시',
-          style: TextStyle(color: Colors.white, fontSize: 15),
+        title: Text(
+          tr('midas Gen NX REST API Live Push', 'midas Gen NX REST API 실시간 푸시'),
+          style: const TextStyle(color: Colors.white, fontSize: 15),
         ),
         content: SizedBox(
           width: 380,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                '실행 중인 midas Gen NX 워크스테이션의 API Base URL과 MAPI-Key를 입력하면 절점(/db/node)과 부재(/db/elem)를 직접 전송합니다.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+              Text(
+                tr(
+                  'Enter the API Base URL and MAPI-Key of your running midas Gen NX workstation to push nodes (/db/node) and elements (/db/elem).',
+                  '실행 중인 midas Gen NX 워크스테이션의 API Base URL과 MAPI-Key를 입력하면 절점(/db/node)과 부재(/db/elem)를 직접 전송합니다.',
+                ),
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -856,10 +919,13 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel', '취소')),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('API 전송'),
+            child: Text(tr('Push API', 'API 전송')),
           ),
         ],
       ),
