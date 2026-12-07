@@ -59,7 +59,7 @@
 ## v3.1.0 신규 기능
 
 - **GitHub Releases 기반 자동 업데이트** (`lib/engine/auto_updater.dart`, `lib/engine/auto_updater_io.dart`)
-  - 앱 실행 시 비동기 백그라운드 최신 버전 확인 (`knoxxr/bim-stress-sim-3d` GitHub Releases API)
+  - 앱 실행 시 비동기 백그라운드 최신 버전 확인 (`MinaryHub/bim-stress-sim-3d` GitHub Releases API)
   - 현재 OS(Windows `.zip` / macOS `.zip` / Linux `.tar.gz` / Android `.apk`) 전용 패키지 자동 매칭 및 실시간 진행률 스트리밍 다운로드
   - 다운로드 폴더 및 릴리스 페이지 원클릭 열기 지원
 - **앱 버전 관리 & ISO 19650 프로젝트 모델 리비전 관리** (`lib/engine/version_manager.dart`, `lib/widgets/version_update_dialog.dart`)

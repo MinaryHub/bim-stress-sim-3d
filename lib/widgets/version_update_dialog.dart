@@ -361,9 +361,9 @@ class _VersionUpdateDialogState extends State<VersionUpdateDialog> {
               ),
               const SizedBox(height: 10),
               if (upd == null)
-                const Text(
-                  'GitHub Releases(knoxxr/bim-stress-sim-3d)에서 최신 버전을 확인하세요.',
-                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                Text(
+                  'GitHub Releases(${AppVersionInfo.githubOwner}/${AppVersionInfo.githubRepo})에서 최신 버전을 확인하세요.',
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
                 )
               else if (!upd.success)
                 Text(

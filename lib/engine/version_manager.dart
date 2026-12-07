@@ -63,7 +63,7 @@ class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
   static const String currentVersion = '4.1.0';
   static const int buildNumber = 10;
-  static const String githubOwner = 'knoxxr';
+  static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
   static SemVer get currentSemVer => SemVer.parse(currentVersion);

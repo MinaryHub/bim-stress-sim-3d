@@ -16,11 +16,12 @@ void main() {
     });
 
     test('AutoUpdaterService detects newer GitHub release and matches OS asset', () {
+      expect(AppVersionInfo.githubOwner, equals('MinaryHub'));
       final mockJson = <String, dynamic>{
         'tag_name': 'v3.2.0',
         'name': 'BIM StressSim 3D v3.2.0',
         'body': 'New solver optimization',
-        'html_url': 'https://github.com/knoxxr/bim-stress-sim-3d/releases/tag/v3.2.0',
+        'html_url': 'https://github.com/MinaryHub/bim-stress-sim-3d/releases/tag/v3.2.0',
         'published_at': '2026-12-03T10:00:00Z',
         'assets': [
           {
