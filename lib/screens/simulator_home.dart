@@ -320,6 +320,107 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
+  Future<void> _openMobileEasyGuideSheet() async {
+    HapticFeedback.selectionClick();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => SafeArea(
+        top: false,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.86,
+          ),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0E1628),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            border: Border(
+              top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF334155),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.lightbulb_outline_rounded,
+                    color: Color(0xFF34D399),
+                    size: 19,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '비전문가 쉬운 구조 해석 (${AppVersionInfo.displayVersion})',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: PlainLanguageGuidePanel(
+                    report: _plainReport,
+                    primaryAssessment: _objectAssessments.isNotEmpty
+                        ? _objectAssessments.first
+                        : null,
+                    unitSystem: _unitSystem,
+                    onMoveNearColumn: _config.placedObjects.isNotEmpty
+                        ? () {
+                            Navigator.of(context).pop();
+                            _movePrimaryObjectNearColumn();
+                          }
+                        : null,
+                    onAddSpreaderPlate: _config.placedObjects.isNotEmpty
+                        ? () {
+                            Navigator.of(context).pop();
+                            _addSpreaderPlateToPrimary();
+                          }
+                        : null,
+                    onExportPdfReport: () {
+                      Navigator.of(context).pop();
+                      _exportCommercialPdfReport();
+                    },
+                    onOpenEngineeringLab: () {
+                      Navigator.of(context).pop();
+                      _openCommercialLab(isMobile: true);
+                    },
+                    exportingPdf: _exportingPdf,
+                    initiallyExpanded: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openMobileQuickFieldSheet() async {
     HapticFeedback.selectionClick();
     await showModalBottomSheet<void>(
@@ -331,6 +432,15 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         onConfigChanged: _updateConfig,
         onCaptureBaseline: _captureBaseline,
         onCommitRevision: _commitRevision,
+        onOpenEasyGuide: _openMobileEasyGuideSheet,
+        onOpenEngineeringLab: () => _openCommercialLab(isMobile: true),
+        onExportPdfReport: _exportCommercialPdfReport,
+        onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
+        onUndo: _undo,
+        onRedo: _redo,
+        canUndo: _undoStack.isNotEmpty,
+        canRedo: _redoStack.isNotEmpty,
+        hasUpdate: _latestUpdateCheck?.hasUpdate == true,
       ),
     );
   }
@@ -725,11 +835,17 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final pointLoadsCount = _config.pointLoads.length;
     final placedObjectsCount = _config.placedObjects.length;
 
-    return NavigationBar(
-      backgroundColor: const Color(0xFF0E1627),
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
-      selectedIndex: _mobileTab,
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF0E1627),
+        border: Border(top: BorderSide(color: Color(0xFF1E2D4A), width: 1)),
+      ),
+      child: NavigationBar(
+        height: 64,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
+        selectedIndex: _mobileTab,
       onDestinationSelected: (i) {
         HapticFeedback.selectionClick();
         setState(() {
@@ -802,6 +918,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           label: '내보내기',
         ),
       ],
+      ),
     );
   }
 
@@ -846,21 +963,77 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  isMobile
-                      ? 'BIM StressSim'
-                      : '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: isMobile ? 14 : 14.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        isMobile
+                            ? 'BIM StressSim'
+                            : '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: isMobile ? 14 : 14.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                    if (isMobile) ...[
+                      const SizedBox(width: 6),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _openVersionDialog(isMobile: true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (hasUpdate
+                                    ? const Color(0xFF0EA5E9)
+                                    : const Color(0xFF1E293B))
+                                .withValues(alpha: hasUpdate ? 0.26 : 0.85),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: hasUpdate
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (hasUpdate)
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  margin: const EdgeInsets.only(right: 4),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFF38BDF8),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              Text(
+                                'v${AppVersionInfo.currentVersion}',
+                                style: TextStyle(
+                                  color: hasUpdate
+                                      ? const Color(0xFF38BDF8)
+                                      : const Color(0xFFCBD5E1),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 Text(
                   isMobile
-                      ? '${_config.stories}F ${_config.material.code} • ${_config.loadCombination.label.split(':').first}'
+                      ? 'Build ${AppVersionInfo.buildNumber} • ${_config.stories}F ${_config.material.code} • ${_config.loadCombination.label.split(':').first}'
                       : '${_config.name} • ${_config.material.code} • ${_config.baysX}×${_config.baysY} ${_config.stories}F',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -974,60 +1147,53 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   ),
                 ),
         ),
-        if (!isMobile || _undoStack.isNotEmpty)
+        if (!isMobile)
           IconButton(
             tooltip: '실행 취소 (Undo)',
-            visualDensity:
-                isMobile ? VisualDensity.compact : VisualDensity.standard,
             onPressed: _undoStack.isEmpty ? null : _undo,
             icon: const Icon(Icons.undo_rounded, size: 18),
           ),
-        if (!isMobile || _redoStack.isNotEmpty)
+        if (!isMobile)
           IconButton(
             tooltip: '다시 실행 (Redo)',
-            visualDensity:
-                isMobile ? VisualDensity.compact : VisualDensity.standard,
             onPressed: _redoStack.isEmpty ? null : _redo,
             icon: const Icon(Icons.redo_rounded, size: 18),
           ),
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 7 : 8,
-                vertical: 5,
-              ),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              side: BorderSide(
-                color: hasUpdate
+        if (!isMobile)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: BorderSide(
+                  color: hasUpdate
+                      ? const Color(0xFF38BDF8)
+                      : const Color(0xFF283B5E),
+                ),
+                foregroundColor: hasUpdate
                     ? const Color(0xFF38BDF8)
-                    : const Color(0xFF283B5E),
+                    : const Color(0xFFCBD5E1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              foregroundColor:
-                  hasUpdate ? const Color(0xFF38BDF8) : const Color(0xFFCBD5E1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+              onPressed: () => _openVersionDialog(isMobile: false),
+              icon: Icon(
+                hasUpdate
+                    ? Icons.system_update_alt_rounded
+                    : Icons.history_rounded,
+                size: 13.5,
               ),
-            ),
-            onPressed: () => _openVersionDialog(isMobile: isMobile),
-            icon: Icon(
-              hasUpdate
-                  ? Icons.system_update_alt_rounded
-                  : Icons.history_rounded,
-              size: 13.5,
-            ),
-            label: Text(
-              isDesktop || isTablet
-                  ? (hasUpdate
-                      ? '업데이트 v${_latestUpdateCheck!.latestVersion}'
-                      : 'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})')
-                  : 'v${AppVersionInfo.currentVersion}',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              label: Text(
+                hasUpdate
+                    ? '업데이트 v${_latestUpdateCheck!.latestVersion}'
+                    : 'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
-        ),
         if (_result.criticalMember != null)
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -1173,6 +1339,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onMemberOverrideChanged: _handleMemberOverride,
             openings: _slabOpenings,
             movingPathResult: _movingPathResult,
+            plainReport: _plainReport,
+            onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
           ),
         ),
         SizedBox(
@@ -1191,6 +1359,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               onSelectMember: (id) => setState(() => _selectedMemberId = id),
               plainLanguageBanner: _buildPlainLanguageBanner(isMobile: false),
               onExportPdfReport: _exportCommercialPdfReport,
+              onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
             ),
           ),
         ),
@@ -1221,6 +1390,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onMemberOverrideChanged: _handleMemberOverride,
             openings: _slabOpenings,
             movingPathResult: _movingPathResult,
+            plainReport: _plainReport,
+            onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
           ),
         ),
       ],
@@ -1248,6 +1419,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           },
           openings: _slabOpenings,
           movingPathResult: _movingPathResult,
+          plainReport: _plainReport,
+          onOpenEasyGuide: _openMobileEasyGuideSheet,
+          onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
         ),
         ObjectBlueprintPanel(
           config: _config,
@@ -1278,6 +1452,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           showAnalyticsOnly: true,
           plainLanguageBanner: _buildPlainLanguageBanner(isMobile: true),
           onExportPdfReport: _exportCommercialPdfReport,
+          onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
           onSelectMember: (id) {
             setState(() {
               _selectedMemberId = id;
@@ -1292,6 +1467,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onSelectMember: (id) => setState(() => _selectedMemberId = id),
           showExportOnly: true,
           onExportPdfReport: _exportCommercialPdfReport,
+          onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
         ),
       ],
     );

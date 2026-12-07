@@ -506,6 +506,15 @@ class MobileQuickFieldSheet extends StatefulWidget {
   final ValueChanged<BuildingConfig> onConfigChanged;
   final VoidCallback onCaptureBaseline;
   final void Function(String note, Iso19650Status status) onCommitRevision;
+  final VoidCallback? onOpenEasyGuide;
+  final VoidCallback? onOpenEngineeringLab;
+  final VoidCallback? onExportPdfReport;
+  final VoidCallback? onOpenVersionDialog;
+  final VoidCallback? onUndo;
+  final VoidCallback? onRedo;
+  final bool canUndo;
+  final bool canRedo;
+  final bool hasUpdate;
 
   const MobileQuickFieldSheet({
     super.key,
@@ -513,6 +522,15 @@ class MobileQuickFieldSheet extends StatefulWidget {
     required this.onConfigChanged,
     required this.onCaptureBaseline,
     required this.onCommitRevision,
+    this.onOpenEasyGuide,
+    this.onOpenEngineeringLab,
+    this.onExportPdfReport,
+    this.onOpenVersionDialog,
+    this.onUndo,
+    this.onRedo,
+    this.canUndo = false,
+    this.canRedo = false,
+    this.hasUpdate = false,
   });
 
   @override
@@ -579,6 +597,62 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
     Navigator.of(context).pop();
   }
 
+  Widget _quickActionTile({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback? onTap,
+  }) {
+    final enabled = onTap != null;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).pop();
+                onTap();
+              }
+            : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            color: enabled
+                ? color.withValues(alpha: 0.14)
+                : const Color(0xFF131D33).withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: enabled
+                  ? color.withValues(alpha: 0.5)
+                  : const Color(0xFF1E2D4A),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 19,
+                color: enabled ? color : const Color(0xFF475569),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: enabled ? Colors.white : const Color(0xFF64748B),
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cfg = widget.config;
@@ -586,11 +660,11 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
       top: false,
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
+          maxHeight: MediaQuery.of(context).size.height * 0.86,
         ),
         decoration: const BoxDecoration(
           color: Color(0xFF0E1628),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           border: Border(
             top: BorderSide(color: Color(0xFF283B5E), width: 1.2),
           ),
@@ -625,16 +699,70 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     size: 20,
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      '모바일 현장 빠른 작업',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '모바일 현장 빠른 작업',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${AppVersionInfo.appName} ${AppVersionInfo.displayVersion}',
+                          style: const TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  if (widget.onOpenVersionDialog != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          widget.onOpenVersionDialog!();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (widget.hasUpdate
+                                    ? const Color(0xFF0EA5E9)
+                                    : const Color(0xFF1E293B))
+                                .withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: widget.hasUpdate
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                          child: Text(
+                            widget.hasUpdate
+                                ? '업데이트 있음'
+                                : 'v${AppVersionInfo.currentVersion}',
+                            style: TextStyle(
+                              color: widget.hasUpdate
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFFCBD5E1),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.of(context).pop(),
@@ -646,7 +774,40 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+              // 0. Mobile Quick Commercial & Undo Action Grid
+              Row(
+                children: [
+                  _quickActionTile(
+                    icon: Icons.lightbulb_outline_rounded,
+                    label: '쉬운 설명',
+                    color: const Color(0xFF10B981),
+                    onTap: widget.onOpenEasyGuide,
+                  ),
+                  const SizedBox(width: 6),
+                  _quickActionTile(
+                    icon: Icons.science_outlined,
+                    label: '정밀해석실',
+                    color: const Color(0xFF38BDF8),
+                    onTap: widget.onOpenEngineeringLab,
+                  ),
+                  const SizedBox(width: 6),
+                  _quickActionTile(
+                    icon: Icons.picture_as_pdf_rounded,
+                    label: 'A4 PDF',
+                    color: const Color(0xFFF59E0B),
+                    onTap: widget.onExportPdfReport,
+                  ),
+                  const SizedBox(width: 6),
+                  _quickActionTile(
+                    icon: Icons.undo_rounded,
+                    label: '되돌리기',
+                    color: const Color(0xFFA78BFA),
+                    onTap: widget.canUndo ? widget.onUndo : null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               // 1. Building Presets Carousel
               _sectionTitle('건물 프리셋 빠른 전환'),
               const SizedBox(height: 8),

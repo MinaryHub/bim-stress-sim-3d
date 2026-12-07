@@ -90,24 +90,39 @@ void main() {
     await tester.pumpWidget(const BimStressSimApp(enableAutoUpdateCheck: false));
     await tester.pumpAndSettle();
 
-    // 5 Bottom navigation bar destinations
+    // 5 Bottom navigation bar destinations & prominent version display on Mobile
     expect(find.text('3D 해석뷰'), findsOneWidget);
     expect(find.text('사물·도면'), findsOneWidget);
     expect(find.text('건물·하중'), findsOneWidget);
     expect(find.text('KDS·QA'), findsOneWidget);
     expect(find.text('내보내기'), findsOneWidget);
+    expect(find.text('v${AppVersionInfo.currentVersion}'), findsWidgets);
+    expect(
+      find.textContaining('Build ${AppVersionInfo.buildNumber}'),
+      findsWidgets,
+    );
 
-    // Mobile Quick View & Load Pill Bar inside 3D tab
+    // Mobile Quick View & Load Pill Bar + One-Tap Easy Guide Sheet inside 3D tab
     expect(find.text('검토비'), findsOneWidget);
     expect(find.text('BMD 3D'), findsOneWidget);
+    await tester.tap(find.text('쉬운해석'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('비전문가 쉬운 구조 해석'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('BMD 3D'));
     await tester.pumpAndSettle();
     expect(find.textContaining('휨모멘트도'), findsWidgets);
 
-    // Toggle Immersive Fullscreen 3D Mode and exit back
+    // Toggle Immersive Fullscreen 3D Mode (also shows version) and exit back
     await tester.tap(find.byTooltip('전체화면 3D 집중 보기'));
     await tester.pumpAndSettle();
     expect(find.text('전체화면 종료'), findsOneWidget);
+    expect(
+      find.text('${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}'),
+      findsOneWidget,
+    );
     expect(find.text('3D 해석뷰'), findsNothing);
     await tester.tap(find.text('전체화면 종료'));
     await tester.pumpAndSettle();

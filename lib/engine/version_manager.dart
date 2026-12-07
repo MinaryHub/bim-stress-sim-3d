@@ -61,8 +61,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.0.1';
-  static const int buildNumber = 9;
+  static const String currentVersion = '4.1.0';
+  static const int buildNumber = 10;
   static const String githubOwner = 'knoxxr';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -74,6 +74,18 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.1.0',
+      date: '2026-12-06',
+      title: '모바일 UI 전면 개선 · 세로형 3D 툴 레일 · 원터치 쉬운 설명 시트 · 전 화면 버전 표시',
+      highlights: [
+        '모바일 상단바(AppBar) 여백 최적화 및 앱 타이틀 옆 인라인 버전 배지(v4.1.0 · Build 10) 상시 표시',
+        '모바일 3D 뷰포트 우측 슬림 세로형 카메라·렌더·층 필터 레일 도입 — 중앙 3D 모델 시야 40%+ 확대',
+        '모바일 3D 상단 HUD에 실시간 안전점수(0~100점) 및 원터치 [쉬운 설명] 바텀시트 바로가기 추가',
+        '모바일 빠른 작업 시트(FAB)에 쉬운 설명·정밀해석실·A4 PDF 발급·Undo/Redo 퀵 액션 그리드 & 버전·업데이트 배지 통합',
+        '3D 뷰포트(전체화면 포함)·내보내기 탭·빠른 작업 시트 전반에 현재 버전(v4.1.0 Build 10)과 업데이트 확인 버튼 배치',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.0.1',
       date: '2026-12-04',

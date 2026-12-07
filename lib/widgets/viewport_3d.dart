@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/stress_colormap.dart';
+import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import 'mobile_sheets.dart';
 
@@ -81,6 +82,9 @@ class StructuralViewport3D extends StatefulWidget {
   final VoidCallback? onToggleImmersiveMode;
   final List<SlabOpening> openings;
   final MovingPathAnalysisResult? movingPathResult;
+  final PlainLanguageReport? plainReport;
+  final VoidCallback? onOpenEasyGuide;
+  final VoidCallback? onOpenVersionDialog;
 
   const StructuralViewport3D({
     super.key,
@@ -96,6 +100,9 @@ class StructuralViewport3D extends StatefulWidget {
     this.onToggleImmersiveMode,
     this.openings = const [],
     this.movingPathResult,
+    this.plainReport,
+    this.onOpenEasyGuide,
+    this.onOpenVersionDialog,
   });
 
   @override
@@ -108,6 +115,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   double _pitch = 0.44;
   double _zoom = 1.0;
   Offset _pan = Offset.zero;
+  int _camPresetIndex = 0;
 
   double _baseZoom = 1.0;
   Offset _lastFocal = Offset.zero;
@@ -290,7 +298,29 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             ),
           ),
 
-          if (isImmersive)
+          if (isImmersive) ...[
+            Positioned(
+              top: 12,
+              left: 12,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xD90E1729),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF283B5E)),
+                  ),
+                  child: Text(
+                    '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Positioned(
               top: 12,
               right: 12,
@@ -300,7 +330,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                   decoration: BoxDecoration(
                     color: const Color(0xE60E1729),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6)),
+                    border: Border.all(
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.6),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -310,7 +342,10 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                       TextButton.icon(
                         style: TextButton.styleFrom(
                           foregroundColor: const Color(0xFF38BDF8),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
@@ -318,7 +353,10 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         icon: const Icon(Icons.fullscreen_exit_rounded, size: 17),
                         label: const Text(
                           '전체화면 종료',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -326,6 +364,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                 ),
               ),
             ),
+          ],
 
           if (!isImmersive) ...[
             Positioned(
@@ -345,8 +384,10 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
             Positioned(
               top: isCompact ? 106 : 12,
-              right: 12,
-              child: _buildCameraControls(cfg),
+              right: isCompact ? 10 : 12,
+              child: isCompact
+                  ? _buildMobileCameraRail(cfg)
+                  : _buildCameraControls(cfg),
             ),
 
             if (!isCompact || selectedMember == null)
@@ -600,68 +641,121 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     final statusText = StressColormap.statusLabel(res.maxCodeRatio);
 
     if (isCompact) {
+      final plain = widget.plainReport;
+      final scoreColor = plain == null
+          ? statusColor
+          : switch (plain.overallGrade) {
+              SimpleSafetyGrade.safe => const Color(0xFF10B981),
+              SimpleSafetyGrade.caution => const Color(0xFFF59E0B),
+              SimpleSafetyGrade.danger => const Color(0xFFEF4444),
+            };
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xD90E1729),
-          borderRadius: BorderRadius.circular(10),
+          color: const Color(0xE60E1729),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFF24344F)),
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: statusColor.withValues(alpha: 0.65)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    res.maxCodeRatio <= 1.0
-                        ? Icons.verified_rounded
-                        : Icons.warning_amber_rounded,
-                    size: 13,
-                    color: statusColor,
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    res.maxCodeRatio.toStringAsFixed(2),
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            InkWell(
+              borderRadius: BorderRadius.circular(7),
+              onTap: widget.onOpenEasyGuide,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: scoreColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: scoreColor.withValues(alpha: 0.65)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      res.maxCodeRatio <= 1.0
+                          ? Icons.verified_rounded
+                          : Icons.warning_amber_rounded,
+                      size: 13,
+                      color: scoreColor,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 3),
+                    Text(
+                      plain != null
+                          ? '${plain.overallGrade.badge} ${plain.safetyScore}점'
+                          : res.maxCodeRatio.toStringAsFixed(2),
+                      style: TextStyle(
+                        color: scoreColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _kpiChip(
-                    'σ_comb',
-                    '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
-                    const Color(0xFF38BDF8),
+                    'KDS비',
+                    res.maxCodeRatio.toStringAsFixed(2),
+                    statusColor,
                   ),
                   _kpiChip(
                     '처짐',
-                    '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+                    '${res.maxDeflectionMm.toStringAsFixed(1)}mm',
                     const Color(0xFFA78BFA),
                   ),
                 ],
               ),
             ),
-            _iconBtn(
-              Icons.help_outline_rounded,
-              '터치 제스처 가이드',
-              () => _showGestureGuide(context),
-            ),
+            if (widget.onOpenEasyGuide != null)
+              Tooltip(
+                message: '비전문가 쉬운 해석 보기',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(7),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onOpenEasyGuide!();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    margin: const EdgeInsets.only(right: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lightbulb_outline_rounded,
+                          size: 12.5,
+                          color: Color(0xFF34D399),
+                        ),
+                        SizedBox(width: 2),
+                        Text(
+                          '쉬운해석',
+                          style: TextStyle(
+                            color: Color(0xFF34D399),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (widget.onToggleImmersiveMode != null)
               _iconBtn(
                 Icons.fullscreen_rounded,
@@ -756,6 +850,132 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMobileCameraRail(BuildingConfig cfg) {
+    const presets = [
+      ('ISO', -0.68, 0.44),
+      ('정면', 0.0, 0.05),
+      ('측면', -math.pi / 2, 0.05),
+      ('평면', 0.0, 1.46),
+    ];
+    final currentPreset = presets[_camPresetIndex % presets.length];
+    final styleShort = switch (widget.options.renderStyle) {
+      ViewportRenderStyle.solid => '3D',
+      ViewportRenderStyle.xray => 'X-Ray',
+      ViewportRenderStyle.wire => '선형',
+    };
+    final floorShort = widget.options.floorFilter == null
+        ? '전체'
+        : '${widget.options.floorFilter}F';
+
+    Widget railTextBtn(
+      String label,
+      String tooltip,
+      VoidCallback onTap, {
+      bool active = false,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: Container(
+            width: 38,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFF0EA5E9).withValues(alpha: 0.24)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: active ? const Color(0xFF38BDF8) : const Color(0xFFE2E8F0),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xD90E1729),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF24344F)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          railTextBtn(
+            currentPreset.$1,
+            '시점 전환 (ISO/정면/측면/평면)',
+            () {
+              final nextIdx = (_camPresetIndex + 1) % presets.length;
+              setState(() => _camPresetIndex = nextIdx);
+              final p = presets[nextIdx];
+              _setCameraPreset(p.$2, p.$3);
+            },
+            active: true,
+          ),
+          const SizedBox(height: 2),
+          railTextBtn(
+            styleShort,
+            '3D 스타일 전환 (정밀3D/X-Ray/해석선)',
+            () {
+              final vals = ViewportRenderStyle.values;
+              final next =
+                  vals[(widget.options.renderStyle.index + 1) % vals.length];
+              widget.onOptionsChanged(widget.options.copyWith(renderStyle: next));
+            },
+          ),
+          const SizedBox(height: 2),
+          railTextBtn(
+            floorShort,
+            '층 단면 필터 전환',
+            () {
+              final cur = widget.options.floorFilter;
+              if (cur == null) {
+                widget.onOptionsChanged(widget.options.copyWith(floorFilter: 1));
+              } else if (cur < cfg.stories) {
+                widget.onOptionsChanged(
+                  widget.options.copyWith(floorFilter: cur + 1),
+                );
+              } else {
+                widget.onOptionsChanged(
+                  widget.options.copyWith(clearFloorFilter: true),
+                );
+              }
+            },
+            active: widget.options.floorFilter != null,
+          ),
+          const Divider(height: 8, thickness: 0.7, color: Color(0xFF24344F)),
+          _iconBtn(
+            _animateDeform
+                ? Icons.pause_circle_outline
+                : Icons.play_circle_outline,
+            '하중 변형 애니메이션',
+            _toggleAnimation,
+            active: _animateDeform,
+          ),
+          _iconBtn(Icons.refresh_rounded, '카메라 리셋', _resetCamera),
+          _iconBtn(
+            Icons.help_outline_rounded,
+            '터치 제스처 가이드',
+            () => _showGestureGuide(context),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1029,6 +1249,52 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: widget.onOpenVersionDialog,
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              width: barW,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      'v${AppVersionInfo.currentVersion}',
+                      style: const TextStyle(
+                        color: Color(0xFF38BDF8),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Build ${AppVersionInfo.buildNumber} • ${res.solverEngineLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

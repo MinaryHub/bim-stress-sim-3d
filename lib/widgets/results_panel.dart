@@ -5,6 +5,7 @@ import '../engine/file_saver.dart';
 import '../engine/mgt_exporter.dart';
 import '../engine/midas_api_client.dart';
 import '../engine/stress_colormap.dart';
+import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 
 enum _ExportFormat { mgt, midasApi, htmlReport, csv, projectJson }
@@ -22,6 +23,7 @@ class AnalysisResultsPanel extends StatefulWidget {
   final bool showAnalyticsOnly;
   final Widget? plainLanguageBanner;
   final VoidCallback? onExportPdfReport;
+  final VoidCallback? onOpenVersionDialog;
 
   const AnalysisResultsPanel({
     super.key,
@@ -35,6 +37,7 @@ class AnalysisResultsPanel extends StatefulWidget {
     this.showAnalyticsOnly = false,
     this.plainLanguageBanner,
     this.onExportPdfReport,
+    this.onOpenVersionDialog,
   });
 
   @override
@@ -623,6 +626,67 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF131D33),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF24344F)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.verified_outlined,
+                  size: 16,
+                  color: Color(0xFF38BDF8),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${AppVersionInfo.appName} ${AppVersionInfo.displayVersion}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '엔진: ${widget.result.solverEngineLabel}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.onOpenVersionDialog != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF38BDF8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: widget.onOpenVersionDialog,
+                    icon: const Icon(Icons.system_update_alt_rounded, size: 14),
+                    label: const Text(
+                      '업데이트',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Wrap(
             spacing: 6,
             runSpacing: 6,
