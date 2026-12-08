@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/app_l10n.dart';
+import '../engine/async_solver_pipeline.dart';
+import '../engine/rsa_and_vv_engine.dart';
+import '../engine/smart_auto_fixer.dart';
 import '../engine/unit_converter.dart';
 import '../models/structural_models.dart';
 
@@ -492,6 +495,7 @@ class CommercialEngineeringLabDialog extends StatefulWidget {
   final ValueChanged<double> onLoadScaleChanged;
   final ValueChanged<BlueprintCalibration> onCalibrationChanged;
   final VoidCallback onExportPdfReport;
+  final ValueChanged<BuildingConfig>? onApplyOptimizedConfig;
 
   const CommercialEngineeringLabDialog({
     super.key,
@@ -519,6 +523,7 @@ class CommercialEngineeringLabDialog extends StatefulWidget {
     required this.onLoadScaleChanged,
     required this.onCalibrationChanged,
     required this.onExportPdfReport,
+    this.onApplyOptimizedConfig,
     this.asBottomSheet = false,
   });
 
@@ -529,12 +534,43 @@ class CommercialEngineeringLabDialog extends StatefulWidget {
 
 class _CommercialEngineeringLabDialogState
     extends State<CommercialEngineeringLabDialog> {
-  int _tab = 0; // 0: 판요소+개구부, 1: 진동·공진, 2: 전조합 포락, 3: 반입경로·3D단면
+  int _tab = 0; // 0: Plate+Openings, 1: Modal+RSA, 2: Envelope, 3: Path+3DCut, 4: VE+V&V
+  VeOptimizationResult? _veResult;
+  VvCertificateReport? _vvReport;
+  bool _runningVe = false;
+  bool _runningVv = false;
+
+  Future<void> _runVeOptimizer() async {
+    if (_runningVe) return;
+    setState(() => _runningVe = true);
+    final res = await AsyncSolverPipeline.optimizeSectionsVeAsync(
+      config: widget.config,
+      currentResult: widget.currentResult,
+      targetMaxRatio: 0.85,
+      allowDownsize: true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _runningVe = false;
+      _veResult = res;
+    });
+  }
+
+  Future<void> _runVvBenchmarks() async {
+    if (_runningVv) return;
+    setState(() => _runningVv = true);
+    final rep = await AsyncSolverPipeline.runVvBenchmarksAsync();
+    if (!mounted) return;
+    setState(() {
+      _runningVv = false;
+      _vvReport = rep;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final sz = MediaQuery.of(context).size;
-    final compact = sz.width < 520;
+    final compact = sz.width < 560;
 
     final content = Column(
       children: [
@@ -570,8 +606,8 @@ class _CommercialEngineeringLabDialogState
                   children: [
                     Text(
                       tr(
-                        'Commercial Engineering Lab (Plate FEM · Modal · Envelope · Path)',
-                        '상용 정밀 해석실 (Plate FEM · 진동 · 포락 · 반입경로)',
+                        'Commercial Engineering Lab (Plate · RSA · Envelope · VE · V&V)',
+                        '상용 정밀 해석실 (Plate · RSA · 포락 · VE최적화 · V&V검증)',
                       ),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -627,7 +663,7 @@ class _CommercialEngineeringLabDialogState
                     compact
                         ? tr('Plate', '판요소')
                         : tr('Plate·Openings', '판요소·개구부'),
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 10.5),
                   ),
                 ),
                 ButtonSegment(
@@ -636,7 +672,7 @@ class _CommercialEngineeringLabDialogState
                     compact
                         ? tr('Modal', '진동')
                         : tr('Modal·Vibration', '고유치·진동'),
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 10.5),
                   ),
                 ),
                 ButtonSegment(
@@ -645,16 +681,23 @@ class _CommercialEngineeringLabDialogState
                     compact
                         ? tr('Envelope', '포락')
                         : tr('All Envelope', '전조합 포락'),
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 10.5),
                   ),
                 ),
                 ButtonSegment(
                   value: 3,
                   label: Text(
                     compact
-                        ? tr('Path·3D', '경로·3D')
+                        ? tr('Path', '경로')
                         : tr('Path·3D Cut', '반입경로·3D단면'),
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 10.5),
+                  ),
+                ),
+                ButtonSegment(
+                  value: 4,
+                  label: Text(
+                    tr('VE·V&V', 'VE·V&V'),
+                    style: const TextStyle(fontSize: 10.5),
                   ),
                 ),
               ],
@@ -669,7 +712,8 @@ class _CommercialEngineeringLabDialogState
             0 => _buildPlateAndOpeningsTab(),
             1 => _buildModalVibrationTab(),
             2 => _buildEnvelopeTab(),
-            _ => _buildMovingPathAndSectionTab(),
+            3 => _buildMovingPathAndSectionTab(),
+            _ => _buildVeAndVvTab(),
           },
         ),
       ],
@@ -1016,7 +1060,319 @@ class _CommercialEngineeringLabDialogState
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        Builder(
+          builder: (_) {
+            final rsa = RsaSeismicAnalyzer.analyze(
+              config: widget.config,
+              result: widget.currentResult,
+              modalResult: m,
+            );
+            return Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFF101B31),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.show_chart_rounded,
+                        size: 15,
+                        color: Color(0xFF38BDF8),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            'KDS 41 17 00 Response Spectrum Analysis (RSA · CQC / SRSS)',
+                            'KDS 41 17 00 응답스펙트럼 동적 지진해석 (RSA · CQC / SRSS)',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    rsa.verdictSummary,
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _statBox(
+                        'SDS / SD1',
+                        '${rsa.sdsG.toStringAsFixed(2)}g / ${rsa.sd1G.toStringAsFixed(2)}g',
+                        const Color(0xFF38BDF8),
+                      ),
+                      _statBox(
+                        tr('CQC Base Shear', 'CQC 밑면전단'),
+                        '${rsa.cqcBaseShearKN.toStringAsFixed(0)} kN',
+                        const Color(0xFF10B981),
+                      ),
+                      _statBox(
+                        tr('KDS Design V', 'KDS 설계전단력'),
+                        '${rsa.designBaseShearKN.toStringAsFixed(0)} kN',
+                        const Color(0xFFF59E0B),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ],
+    );
+  }
+
+  Widget _buildVeAndVvTab() {
+    final ve = _veResult;
+    final vv = _vvReport;
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        _infoBanner(
+          tr(
+            'KDS 41 Auto-Design & Value Engineering (VE) Optimizer',
+            'KDS 41 자동 단면 최적화 (VE 원가절감 / 안전보강)',
+          ),
+          tr(
+            'Runs asynchronously on a background Isolate to find the minimum-material column/beam sections that strictly satisfy KDS 41 code ratio ≤ 85% and story drift limits.',
+            '백그라운드 Isolate에서 비동기 실행하여 KDS 41 강도비 85% 이하·층간변위 기준을 모두 만족하면서 물량을 최소화하는 최적 단면을 자동 탐색합니다.',
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _runningVe ? null : _runVeOptimizer,
+                icon: _runningVe
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.auto_fix_high_rounded, size: 15),
+                label: Text(
+                  _runningVe
+                      ? tr('Optimizing in Isolate...', 'Isolate 최적화 계산 중...')
+                      : tr('Run KDS 41 VE Auto-Design', 'KDS 41 VE 자동 최적화 실행'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (ve != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: const Color(0xFF101D33),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: (ve.targetSatisfied
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFF59E0B))
+                    .withValues(alpha: 0.6),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ve.summary,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Proposed Sections: Col ${ve.optimizedConfig.columnSection.code} · Beam-X ${ve.optimizedConfig.beamXSection.code} · Beam-Y ${ve.optimizedConfig.beamYSection.code} (${ve.iterationsEvaluated} FEM runs)',
+                    '제안 단면: 기둥 ${ve.optimizedConfig.columnSection.code} · X보 ${ve.optimizedConfig.beamXSection.code} · Y보 ${ve.optimizedConfig.beamYSection.code} (${ve.iterationsEvaluated}회 FEM 평가)',
+                  ),
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                ),
+                if (widget.onApplyOptimizedConfig != null) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      widget.onApplyOptimizedConfig!(ve.optimizedConfig);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 15),
+                    label: Text(
+                      tr('Apply Optimized Design to 3D Model', '최적화 단면을 3D 모델에 적용'),
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        _infoBanner(
+          tr(
+            'Solver Verification & Validation (V&V) Certificate Suite',
+            '해석 솔버 정밀도 검증 (V&V 벤치마크 인증 스위트)',
+          ),
+          tr(
+            'Executes 5 live closed-form analytical & KDS 41 benchmarks (Euler-Bernoulli beam, 3D Q4 wall equilibrium, cracked RC stiffness, Mindlin-Reissner plate, Winkler soil settlement).',
+            '5종의 이론 해석해 및 KDS 41 표준 벤치마크(단순보 휨, 3D Q4 전단벽 평형, RC 균열강성, Mindlin-Reissner 판요소, Winkler 지반침하)를 실시간 실행해 오차를 검증합니다.',
+          ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          onPressed: _runningVv ? null : _runVvBenchmarks,
+          icon: _runningVv
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.verified_rounded, size: 15),
+          label: Text(
+            _runningVv
+                ? tr('Running 5 Benchmarks...', '5종 벤치마크 검증 중...')
+                : tr('Run Live V&V Benchmarks (5 Checks)', 'V&V 이론해 벤치마크 5종 실시간 실행'),
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+        if (vv != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: (vv.allPassed
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFFEF4444))
+                  .withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (vv.allPassed
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444))
+                    .withValues(alpha: 0.6),
+              ),
+            ),
+            child: Text(
+              tr(
+                'V&V Result: ${vv.passedCount}/${vv.cases.length} PASSED in ${vv.totalElapsedMs.toStringAsFixed(1)} ms',
+                'V&V 검증 결과: ${vv.passedCount}/${vv.cases.length} 항목 합격 (${vv.totalElapsedMs.toStringAsFixed(1)} ms)',
+              ),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...vv.cases.map(
+            (c) => Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C1425),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF1E2D4A)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    c.passed ? Icons.check_circle_rounded : Icons.error_rounded,
+                    size: 16,
+                    color: c.passed
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${c.code} · ${c.title}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${c.referenceFormula}  |  Ref: ${c.analyticalValue} vs FEM: ${c.femValue}',
+                          style: const TextStyle(
+                            color: Color(0xFF94A3B8),
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    'err ${c.errorPercent.toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      color: c.passed
+                          ? const Color(0xFF34D399)
+                          : const Color(0xFFF87171),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _statBox(String label, String value, Color accent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1222),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: accent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+          Text(
+            value,
+            style: TextStyle(
+              color: accent,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

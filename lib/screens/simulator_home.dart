@@ -20,6 +20,7 @@ import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import '../widgets/commercial_suite_panel.dart';
 import '../widgets/config_panel.dart';
+import '../widgets/easy_mode_workspace.dart';
 import '../widgets/kreate_link_dialog.dart';
 import '../widgets/mobile_sheets.dart';
 import '../widgets/object_blueprint_panel.dart';
@@ -48,6 +49,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   int _mobileTab = 0;
   int _leftPanelMode = 0; // 0: Objects & Plan, 1: Structure Config
   bool _mobileImmersive3D = false;
+  bool _isEasyMode = false; // Dual-persona UI: false = Pro CAE, true = Guided Easy Mode
   Uint8List? _blueprintImageBytes;
   String? _blueprintFileName;
 
@@ -182,6 +184,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 .toList()
             : <SlabOpening>[];
         final easyMode = (saved['easyExplainMode'] as bool?) ?? true;
+        final isEasyWorkspace = (saved['easyMode'] as bool?) ?? false;
         final unitIdx = ((saved['unitSystemIndex'] as num?) ?? 0).toInt();
         final restoredUnit = UnitSystem
             .values[unitIdx.clamp(0, UnitSystem.values.length - 1)];
@@ -190,6 +193,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         setState(() {
           _slabOpenings = restoredOpenings;
           _easyExplainMode = easyMode;
+          _isEasyMode = isEasyWorkspace;
           _unitSystem = restoredUnit;
           _config = restoredCfg;
           _result = solved;
@@ -211,6 +215,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       'config': _config.toJson(),
       'openings': _slabOpenings.map((o) => o.toJson()).toList(),
       'easyExplainMode': _easyExplainMode,
+      'easyMode': _isEasyMode,
       'unitSystemIndex': _unitSystem.index,
     }).then((ok) {
       if (ok && mounted && !_workspaceSavedOnce) {
@@ -907,7 +912,35 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             setModalState(() {});
           },
           onExportPdfReport: _exportCommercialPdfReport,
+          onApplyOptimizedConfig: _updateConfig,
         ),
+      ),
+    );
+  }
+
+  Widget _buildEasyModeBody() {
+    return EasyModeWorkspace(
+      config: _config,
+      result: _result,
+      objectAssessments: _objectAssessments,
+      plainReport: _plainReport,
+      onConfigChanged: _updateConfig,
+      onSwitchToProMode: () {
+        setState(() => _isEasyMode = false);
+        _persistWorkspaceQuietly();
+      },
+      onExportPdfReport: _exportCommercialPdfReport,
+      embedded3DViewport: StructuralViewport3D(
+        result: _result,
+        options: _viewOptions,
+        selectedMemberId: _selectedMemberId,
+        onSelectMember: (id) => setState(() => _selectedMemberId = id),
+        onOptionsChanged: (o) => setState(() => _viewOptions = o),
+        onMemberOverrideChanged: _handleMemberOverride,
+        openings: _slabOpenings,
+        movingPathResult: _movingPathResult,
+        plainReport: _plainReport,
+        onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
       ),
     );
   }
@@ -936,7 +969,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final isDesktop = width >= 1060;
     final isTablet = width >= 720 && width < 1060;
     final isMobile = !isDesktop && !isTablet;
-    final hideChrome = isMobile && _mobileImmersive3D && _mobileTab == 0;
+    final hideChrome =
+        !_isEasyMode && isMobile && _mobileImmersive3D && _mobileTab == 0;
 
     return CallbackShortcuts(
       bindings: {
@@ -948,7 +982,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         child: Scaffold(
           backgroundColor: const Color(0xFF0A0F1C),
           appBar: hideChrome ? null : _buildAppBar(isDesktop, isTablet),
-          endDrawer: isTablet
+          endDrawer: (isTablet && !_isEasyMode)
               ? Drawer(
                   width: 355,
                   backgroundColor: const Color(0xFF0D1424),
@@ -967,23 +1001,26 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   ),
                 )
               : null,
-          body: isDesktop
-              ? _buildDesktopBody()
-              : isTablet
-                  ? _buildTabletBody()
-                  : _buildMobileBody(),
-          floatingActionButton: (isMobile && _mobileTab == 0 && !hideChrome)
-              ? FloatingActionButton(
-                  heroTag: 'mobileQuickFieldFab',
-                  tooltip: tr('Quick Field Actions', '현장 빠른 작업'),
-                  backgroundColor: const Color(0xFF0EA5E9),
-                  foregroundColor: Colors.white,
-                  elevation: 4,
-                  onPressed: _openMobileQuickFieldSheet,
-                  child: const Icon(Icons.bolt_rounded, size: 24),
-                )
-              : null,
-          bottomNavigationBar: (isMobile && !hideChrome)
+          body: _isEasyMode
+              ? _buildEasyModeBody()
+              : isDesktop
+                  ? _buildDesktopBody()
+                  : isTablet
+                      ? _buildTabletBody()
+                      : _buildMobileBody(),
+          floatingActionButton:
+              (!_isEasyMode && isMobile && _mobileTab == 0 && !hideChrome)
+                  ? FloatingActionButton(
+                      heroTag: 'mobileQuickFieldFab',
+                      tooltip: tr('Quick Field Actions', '현장 빠른 작업'),
+                      backgroundColor: const Color(0xFF0EA5E9),
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      onPressed: _openMobileQuickFieldSheet,
+                      child: const Icon(Icons.bolt_rounded, size: 24),
+                    )
+                  : null,
+          bottomNavigationBar: (!_isEasyMode && isMobile && !hideChrome)
               ? _buildMobileNavigationBar()
               : null,
         ),
@@ -1242,6 +1279,58 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 isMobile
                     ? (AppL10n.isEn ? 'EN' : '한')
                     : (AppL10n.isEn ? 'EN / 한' : '한국어 / EN'),
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(right: isMobile ? 3 : 6),
+          child: Tooltip(
+            message: tr(
+              'Switch Easy Mode (3-Step Guided) / Pro CAE Mode',
+              '간편 모드(비전문가 3단계) / 전문가 CAE 모드 전환',
+            ),
+            child: OutlinedButton(
+              key: const Key('experienceModeToggle'),
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 6 : 8,
+                  vertical: 5,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: _isEasyMode
+                    ? const Color(0xFF10B981).withValues(alpha: 0.22)
+                    : const Color(0xFF162440),
+                side: BorderSide(
+                  color: _isEasyMode
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF334155),
+                ),
+                foregroundColor: _isEasyMode
+                    ? const Color(0xFF34D399)
+                    : const Color(0xFFE2E8F0),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                setState(() => _isEasyMode = !_isEasyMode);
+                _persistWorkspaceQuietly();
+              },
+              child: Text(
+                _isEasyMode
+                    ? (isMobile
+                        ? tr('Easy', '간편')
+                        : tr('Easy ●', '간편 ●'))
+                    : (isMobile
+                        ? tr('Pro', '전문')
+                        : tr('Pro / Easy', '전문 / 간편')),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,

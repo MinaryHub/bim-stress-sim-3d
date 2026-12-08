@@ -115,14 +115,17 @@ class ShearWallResult {
   });
 }
 
-/// KDS 41 17 00 Seismic (ELF) & KDS 41 12 00 Wind + P-Delta 2nd-order configuration.
+/// KDS 41 17 00 Seismic (ELF/RSA) & KDS 41 12 00 Wind + P-Delta + Cracked RC + Winkler Soil Spring config.
 class LateralLoadConfig {
-  final double seismicZoneFactor; // S: 0.22 (구역1), 0.14 (구역2)
+  final double seismicZoneFactor; // S: 0.22 (Zone 1), 0.14 (Zone 2)
   final double siteAmplification; // Fa: 1.2 (S2) ~ 1.6 (S4)
   final double importanceFactor; // IE: 1.0 / 1.2 / 1.5
   final double responseModR; // R: 3.0 ~ 8.0
-  final double basicWindSpeedMs; // V0: 26 (서울) ~ 44 (제주) m/s
+  final double basicWindSpeedMs; // V0: 26 (Seoul) ~ 44 (Jeju) m/s
   final bool enablePDelta; // 2nd-order geometric stiffness P-Delta
+  final bool useCrackedRcStiffness; // KDS 41 17 00: 0.35Ig beams, 0.70Ig columns
+  final double soilSpringKsMNm3; // 0 = rigid support; >0 (e.g. 25 MN/m³) = Winkler soil spring
+  final double footingPadAreaM2; // Tributary footing pad area per column (m²)
 
   const LateralLoadConfig({
     this.seismicZoneFactor = 0.22,
@@ -131,7 +134,12 @@ class LateralLoadConfig {
     this.responseModR = 5.0,
     this.basicWindSpeedMs = 26.0,
     this.enablePDelta = true,
+    this.useCrackedRcStiffness = false,
+    this.soilSpringKsMNm3 = 0.0,
+    this.footingPadAreaM2 = 4.84,
   });
+
+  bool get hasWinklerSoilSpring => soilSpringKsMNm3 > 0.01;
 
   LateralLoadConfig copyWith({
     double? seismicZoneFactor,
@@ -140,6 +148,9 @@ class LateralLoadConfig {
     double? responseModR,
     double? basicWindSpeedMs,
     bool? enablePDelta,
+    bool? useCrackedRcStiffness,
+    double? soilSpringKsMNm3,
+    double? footingPadAreaM2,
   }) {
     return LateralLoadConfig(
       seismicZoneFactor: seismicZoneFactor ?? this.seismicZoneFactor,
@@ -148,6 +159,10 @@ class LateralLoadConfig {
       responseModR: responseModR ?? this.responseModR,
       basicWindSpeedMs: basicWindSpeedMs ?? this.basicWindSpeedMs,
       enablePDelta: enablePDelta ?? this.enablePDelta,
+      useCrackedRcStiffness:
+          useCrackedRcStiffness ?? this.useCrackedRcStiffness,
+      soilSpringKsMNm3: soilSpringKsMNm3 ?? this.soilSpringKsMNm3,
+      footingPadAreaM2: footingPadAreaM2 ?? this.footingPadAreaM2,
     );
   }
 
@@ -158,6 +173,9 @@ class LateralLoadConfig {
         'responseModR': responseModR,
         'basicWindSpeedMs': basicWindSpeedMs,
         'enablePDelta': enablePDelta,
+        'useCrackedRcStiffness': useCrackedRcStiffness,
+        'soilSpringKsMNm3': soilSpringKsMNm3,
+        'footingPadAreaM2': footingPadAreaM2,
       };
 
   factory LateralLoadConfig.fromJson(Map<String, dynamic> json) =>
@@ -172,6 +190,12 @@ class LateralLoadConfig {
         basicWindSpeedMs:
             ((json['basicWindSpeedMs'] as num?) ?? 26.0).toDouble(),
         enablePDelta: (json['enablePDelta'] as bool?) ?? true,
+        useCrackedRcStiffness:
+            (json['useCrackedRcStiffness'] as bool?) ?? false,
+        soilSpringKsMNm3:
+            ((json['soilSpringKsMNm3'] as num?) ?? 0.0).toDouble(),
+        footingPadAreaM2:
+            ((json['footingPadAreaM2'] as num?) ?? 4.84).toDouble(),
       );
 }
 

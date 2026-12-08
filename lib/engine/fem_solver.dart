@@ -599,15 +599,20 @@ class StructuralFemSolver {
       }
     }
 
-    // 4a. Assemble 1D Frame Elements
+    // 4a. Assemble 1D Frame Elements (with optional KDS 41 17 00 RC Cracked Section Stiffness)
+    final applyCrackedRc =
+        !config.material.isSteel && config.lateralConfig.useCrackedRcStiffness;
     for (final el in elements) {
+      final crackedI = applyCrackedRc
+          ? (el.role == MemberRole.column ? 0.70 : 0.35)
+          : 1.0;
       final kLoc = _buildLocalStiffness12x12(
         e: eKNm2,
         g: gKNm2,
         area: el.section.areaM2,
-        iy: el.section.iyM4,
-        iz: el.section.izM4,
-        j: el.section.jM4,
+        iy: el.section.iyM4 * crackedI,
+        iz: el.section.izM4 * crackedI,
+        j: el.section.jM4 * (applyCrackedRc ? 0.50 : 1.0),
         L: el.length,
         pinnedEnds: el.pinnedEnds,
       );
@@ -674,14 +679,24 @@ class StructuralFemSolver {
       }
     }
 
-    // 5. Identify restrained support DOFs at iz == 0
+    // 5. Identify restrained support DOFs at iz == 0 (or Winkler Elastic Soil Springs)
+    final useWinklerSoil = config.lateralConfig.hasWinklerSoilSpring;
+    final winklerKzKNm = useWinklerSoil
+        ? (config.lateralConfig.soilSpringKsMNm3 * 1000.0) *
+            config.lateralConfig.footingPadAreaM2.clamp(1.0, 25.0)
+        : 0.0;
     final isRestrained = List<bool>.filled(totalDof, false);
+    final winklerSupportDofs = <int>[];
     for (int iy = 0; iy < ny; iy++) {
       for (int ix = 0; ix < nx; ix++) {
         final id = nodeIdx(ix, iy, 0);
         isRestrained[id * 6 + 0] = true;
         isRestrained[id * 6 + 1] = true;
-        isRestrained[id * 6 + 2] = true;
+        if (useWinklerSoil) {
+          winklerSupportDofs.add(id * 6 + 2);
+        } else {
+          isRestrained[id * 6 + 2] = true;
+        }
         if (config.supportType == SupportType.fixed) {
           isRestrained[id * 6 + 3] = true;
           isRestrained[id * 6 + 4] = true;
@@ -692,11 +707,17 @@ class StructuralFemSolver {
 
     final globalFOrig = Float64List.fromList(globalF);
 
-    // Helper: apply Dirichlet BC and solve via Rust FFI (or Dart fallback)
+    // Helper: apply Winkler soil springs + Dirichlet BCs and solve via Rust FFI (or Dart fallback)
     String usedEngine = 'Dart Banded FEM';
     Float64List solveSystem(Float64List kUnmodified) {
       final kWork = Float64List.fromList(kUnmodified);
       final rhs = Float64List.fromList(globalFOrig);
+      // Add vertical Winkler foundation spring stiffness Kz on diagonal (preserves K_struct*U - F = -Kz*uz)
+      if (useWinklerSoil) {
+        for (final dof in winklerSupportDofs) {
+          kWork[dof * halfBandwidth] += winklerKzKNm;
+        }
+      }
       for (int i = 0; i < totalDof; i++) {
         if (isRestrained[i]) {
           final maxD = math.min(halfBandwidth, totalDof - i);

@@ -432,6 +432,51 @@ class BuildingConfigPanel extends StatelessWidget {
                   ),
                 ],
               ),
+              if (!config.material.isSteel)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr(
+                          'RC Cracked Stiffness (0.35Ig / 0.70Ig)',
+                          'RC 균열단면 유효강성 (보 0.35Ig · 기둥 0.70Ig)',
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: Color(0xFFE2E8F0)),
+                      ),
+                    ),
+                    Switch(
+                      value: config.lateralConfig.useCrackedRcStiffness,
+                      activeThumbColor: const Color(0xFF38BDF8),
+                      onChanged: (v) => onConfigChanged(
+                        config.copyWith(
+                          lateralConfig: config.lateralConfig
+                              .copyWith(useCrackedRcStiffness: v),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              _sliderRow(
+                label: tr(
+                  'Winkler Soil Spring (ks, 0=Rigid)',
+                  'Winkler 지반스프링 (ks, 0=강접 기초)',
+                ),
+                valueLabel: config.lateralConfig.hasWinklerSoilSpring
+                    ? '${config.lateralConfig.soilSpringKsMNm3.toStringAsFixed(0)} MN/m³'
+                    : tr('Rigid', '강접(Rigid)'),
+                value: config.lateralConfig.soilSpringKsMNm3.clamp(0.0, 60.0),
+                min: 0.0,
+                max: 60.0,
+                divisions: 12,
+                onChanged: (v) => onConfigChanged(
+                  config.copyWith(
+                    lateralConfig:
+                        config.lateralConfig.copyWith(soilSpringKsMNm3: v),
+                  ),
+                ),
+              ),
               const Divider(height: 14, color: Color(0xFF24344F)),
               Wrap(
                 spacing: 6,
