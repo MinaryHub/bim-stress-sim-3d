@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.1.0';
-  static const int buildNumber = 10;
+  static const String currentVersion = '4.1.1';
+  static const int buildNumber = 11;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,16 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.1.1',
+      date: '2026-12-08',
+      title: 'Prominent Analyze / Deep Lab Controls & Auto-Solved Status Strip (Desktop · Mobile · Easy Mode)',
+      highlights: [
+        'Added persistent Auto-Solved ✓ (ms) status bar with 1-tap Analyze & Lab buttons at the top of Desktop sidebar and Mobile Objects/Model tabs',
+        'Replaced icon-only Mobile AppBar flask button with a clear labeled Analyze (분석) button while keeping narrow 412px phone layouts overflow-free',
+        'Added Auto-Solved badge, explicit Analyze trigger with live SnackBar summary (solve time, safety score, max ratio, Deep Lab link), and Deep Lab shortcut inside Easy Mode',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.1.0',
       date: '2026-12-08',
