@@ -19,6 +19,8 @@ class EasyModeWorkspace extends StatefulWidget {
   final ValueChanged<BuildingConfig> onConfigChanged;
   final VoidCallback onSwitchToProMode;
   final VoidCallback onExportPdfReport;
+  final VoidCallback? onRunAnalysis;
+  final VoidCallback? onOpenEngineeringLab;
   final Widget embedded3DViewport;
 
   const EasyModeWorkspace({
@@ -30,6 +32,8 @@ class EasyModeWorkspace extends StatefulWidget {
     required this.onConfigChanged,
     required this.onSwitchToProMode,
     required this.onExportPdfReport,
+    this.onRunAnalysis,
+    this.onOpenEngineeringLab,
     required this.embedded3DViewport,
   });
 
@@ -554,6 +558,38 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   ),
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 12,
+                      color: Color(0xFF34D399),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tr(
+                        'Auto-Solved ${widget.result.solveTimeMs.toStringAsFixed(1)}ms',
+                        '자동해석 완료 ${widget.result.solveTimeMs.toStringAsFixed(1)}ms',
+                      ),
+                      style: const TextStyle(
+                        color: Color(0xFF6EE7B7),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Text(
                 tr(
                   '${safeMap.floor}F Safe Area: ${safeMap.safeAreaPercent.toStringAsFixed(0)}%',
@@ -567,35 +603,72 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               ),
             ],
           ),
-          SegmentedButton<bool>(
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              backgroundColor: const Color(0xFF0B1120),
-              selectedBackgroundColor: const Color(0xFF38BDF8),
-              selectedForegroundColor: const Color(0xFF0A0F1C),
-              foregroundColor: const Color(0xFFCBD5E1),
-            ),
-            segments: [
-              ButtonSegment(
-                value: false,
-                icon: const Icon(Icons.map_outlined, size: 14),
-                label: Text(
-                  tr('Safe Map', '안전지도'),
-                  style: const TextStyle(fontSize: 11),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (widget.onRunAnalysis != null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    backgroundColor: const Color(0xFF0EA5E9),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: widget.onRunAnalysis,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                  label: Text(
+                    tr('Analyze', '분석 실행'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
                 ),
-              ),
-              ButtonSegment(
-                value: true,
-                icon: const Icon(Icons.view_in_ar_rounded, size: 14),
-                label: Text(
-                  tr('3D View', '3D 보기'),
-                  style: const TextStyle(fontSize: 11),
+              if (widget.onOpenEngineeringLab != null)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    side: const BorderSide(color: Color(0xFF38BDF8)),
+                    foregroundColor: const Color(0xFF38BDF8),
+                  ),
+                  onPressed: widget.onOpenEngineeringLab,
+                  icon: const Icon(Icons.science_outlined, size: 14),
+                  label: Text(
+                    tr('Deep Lab', '정밀해석'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
                 ),
+              SegmentedButton<bool>(
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  backgroundColor: const Color(0xFF0B1120),
+                  selectedBackgroundColor: const Color(0xFF38BDF8),
+                  selectedForegroundColor: const Color(0xFF0A0F1C),
+                  foregroundColor: const Color(0xFFCBD5E1),
+                ),
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.map_outlined, size: 14),
+                    label: Text(
+                      tr('Safe Map', '안전지도'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.view_in_ar_rounded, size: 14),
+                    label: Text(
+                      tr('3D View', '3D 보기'),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+                selected: {_show3DView},
+                onSelectionChanged: (s) => setState(() => _show3DView = s.first),
               ),
             ],
-            selected: {_show3DView},
-            onSelectionChanged: (s) => setState(() => _show3DView = s.first),
           ),
         ],
       ),

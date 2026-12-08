@@ -292,6 +292,13 @@ void main() {
       await tester.pumpWidget(const BimStressSimApp(enableAutoUpdateCheck: false));
       await tester.pumpAndSettle();
 
+      // 0. Verify Auto-Solved status strip & explicit Analyze button on Desktop Pro CAE
+      expect(find.textContaining('Auto-Solved ✓'), findsOneWidget);
+      expect(find.byKey(const Key('runAnalysisButton')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('runAnalysisButton')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Analysis complete'), findsOneWidget);
+
       // 1. Switch to Easy Mode via 1-tap AppBar toggle
       expect(find.byKey(const Key('experienceModeToggle')), findsOneWidget);
       await tester.tap(find.byKey(const Key('experienceModeToggle')));
@@ -356,6 +363,9 @@ void main() {
 
       await tester.pumpWidget(const BimStressSimApp(enableAutoUpdateCheck: false));
       await tester.pumpAndSettle();
+
+      // Verify prominent labeled Mobile Analyze button fits without overflow
+      expect(find.byKey(const Key('mobileAnalyzeButton')), findsOneWidget);
 
       // Toggle into Easy Mode on narrow mobile viewport
       expect(find.byKey(const Key('experienceModeToggle')), findsOneWidget);

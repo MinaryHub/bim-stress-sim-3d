@@ -263,6 +263,39 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     _persistWorkspaceQuietly();
   }
 
+  void _runExplicitAnalysis({required bool isMobile}) {
+    HapticFeedback.mediumImpact();
+    _updateConfig(_config, recordUndo: false);
+    if (!mounted) return;
+    final ratioPct = (_result.maxCodeRatio * 100).toStringAsFixed(1);
+    final ms = _result.solveTimeMs.toStringAsFixed(1);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF0F1D36),
+          duration: const Duration(seconds: 3),
+          content: Text(
+            tr(
+              'Analysis complete (${ms}ms) • Safety ${_plainReport.safetyScore}/100 • Max Ratio $ratioPct%',
+              '구조해석 완료 (${ms}ms) • 안전점수 ${_plainReport.safetyScore}점 • 최대 검토비 $ratioPct%',
+            ),
+            style: const TextStyle(
+              color: Color(0xFFE2E8F0),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          action: SnackBarAction(
+            label: tr('Deep Lab', '정밀해석실'),
+            textColor: const Color(0xFF38BDF8),
+            onPressed: () => _openCommercialLab(isMobile: isMobile),
+          ),
+        ),
+      );
+  }
+
   void _undo() {
     if (_undoStack.isEmpty) return;
     HapticFeedback.selectionClick();
@@ -919,6 +952,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   }
 
   Widget _buildEasyModeBody() {
+    final isMobile = MediaQuery.of(context).size.width < 760;
     return EasyModeWorkspace(
       config: _config,
       result: _result,
@@ -930,6 +964,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         _persistWorkspaceQuietly();
       },
       onExportPdfReport: _exportCommercialPdfReport,
+      onRunAnalysis: () => _runExplicitAnalysis(isMobile: isMobile),
+      onOpenEngineeringLab: () => _openCommercialLab(isMobile: isMobile),
       embedded3DViewport: StructuralViewport3D(
         result: _result,
         options: _viewOptions,
@@ -1248,43 +1284,78 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       actions: [
         // 1-Tap Language Switcher (English default <-> Korean)
         Padding(
-          padding: EdgeInsets.only(right: isMobile ? 2 : 6),
+          padding: EdgeInsets.only(right: isMobile ? 3 : 6),
           child: Tooltip(
             message: tr(
               'Switch Language (English / 한국어)',
               '언어 전환 (English / 한국어)',
             ),
-            child: OutlinedButton.icon(
-              key: const Key('languageToggleButton'),
-              style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isMobile ? 6 : 8,
-                  vertical: 5,
-                ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: const Color(0xFF1E293B).withValues(alpha: 0.7),
-                side: const BorderSide(color: Color(0xFF38BDF8), width: 0.9),
-                foregroundColor: const Color(0xFFBAE6FD),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                AppL10n.toggle();
-              },
-              icon: const Icon(Icons.translate_rounded, size: 13),
-              label: Text(
-                isMobile
-                    ? (AppL10n.isEn ? 'EN' : '한')
-                    : (AppL10n.isEn ? 'EN / 한' : '한국어 / EN'),
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+            child: isMobile
+                ? OutlinedButton(
+                    key: const Key('languageToggleButton'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor:
+                          const Color(0xFF1E293B).withValues(alpha: 0.7),
+                      side: const BorderSide(
+                        color: Color(0xFF38BDF8),
+                        width: 0.9,
+                      ),
+                      foregroundColor: const Color(0xFFBAE6FD),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      AppL10n.toggle();
+                    },
+                    child: Text(
+                      AppL10n.isEn ? 'EN' : '한',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                : OutlinedButton.icon(
+                    key: const Key('languageToggleButton'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor:
+                          const Color(0xFF1E293B).withValues(alpha: 0.7),
+                      side: const BorderSide(
+                        color: Color(0xFF38BDF8),
+                        width: 0.9,
+                      ),
+                      foregroundColor: const Color(0xFFBAE6FD),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      AppL10n.toggle();
+                    },
+                    icon: const Icon(Icons.translate_rounded, size: 13),
+                    label: Text(
+                      AppL10n.isEn ? 'EN / 한' : '한국어 / EN',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
           ),
         ),
         Padding(
@@ -1413,19 +1484,37 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             ),
           ),
         Padding(
-          padding: EdgeInsets.only(right: isMobile ? 2 : 6),
+          padding: EdgeInsets.only(right: isMobile ? 4 : 6),
           child: isMobile
-              ? IconButton(
-                  tooltip: tr(
-                    'Engineering Lab (Plate FEM · Vibration · Envelope · Path)',
-                    '정밀해석실 (판요소·진동·포락·이동경로)',
+              ? Tooltip(
+                  message: tr(
+                    'Run Deep Analysis (Plate FEM · Vibration · Envelope · VE)',
+                    '정밀 분석 실행 (판요소·진동·포락·이동경로·VE)',
                   ),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _openCommercialLab(isMobile: true),
-                  icon: const Icon(
-                    Icons.science_outlined,
-                    size: 19,
-                    color: Color(0xFF38BDF8),
+                  child: FilledButton.icon(
+                    key: const Key('mobileAnalyzeButton'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: const Color(0xFF0EA5E9),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => _openCommercialLab(isMobile: true),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 14),
+                    label: Text(
+                      tr('Analyze', '분석'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 )
               : OutlinedButton.icon(
@@ -1433,8 +1522,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: const Color(0xFF0EA5E9).withValues(alpha: 0.18),
                     side: const BorderSide(color: Color(0xFF38BDF8)),
-                    foregroundColor: const Color(0xFF38BDF8),
+                    foregroundColor: const Color(0xFF7DD3FC),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -1443,7 +1533,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   icon: const Icon(Icons.science_outlined, size: 13.5),
                   label: Text(
                     tr('Eng. Lab', '정밀해석실'),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                   ),
                 ),
         ),
@@ -1534,36 +1624,66 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           ),
         if (_result.criticalMember != null)
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              style: TextButton.styleFrom(
-                backgroundColor: statusColor.withValues(alpha: 0.14),
-                foregroundColor: statusColor,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isMobile ? 7 : 10,
-                  vertical: 6,
-                ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: statusColor.withValues(alpha: 0.45)),
-                ),
-              ),
-              onPressed: () =>
-                  _focusCriticalMember(openSheetOnMobile: isMobile),
-              icon: const Icon(Icons.my_location_rounded, size: 14),
-              label: Text(
-                isDesktop || isTablet
-                    ? tr(
+            padding: EdgeInsets.only(right: isMobile ? 6 : 8),
+            child: isMobile
+                ? Tooltip(
+                    message: tr(
+                      'Critical: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
+                      '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
+                    ),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: statusColor.withValues(alpha: 0.14),
+                        foregroundColor: statusColor,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 5,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                            color: statusColor.withValues(alpha: 0.45),
+                          ),
+                        ),
+                      ),
+                      onPressed: () =>
+                          _focusCriticalMember(openSheetOnMobile: true),
+                      child: const Icon(Icons.my_location_rounded, size: 15),
+                    ),
+                  )
+                : TextButton.icon(
+                    style: TextButton.styleFrom(
+                      backgroundColor: statusColor.withValues(alpha: 0.14),
+                      foregroundColor: statusColor,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(
+                          color: statusColor.withValues(alpha: 0.45),
+                        ),
+                      ),
+                    ),
+                    onPressed: () =>
+                        _focusCriticalMember(openSheetOnMobile: false),
+                    icon: const Icon(Icons.my_location_rounded, size: 14),
+                    label: Text(
+                      tr(
                         'Critical: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
                         '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
-                      )
-                    : _result.criticalMember!.tag,
-                style:
-                    const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-              ),
-            ),
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
           ),
         if (isTablet)
           Builder(
@@ -1583,11 +1703,110 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
+  Widget _buildLiveAnalysisStrip({
+    required bool isMobile,
+    String? buttonKeyName,
+  }) {
+    final ms = _result.solveTimeMs.toStringAsFixed(1);
+    final score = _plainReport.safetyScore;
+    final ratioPct = (_result.maxCodeRatio * 100).toStringAsFixed(0);
+    final scoreColor = score >= 80
+        ? const Color(0xFF10B981)
+        : score >= 60
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFFEF4444);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0A1426),
+        border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_rounded, size: 14, color: scoreColor),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  tr('Auto-Solved ✓ ($ms ms)', '자동해석 완료 ✓ ($ms ms)'),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF6EE7B7),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  tr(
+                    'Score $score/100 • Max $ratioPct%',
+                    '안전 $score점 • 최대검토비 $ratioPct%',
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          FilledButton.icon(
+            key: buttonKeyName != null ? Key(buttonKeyName) : null,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              backgroundColor: const Color(0xFF0EA5E9),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+            onPressed: () => _runExplicitAnalysis(isMobile: isMobile),
+            icon: const Icon(Icons.play_arrow_rounded, size: 14),
+            label: Text(
+              tr('Analyze', '분석 실행'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 5),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              side: const BorderSide(color: Color(0xFF38BDF8)),
+              foregroundColor: const Color(0xFF38BDF8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(7),
+              ),
+            ),
+            onPressed: () => _openCommercialLab(isMobile: isMobile),
+            child: Text(
+              tr('Lab', '정밀'),
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLeftSidebarContent() {
     return Column(
       children: [
+        _buildLiveAnalysisStrip(
+          isMobile: false,
+          buttonKeyName: 'runAnalysisButton',
+        ),
         Container(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
           decoration: const BoxDecoration(
             color: Color(0xFF0E172A),
             border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
@@ -1771,25 +1990,45 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onOpenEasyGuide: _openMobileEasyGuideSheet,
           onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
         ),
-        ObjectBlueprintPanel(
-          config: _config,
-          result: _result,
-          blueprintImageBytes: _blueprintImageBytes,
-          blueprintFileName: _blueprintFileName,
-          onConfigChanged: _updateConfig,
-          onBlueprintImageChanged: (bytes, name) {
-            setState(() {
-              _blueprintImageBytes = bytes;
-              _blueprintFileName = name;
-            });
-          },
-          onFocus3DView: () => setState(() => _mobileTab = 0),
+        Column(
+          children: [
+            _buildLiveAnalysisStrip(
+              isMobile: true,
+              buttonKeyName: 'mobileObjectsAnalyzeBtn',
+            ),
+            Expanded(
+              child: ObjectBlueprintPanel(
+                config: _config,
+                result: _result,
+                blueprintImageBytes: _blueprintImageBytes,
+                blueprintFileName: _blueprintFileName,
+                onConfigChanged: _updateConfig,
+                onBlueprintImageChanged: (bytes, name) {
+                  setState(() {
+                    _blueprintImageBytes = bytes;
+                    _blueprintFileName = name;
+                  });
+                },
+                onFocus3DView: () => setState(() => _mobileTab = 0),
+              ),
+            ),
+          ],
         ),
-        BuildingConfigPanel(
-          config: _config,
-          viewOptions: _viewOptions,
-          onConfigChanged: _updateConfig,
-          onViewOptionsChanged: (o) => setState(() => _viewOptions = o),
+        Column(
+          children: [
+            _buildLiveAnalysisStrip(
+              isMobile: true,
+              buttonKeyName: 'mobileModelAnalyzeBtn',
+            ),
+            Expanded(
+              child: BuildingConfigPanel(
+                config: _config,
+                viewOptions: _viewOptions,
+                onConfigChanged: _updateConfig,
+                onViewOptionsChanged: (o) => setState(() => _viewOptions = o),
+              ),
+            ),
+          ],
         ),
         AnalysisResultsPanel(
           result: _result,
