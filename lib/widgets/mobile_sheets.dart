@@ -513,6 +513,7 @@ class MobileQuickFieldSheet extends StatefulWidget {
   final VoidCallback? onOpenEngineeringLab;
   final VoidCallback? onExportPdfReport;
   final VoidCallback? onOpenVersionDialog;
+  final VoidCallback? onOpenKreateLink;
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
   final bool canUndo;
@@ -529,6 +530,7 @@ class MobileQuickFieldSheet extends StatefulWidget {
     this.onOpenEngineeringLab,
     this.onExportPdfReport,
     this.onOpenVersionDialog,
+    this.onOpenKreateLink,
     this.onUndo,
     this.onRedo,
     this.canUndo = false,
@@ -799,6 +801,13 @@ class _MobileQuickFieldSheetState extends State<MobileQuickFieldSheet> {
                     label: tr('Eng. Lab', '정밀해석실'),
                     color: const Color(0xFF38BDF8),
                     onTap: widget.onOpenEngineeringLab,
+                  ),
+                  const SizedBox(width: 6),
+                  _quickActionTile(
+                    icon: Icons.hub_rounded,
+                    label: 'Kreate',
+                    color: const Color(0xFF2DD4BF),
+                    onTap: widget.onOpenKreateLink,
                   ),
                   const SizedBox(width: 6),
                   _quickActionTile(

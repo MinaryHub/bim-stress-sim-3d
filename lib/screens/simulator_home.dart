@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../engine/auto_updater.dart';
 import '../engine/envelope_and_path_analyzer.dart';
 import '../engine/fem_solver.dart';
 import '../engine/file_saver.dart';
+import '../engine/kreate_bridge_service.dart';
 import '../engine/modal_vibration_analyzer.dart';
 import '../engine/object_placement_analyzer.dart';
 import '../engine/pdf_report_generator.dart';
@@ -17,6 +20,7 @@ import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
 import '../widgets/commercial_suite_panel.dart';
 import '../widgets/config_panel.dart';
+import '../widgets/kreate_link_dialog.dart';
 import '../widgets/mobile_sheets.dart';
 import '../widgets/object_blueprint_panel.dart';
 import '../widgets/results_panel.dart';
@@ -74,6 +78,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
   final List<ProjectRevision> _revisions = [];
   UpdateCheckResult? _latestUpdateCheck;
 
+  // MinaryHub Kreate 3D CAD Live Bridge state
+  KreateEndpoint? _kreateEndpoint;
+  bool _kreateLiveWatch = false;
+  Timer? _kreateWatchTimer;
+  int? _lastKreateFingerprint;
+
   @override
   void initState() {
     super.initState();
@@ -108,6 +118,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
   @override
   void dispose() {
+    _kreateWatchTimer?.cancel();
     AppL10n.notifier.removeListener(_onLanguageChanged);
     _resultNotifier.dispose();
     super.dispose();
@@ -447,6 +458,89 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     );
   }
 
+  void _setKreateLiveWatch(bool enabled) {
+    _kreateWatchTimer?.cancel();
+    setState(() => _kreateLiveWatch = enabled);
+    if (enabled && _kreateEndpoint != null) {
+      _kreateWatchTimer = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => _pollKreateLiveWatch(),
+      );
+    }
+  }
+
+  Future<void> _pollKreateLiveWatch() async {
+    final ep = _kreateEndpoint;
+    if (!mounted || !_kreateLiveWatch || ep == null) return;
+    try {
+      final snap = await KreateBridgeService.fetchSceneSnapshot(ep);
+      if (!mounted) return;
+      if (_lastKreateFingerprint != null &&
+          snap.fingerprint != _lastKreateFingerprint &&
+          snap.userObjects.isNotEmpty) {
+        final nextObjs = KreateBridgeService.mapKreateObjectsToPlacedObjects(
+          kreateObjects: snap.objects,
+          config: _config,
+        );
+        _updateConfig(_config.copyWith(placedObjects: nextObjs));
+      }
+      _lastKreateFingerprint = snap.fingerprint;
+    } catch (_) {
+      if (!mounted) return;
+      _kreateWatchTimer?.cancel();
+      setState(() {
+        _kreateLiveWatch = false;
+        _kreateEndpoint = null;
+      });
+    }
+  }
+
+  Future<void> _openKreateLinkDialog({bool isMobile = false}) async {
+    if (isMobile) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => KreateLinkDialog(
+          currentResult: _result,
+          objectAssessments: _objectAssessments,
+          initialEndpoint: _kreateEndpoint,
+          initialLiveWatch: _kreateLiveWatch,
+          asBottomSheet: true,
+          autoScanOnOpen: widget.enableAutoUpdateCheckOnStart,
+          onEndpointChanged: (ep) {
+            setState(() => _kreateEndpoint = ep);
+            if (ep == null && _kreateLiveWatch) {
+              _setKreateLiveWatch(false);
+            }
+          },
+          onLiveWatchChanged: _setKreateLiveWatch,
+          onApplyBuildingConfig: _updateConfig,
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (_) => KreateLinkDialog(
+        currentResult: _result,
+        objectAssessments: _objectAssessments,
+        initialEndpoint: _kreateEndpoint,
+        initialLiveWatch: _kreateLiveWatch,
+        autoScanOnOpen: widget.enableAutoUpdateCheckOnStart,
+        onEndpointChanged: (ep) {
+          setState(() => _kreateEndpoint = ep);
+          if (ep == null && _kreateLiveWatch) {
+            _setKreateLiveWatch(false);
+          }
+        },
+        onLiveWatchChanged: _setKreateLiveWatch,
+        onApplyBuildingConfig: _updateConfig,
+      ),
+    );
+  }
+
   Future<void> _openMobileQuickFieldSheet() async {
     HapticFeedback.selectionClick();
     await showModalBottomSheet<void>(
@@ -460,6 +554,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         onCommitRevision: _commitRevision,
         onOpenEasyGuide: _openMobileEasyGuideSheet,
         onOpenEngineeringLab: () => _openCommercialLab(isMobile: true),
+        onOpenKreateLink: () => _openKreateLinkDialog(isMobile: true),
         onExportPdfReport: _exportCommercialPdfReport,
         onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
         onUndo: _undo,
@@ -1264,6 +1359,38 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 ),
         ),
         if (!isMobile)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: OutlinedButton.icon(
+              key: const Key('kreateLinkButton'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: _kreateEndpoint != null
+                    ? const Color(0xFF10B981).withValues(alpha: 0.16)
+                    : null,
+                side: BorderSide(
+                  color: _kreateEndpoint != null
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF2DD4BF),
+                ),
+                foregroundColor: _kreateEndpoint != null
+                    ? const Color(0xFF34D399)
+                    : const Color(0xFF2DD4BF),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () => _openKreateLinkDialog(isMobile: false),
+              icon: const Icon(Icons.hub_rounded, size: 13.5),
+              label: Text(
+                _kreateEndpoint != null ? 'Kreate ●' : 'Kreate',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        if (!isMobile)
           IconButton(
             tooltip: tr('Undo', '실행 취소 (Undo)'),
             onPressed: _undoStack.isEmpty ? null : _undo,
@@ -1491,6 +1618,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               plainLanguageBanner: _buildPlainLanguageBanner(isMobile: false),
               onExportPdfReport: _exportCommercialPdfReport,
               onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
+              onOpenKreateLink: () => _openKreateLinkDialog(isMobile: false),
             ),
           ),
         ),
@@ -1599,6 +1727,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           showExportOnly: true,
           onExportPdfReport: _exportCommercialPdfReport,
           onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
+          onOpenKreateLink: () => _openKreateLinkDialog(isMobile: true),
         ),
       ],
     );

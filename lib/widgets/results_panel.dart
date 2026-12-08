@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../engine/app_l10n.dart';
 import '../engine/file_saver.dart';
+import '../engine/glb_stress_exporter.dart';
 import '../engine/mgt_exporter.dart';
 import '../engine/midas_api_client.dart';
 import '../engine/stress_colormap.dart';
@@ -12,7 +13,7 @@ import '../models/structural_models.dart';
 enum _ExportFormat { mgt, midasApi, htmlReport, csv, projectJson }
 
 /// Right-hand (or mobile tab) KDS 41 analytics, Before/After comparison, QA/QC Gate 1-3,
-/// and multi-format export (.mgt, printable HTML/PDF report, CSV, .bims JSON).
+/// and multi-format export (.mgt, printable HTML/PDF report, CSV, .bims JSON, Kreate .glb).
 class AnalysisResultsPanel extends StatefulWidget {
   final SimulationResult result;
   final int? selectedMemberId;
@@ -25,6 +26,7 @@ class AnalysisResultsPanel extends StatefulWidget {
   final Widget? plainLanguageBanner;
   final VoidCallback? onExportPdfReport;
   final VoidCallback? onOpenVersionDialog;
+  final VoidCallback? onOpenKreateLink;
 
   const AnalysisResultsPanel({
     super.key,
@@ -39,6 +41,7 @@ class AnalysisResultsPanel extends StatefulWidget {
     this.plainLanguageBanner,
     this.onExportPdfReport,
     this.onOpenVersionDialog,
+    this.onOpenKreateLink,
   });
 
   @override
@@ -724,6 +727,92 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                     ),
                   ),
+              ],
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0E1D2F),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: const Color(0xFF2DD4BF).withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.hub_rounded,
+                  size: 16,
+                  color: Color(0xFF2DD4BF),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('Kreate 3D CAD Live Link / .glb', 'Kreate 3D CAD 연동 · .glb'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (widget.onOpenKreateLink != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF2DD4BF),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: widget.onOpenKreateLink,
+                    child: Text(
+                      tr('Live Link', '실시간 연동'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF7DD3FC),
+                    side: const BorderSide(color: Color(0xFF38BDF8)),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () async {
+                    final bytes = GlbStressExporter.buildGlbBytes(
+                      result: widget.result,
+                      includeSlabs: true,
+                    );
+                    final fileName =
+                        'BIM_StressSim_Kreate_${DateTime.now().millisecondsSinceEpoch % 100000}.glb';
+                    final savedPath = await saveBinaryFileNative(fileName, bytes);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            savedPath != null
+                                ? tr(
+                                    'Saved Kreate 3D Stress .glb: $savedPath',
+                                    'Kreate 3D 응력 .glb 저장 완료: $savedPath',
+                                  )
+                                : tr(
+                                    'Direct .glb save is unsupported on this platform.',
+                                    '현재 플랫폼에서는 .glb 파일 직접 저장을 지원하지 않습니다.',
+                                  ),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text(
+                    '.glb',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ],
             ),
           ),
