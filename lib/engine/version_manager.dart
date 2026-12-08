@@ -77,14 +77,14 @@ class AppVersionInfo {
   static const List<ChangelogEntry> changelog = [
     ChangelogEntry(
       version: 'v4.1.0',
-      date: '2026-12-06',
-      title: '모바일 UI 전면 개선 · 세로형 3D 툴 레일 · 원터치 쉬운 설명 시트 · 전 화면 버전 표시',
+      date: '2026-12-08',
+      title: 'Easy ⇄ Pro Dual-Mode UX · KDS 41 RSA/Cracked RC/Winkler/VE/V&V · Kreate 3D Bridge · EN/KO & Mobile UI',
       highlights: [
-        '모바일 상단바(AppBar) 여백 최적화 및 앱 타이틀 옆 인라인 버전 배지(v4.1.0 · Build 10) 상시 표시',
-        '모바일 3D 뷰포트 우측 슬림 세로형 카메라·렌더·층 필터 레일 도입 — 중앙 3D 모델 시야 40%+ 확대',
-        '모바일 3D 상단 HUD에 실시간 안전점수(0~100점) 및 원터치 [쉬운 설명] 바텀시트 바로가기 추가',
-        '모바일 빠른 작업 시트(FAB)에 쉬운 설명·정밀해석실·A4 PDF 발급·Undo/Redo 퀵 액션 그리드 & 버전·업데이트 배지 통합',
-        '3D 뷰포트(전체화면 포함)·내보내기 탭·빠른 작업 시트 전반에 현재 버전(v4.1.0 Build 10)과 업데이트 확인 버튼 배치',
+        'Easy ⇄ Pro 1-Tap Dual-Mode Workspace with 2D Floor Safe-Zone Heatmap (Green/Amber/Red) & 1-Click Auto-Fixer (Auto-Move, Spreader Plate, Auto-Upgrade)',
+        'KDS 41 17 00 RC Cracked Section Stiffness (0.35Ig/0.70Ig), Winkler Elastic Soil Spring foundation settlement (ks), and Dynamic Response Spectrum Analysis (RSA · CQC/SRSS)',
+        'Non-blocking Dart Isolate.run async solver pipeline, KDS 41 VE Auto-Design Optimizer, and Live 5-Benchmark V&V Certification Suite (VV-01..VV-05)',
+        'Bidirectional Kreate 3D CAD Live Bridge (bridge.json) & vertex-colored glTF 2.0 (.glb) KDS 41 stress exporter',
+        'Full EN/KO bilingual localization (English default) & Mobile UI overhaul with vertical 3D tool rail and ubiquitous v4.1.0 (Build 10) version badges',
       ],
     ),
     ChangelogEntry(

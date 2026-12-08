@@ -1,13 +1,37 @@
-## BIM StressSim 3D v4.1.0 — 모바일 UI 전면 개선 & 전 화면 버전 표시
+## BIM StressSim 3D v4.1.0 — Easy ⇄ Pro Dual-Mode UX, KDS 41 RSA/Cracked RC/Winkler/V&V, Kreate 3D Bridge & EN/KO Bilingual Release
 
-### 주요 개선 사항
-1. **모바일 상단바(AppBar) 최적화 & 인라인 버전 표시**
-   - 좁은 스마트폰 화면에서 버튼이 겹치거나 제목이 잘리지 않도록 상단바 구성을 정리했습니다.
-   - 앱 제목 바로 옆에 현재 설치 버전 배지(**`v4.1.0`**)와 부제목(**`Build 10 • 층/재료/조합`**)을 상시 표시하며, 탭하면 버전 관리·자동 업데이트 창이 바로 열립니다.
-2. **모바일 3D 뷰포트 우측 슬림 세로형 툴 레일 도입**
-   - 기존 가로형 카메라 바가 3D 건물 중앙을 가리던 문제를 해결해, 우측 가장자리에 엄지 친화적 세로형 글래스 레일(시점 전환·3D 스타일·층 필터·애니메이션·리셋·제스처 가이드)을 배치했습니다.
-3. **모바일 3D 화면에서 바로 여는 [쉬운 해석] 바텀시트 & 실시간 안전점수**
-   - 3D 상단 HUD에 실시간 안전등급·점수(`안전 85점` 등)와 원터치 **`쉬운해석`** 버튼을 추가하여, 3D 화면을 벗어나지 않고도 비전문가용 일상 비유 설명·원터치 해결책을 바로 볼 수 있습니다.
-4. **모바일 빠른 작업(FAB) 시트 & 전 화면 버전 표시 통일**
-   - 빠른 작업 시트 상단에 **`쉬운 설명 · 정밀해석실 · A4 PDF · 되돌리기`** 4종 퀵 액션 그리드와 버전/업데이트 배지를 추가했습니다.
-   - 3D 뷰포트 범례·전체화면 3D·내보내기 탭·빠른 작업 시트 전반에 `v4.1.0 (Build 10)` 버전과 업데이트 확인 바로가기를 일관되게 표시합니다.
+### What's New in v4.1.0
+
+1. **Easy ⇄ Pro Dual-Mode Workspace (Single Pro FEM Engine, Guided 3-Step Non-Expert UX)**
+   - **1-Tap `Easy` / `Pro` Toggle** in both Desktop and Mobile AppBars (persisted automatically in workspace settings).
+   - **Interactive 2D Floor Safe-Zone Heatmap**: Visualizes Green (`<80%`), Amber (`80~100%`), and Red (`>100%`) placement zones, column locations, and the optimal safe spot (`★`) with tap/drag equipment placement and instant 2D Map ↔ 3D View switching.
+   - **1-Click Auto-Fixer**: Pre-simulates and applies verified Before → After fixes (**Move to Green Zone**, **Auto-Sized Steel Spreader Plate**, **Auto-Upgrade Structure**) with safety score deltas.
+
+2. **Pro-Grade Engineering Fidelity (KDS 41 17 00 & Solver V&V)**
+   - **RC Cracked Section Stiffness**: KDS 41 17 00 effective inertia factors (`0.35Ig` beams, `0.70Ig` columns, `0.50J` torsion) toggleable in Structural Config.
+   - **Winkler Elastic Soil Spring Foundation (`ks`)**: Supports configurable subgrade modulus (`0~60 MN/m³`) and footing pad area with exact foundation settlement ($\delta_z = R_z / (k_s \cdot A_f)$) and `0.00%` vertical equilibrium error.
+   - **KDS 41 17 00 Response Spectrum Analysis (RSA — CQC & SRSS)**: Live Der Kiureghian CQC / SRSS modal combination, 90% modal mass participation check, and `0.85 V_ELF` lower-bound scaling inside Engineering Lab (`Modal·Vibration`).
+   - **KDS 41 VE Auto-Design Optimizer & Live 5-Benchmark V&V Suite**: New **`VE·V&V`** tab in Engineering Lab runs non-blocking background Isolates (`Isolate.run`) for minimum-material section optimization (`ratio ≤ 85%`) and 5 closed-form analytical benchmarks (`VV-01`..`VV-05`).
+
+3. **Kreate 3D CAD Bidirectional Live Bridge & glTF 2.0 (`.glb`) Stress Exporter**
+   - Auto-discovers running **Kreate** instances (`bridge.json` over local TCP), syncs 3D CAD geometry ↔ structural stress envelopes live, and exports vertex-colored KDS 41 `.glb` stress meshes.
+
+4. **EN / KO Bilingual Localization (English Default)**
+   - Full English (default) & Korean UI, reports, analogies, and PDF exports with a 1-tap `EN / 한` language toggle.
+
+5. **Mobile UI Overhaul & Ubiquitous Version Display**
+   - Slim vertical 3D tool rail, bottom-sheet Plain-Language Explainer & quick-action FAB grid, and consistent `v4.1.0 (Build 10)` version badges across Mobile and Desktop.
+
+---
+
+### 주요 업데이트 요약 (한국어)
+- **Easy ⇄ Pro 듀얼 모드**: 단일 Rust FFI FEM + KDS 41 엔진을 기반으로 비전문가용 3단계 가이드(2D 안전구역 히트맵 · 원클릭 자동 해결사)와 전문가용 3분할 CAE 화면을 상단바 원탭으로 전환합니다.
+- **비동기 Isolate 파이프라인 & 전문 공학 기능 확장**: 백그라운드 `Isolate.run` 비동기 해석, RC 균열강성(`0.35Ig/0.70Ig`), Winkler 지반스프링(`ks`) 기초 침하, KDS 41 17 00 응답스펙트럼 동적해석(RSA CQC/SRSS), VE 자동 단면 최적화 및 5종 이론해 V&V 인증 스위트를 제공합니다.
+- **Kreate 3D CAD 실시간 양방향 연동**: 실행 중인 Kreate 인스턴스 자동 감지(`bridge.json`) 및 KDS 41 응력 컬러 `.glb` 3D 메쉬 내보내기를 지원합니다.
+- **한/영 전환(영어 기본) & 모바일 UI 전면 개선**: 원탭 `EN / 한` 전환, 모바일 세로형 3D 툴 레일, 전 화면 `v4.1.0 (Build 10)` 버전 표시를 적용했습니다.
+
+---
+
+### Verification
+- `flutter analyze`: **0 issues**
+- `flutter test`: **43 / 43 passed** (including all 5 V&V analytical benchmarks, Rust FFI parity, Kreate live TCP round-trip, and Desktop/Mobile dual-mode widget tests)
