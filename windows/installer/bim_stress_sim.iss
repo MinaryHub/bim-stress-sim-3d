@@ -1,8 +1,8 @@
 ; BIM StressSim 3D — Windows x64 Inno Setup Installer Script
-; Compiled via: ISCC.exe /DAppVersion=4.1.2 /DOutputBaseFilename=BIM-StressSim-3D-v4.1.2-windows-x64-setup windows\installer\bim_stress_sim.iss
+; Compiled via: ISCC.exe /DAppVersion=4.2.0 /DOutputBaseFilename=BIM-StressSim-3D-v4.2.0-windows-x64-setup windows\installer\bim_stress_sim.iss
 
 #ifndef AppVersion
-  #define AppVersion "4.1.2"
+  #define AppVersion "4.2.0"
 #endif
 
 #ifndef OutputBaseFilename

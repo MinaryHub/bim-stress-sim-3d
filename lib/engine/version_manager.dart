@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.1.2';
-  static const int buildNumber = 12;
+  static const String currentVersion = '4.2.0';
+  static const int buildNumber = 13;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,18 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.2.0',
+      date: '2026-12-10',
+      title: 'Pro CAE Fidelity (24-Fiber P-M-M · SRC · Eccentric Punching · Multi-RHS) + 10-Sec Smart Estimator & 1-Click Engineer .zip',
+      highlights: [
+        'Rust FFI ABI 420 single-factorization Multi-RHS Cholesky solver + All-Combo (LC1~LC7) Envelope Safe-Zone Heatmap & UI memoization',
+        '10-Second Smart Building Estimator (inferred KBC/KDS specs without blueprints) + Conservative (-15%) Uncertainty Safety Band, Dynamic Impact Factor (1.0x/1.25x/1.35x), and Multi-Equipment Arrays',
+        '3D Direct Equipment Dragging on floor planes & 3D Animated Tributary Load-Path Flow (Equipment -> 4 Beams -> 4 Columns -> Foundations)',
+        '24-Fiber Strain-Compatibility RC Column P-M-M, KDS 41 30 20 Encased SRC Composite design, Eccentric Punching Shear (unbalanced moment transfer), RC T-Beam Flange, Joint Rigid End Zone, Floor Rigid Diaphragm, and interactive P-M / x-L Force Probe / Traceable KDS Calc Sheet dialog',
+        '1-Click Structural Engineer Review Package (.zip) bundling A4 PDF + KDS 41 Calc Sheet (.md) + midas Gen (.mgt) + OpenBIM IFC4x3 (.ifc) + Project (.bims.json)',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.1.2',
       date: '2026-12-09',
