@@ -1943,6 +1943,12 @@ class _FloorPlanBlueprintPainter extends CustomPainter {
           color: color,
           fontSize: 8.5,
           fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+          fontFamily: 'Roboto',
+          fontFamilyFallback: const [
+            'Noto Sans KR',
+            'Malgun Gothic',
+            'Apple SD Gothic Neo',
+          ],
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),

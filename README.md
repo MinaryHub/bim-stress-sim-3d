@@ -1,105 +1,103 @@
 <p align="center">
-  <img src="assets/icon/app_icon.png" alt="BIM StressSim 3D Icon" width="120" />
+  <img src="assets/icon/app_icon.png" alt="BIM StressSim 3D Icon" width="110" />
 </p>
 
-# BIM StressSim 3D v3.3 — 엔터프라이즈 건축 구조 응력 시뮬레이터
+# BIM StressSim 3D v4.2.0 — 상용급 3D 건축 구조 응력 시뮬레이터 & 비전문가 간편 안전진단 플랫폼
 
-**Windows · Linux · macOS · Android · Web** 단일 코드베이스(Flutter + Rust FFI) 엔터프라이즈 크로스플랫폼 3D 건축 구조 해석 및 BIM 연동 플랫폼입니다.
+**Windows (`.exe` Installer & `.zip`) · macOS · Linux · Android · Web** 단일 코드베이스(**Flutter + Native Rust FFI ABI 420**) 크로스플랫폼 3D 건축 구조 해석, 중량 장비 배치 안전진단 및 OpenBIM 협업 플랫폼입니다.
 
-## 스크린샷 (Screenshots)
+<p align="center">
+  <img src="screenshots/store_feature_graphic_1024x500.png" alt="BIM StressSim 3D v4.2.0 Feature Graphic" width="900" />
+</p>
 
-| 데스크톱 3D 응력 컨투어 & KDS 41 검토 | 버전 관리 · GitHub 자동 업데이트 |
+---
+
+## 최신 실행 화면 스크린샷 (`v4.2.0` Live Captures)
+
+| 도면 없이 10초 건물 추정 & 바닥 안전지도 (`Easy Mode`) | 24-Fiber KDS 41 `P-M` 상관도 & 내력 스캐너 |
 | :---: | :---: |
-| ![Desktop 3D Stress Contour](screenshots/01_desktop_3d_stress_contour.png) | ![Version & Auto-Update Manager](screenshots/02_version_autoupdate_manager.png) |
+| ![Easy Mode Safe-Zone & Smart Estimator](screenshots/09_easy_mode_safe_zone_estimator.png) | ![24-Fiber P-M Interaction & Force Probe](screenshots/10_fiber_pmm_and_force_probe.png) |
 
-| 철골 H형강 프리셋 & KDS 41 30 00 LTB 검토 | Android 모바일 3D 뷰포트 (퀵 바 · FAB · 배지) |
+| 데스크톱 3-Pane 3D 응력 컨투어 & KDS 41 검토 | 특정 층 사물 배치 · 3D 하중 전달 경로 & 임계치 진단 |
 | :---: | :---: |
-| ![Steel KDS 41 Inspector](screenshots/03_desktop_steel_kds41_inspector.png) | ![Android Mobile 3D View](screenshots/04_android_mobile_3d_view.png) |
+| ![Desktop 3D Stress Contour](screenshots/01_desktop_3d_stress_contour.png) | ![Object Placement & 3D Load-Path Flow](screenshots/07_object_placement_threshold_desktop.png) |
 
-| 모바일 부재 상세검토 & 원터치 단면 보강 시트 | 모바일 현장 빠른 작업 시트 (프리셋 · 하중 · RFI) |
+| 정밀 3D X-Ray 투시 모드 (내부 사물 · `b0` 링 · 하중경로) | 철골 H형강 프리셋 & KDS 41 30 00 LTB 검토 |
+| :---: | :---: |
+| ![Desktop X-Ray Mode](screenshots/08_desktop_xray_mode.png) | ![Steel KDS 41 Inspector](screenshots/03_desktop_steel_kds41_inspector.png) |
+
+| 버전 관리 · GitHub 자동 업데이트 (`v4.2.0`) | Android 모바일 3D 뷰포트 (하중 전달 경로 · 빠른 분석) |
+| :---: | :---: |
+| ![Version & Auto-Update Manager](screenshots/02_version_autoupdate_manager.png) | ![Android Mobile 3D View](screenshots/04_android_mobile_3d_view.png) |
+
+| 모바일 부재 상세검토 & 원터치 단면 보강 시트 | 모바일 현장 빠른 작업 시트 (프리셋 · 하중 · Kreate) |
 | :---: | :---: |
 | ![Android Mobile Member Sheet](screenshots/05_android_mobile_member_sheet.png) | ![Android Mobile Quick Field Sheet](screenshots/06_android_mobile_quick_field_sheet.png) |
 
-| 특정 층 사물(중량·사이즈) 배치 & CAD 2D 평면도 | 정밀 3D X-Ray 투시 모드 (내부 사물 · `b0` 펀칭 링) |
+### 앱 스토어 등록용 쇼케이스 (`screenshots/store_*`)
+
+| 모바일 3D 구조해석 & 하중경로 | 비전문가 쉬운 구조 해석 가이드 | 중량 사물 배치 · 동적 충격계수 |
+| :---: | :---: | :---: |
+| ![Store Mobile 3D](screenshots/store_01_mobile_3d_overview.png) | ![Store Easy Guide](screenshots/store_02_mobile_easy_guide.png) | ![Store Object Placement](screenshots/store_03_mobile_object_placement.png) |
+
+| 데스크톱 3-Pane 상용 스위트 (`16:9`) | 도면 없이 10초 건물 추정 & 안전지도 (`16:9`) |
 | :---: | :---: |
-| ![Object Placement & Threshold Proximity](screenshots/07_object_placement_threshold_desktop.png) | ![Desktop X-Ray Mode](screenshots/08_desktop_xray_mode.png) |
+| ![Store Desktop Suite](screenshots/store_06_desktop_commercial_suite.png) | ![Store Desktop Easy Safe-Zone](screenshots/store_08_desktop_easy_safe_zone.png) |
 
-## 정밀 3D/2D 구조 시각화 엔진 (`정밀 3D` · `X-Ray 투시` · `해석선`)
+---
 
-- **방향성 3D 볼류메트릭 솔리드 렌더링** (`lib/widgets/viewport_3d.dart`)
-  - 실제 단면 치수를 반영한 3D 기둥·다구간 응력 그라데이션 보(휨/전단 포락선 따라 색상 연속 변화), 지반 3D 콘크리트 기초 패드 + 앰비언트 그림자, 층고 데이텀(`1F`~`RF +20.7m`) 및 스팬 치수 표시
-- **고해상도 8×8 슬래브 컨투어 & 등응력선(Iso-Stress Contours)** (`lib/widgets/viewport_3d.dart`, `lib/widgets/object_blueprint_panel.dart`)
-  - 이중선형 보간(Bilinear Interpolation) + Marching Squares **등응력선(35%·55%·75%·95%)** 및 3D 슬래브 두께 스커트
-- **장비 3D 섀시 + KDS 41 `b0` 펀칭전단 임계 둘레 링 & CAD급 2D 배치도**
-  - 배치 사물 하부 강재 베이스·상부 패널 디테일·점선 `b0` 펀칭전단 임계 둘레·전면부 각도형 콜아웃 지시선 및 2D 평면도 등응력선/해치/치수선 연동
+## v4.2.0 핵심 신규 기능 (전문가급 CAE 정밀도 × 초보자 무지식 UX)
 
-## 특정 층 사물(중량·사이즈) 배치 & 도면 사양 클릭 반영
+### 1. 도면이 없어도 10초 만에 진단하는 비전문가 간편 모드 (`Easy Guided Mode`)
+- **10초 건물 자동 추정기 & 불확실성 안전범위 (`lib/engine/smart_building_estimator.dart`)**
+  - 준공연도(`2004년 이전` / `2005~2015 KBC` / `2016+ KDS 41`), 건물 용도, 바닥 면적 규모, 지상 층수만 고르면 해당 시기 한국 건축구조기준(KBC/KDS)에 부합하는 기둥·보·슬래브·철근비를 자동 역산합니다.
+  - 도면 미확인 리스크를 방지하기 위해 **표준 추정 점수 ↔ 보수적 하한(-15% 노후·단면 축소) 안전범위**를 동시에 산출합니다.
+- **2D 바닥 안전 배치 히트맵 (초록/노랑/빨강) & 다중 장비 군집 프리셋 (`lib/widgets/easy_mode_workspace.dart`)**
+  - 바닥 어디에 장비를 놓아야 안전한지 격자별 KDS 41 검토비로 시각화하며, 지진·풍하중 전체 조합(`LC1~LC7`) 포락 반영 토글을 지원합니다.
+  - **동적 충격·진동 할증계수**(`정적 1.0×` / `회전·진동 1.25×` / `지게차 주행 1.35×`) 및 **다중 장비 군집 배치**(`AI 서버랙 4열`, `지게차+팔레트 2열`, `대형 냉동기 2대 병렬`)를 원탭으로 시험할 수 있습니다.
+- **3D 장비 직접 드래그 & 3D 하중 전달 경로(Load-Path) 애니메이션 (`lib/widgets/viewport_3d.dart`)**
+  - 3D 뷰포트 바닥면 위에서 장비를 마우스·터치로 직접 드래그 이동하면 즉시 재해석되며, **장비 → 주변 4개 보 → 4개 모서리 기둥 → 기초**로 전달되는 하중 분담률(%)과 흐름 화살표를 실시간 애니메이션으로 보여줍니다.
 
-- **건물 도면 불러오기 & 도면 연계 구조 사양 원클릭 반영** (`lib/widgets/object_blueprint_panel.dart`, `lib/engine/file_loader_io.dart`)
-  - 실제 `.dxf` / `.ifc` / `.mgt` / `.bims` 및 도면 이미지(`.png`/`.jpg`) 불러오기 지원
-  - 실무 구조도면 템플릿 4종(`S-101` 업무시설 RC, `S-201` 지식산업센터 공장동, `S-301` 상가 리모델링, `S-401` 철골 물류동) 및 **도면 일람표 사양 태그(재료 강도, 슬래브 두께, 주보/기둥 규격, 설계활하중, 층수·스팬) 클릭 즉시 반영**
-- **특정 층 3D 사물 배치 (중량 · 사이즈 · 2D 평면 드래그)** (`lib/models/object_placement_models.dart`, `lib/widgets/viewport_3d.dart`)
-  - MRI(4.5t)·AI 서버랙(1.8t)·CNC/프레스(8t)·대형 수조(12t)·ESS/금고(3.2t)·냉동기(6.5t) 원클릭 배치 및 중량(`kg`/`t`/`kN`), 가로×세로×높이(`m`), 접지 면압(`kN/m²`·`kg/m²`) 실시간 계산
-  - 2D 도면 평면 배치도에서 탭·드래그로 위치 이동 시 3D 뷰포트의 반투명 사물 박스 및 3×3 접지하중 FEM 해석이 즉시 연동
-- **KDS 41 임계치 근접도(%) & 한계 중량 역산 대시보드** (`lib/engine/object_placement_analyzer.dart`)
-  - 4대 구조 임계치(접지 둘레 $b_0$ 기반 **슬래브 펀칭전단**, **슬래브 국부 휨·면압**, **지지 보 KDS 41**, **지지 기둥 PMM**)의 배치 전→후 변화 및 임계치(100%) 근접률·잔여 여유율(%) 표시
-  - 현재 층·위치·사이즈 기준 **임계치(100%) 도달 한계 중량(kg)** 및 **추가 적재 가능 여유 중량** 실시간 역산, `기둥 인접부 이동`·`하중분산판(+0.6m)` 원터치 최적화 지원
+### 2. 상용 엔지니어링 솔버 수준의 KDS 41 정밀 해석 (`Step C`)
+- **24-Fiber 변형률 적합 RC 기둥 `P-M-M` & `KDS 41 30 20` 매입형 `SRC` 합성구조 (`lib/engine/fiber_pmm_and_src_checker.dart`)**
+  - 24층 콘크리트 섬유 + 4단 철근 레이어 변형률 적합(`ε_cu = 0.003`) 적분으로 RC 기둥 이축 `P-M-M` 상관곡선과 강도감소계수 `φ(ε_t)`를 정밀 산정합니다.
+  - 지식산업센터·중공업 건물용 **매입형 철골철근콘크리트(`SRC`, `KDS 41 30 20`)** 합성기둥·합성보 설계 검토를 지원합니다.
+- **불균형 모멘트 전달 2방향 편심 펀칭전단 (`KDS 41 20 00`)**
+  - 직접 전단응력뿐 아니라 편심 하중에 의한 불균형 모멘트 전달 계수 $\gamma_v$ 및 위험단면 극관성모멘트 $J_c$($v_{u,\max} = V_u/(b_0 d) + \gamma_v M_u c / J_c$)를 반영합니다.
+- **일체화 T형보 유효폭 · 보-기둥 패널존 강역 · 층별 면내 강막(`Rigid Diaphragm`) (`lib/engine/fem_solver.dart`)**
+  - 슬래브 일체화 RC T형보 유효플랜지 강성, 접합부 강역(`rigidZoneFactor`), 층별 면내 강막 구속(`enableRigidDiaphragm`), 균열단면 유효강성(`0.35Ig`/`0.70Ig`), Winkler 탄성 지반스프링(`ks`), 2D Mindlin-Reissner Q4 판요소 개구부 해석, 고유치 진동(AISC DG11) 및 응답스펙트럼(`RSA CQC/SRSS`) 해석을 모두 지원합니다 (`0.000%` 정적 평형 오차 유지).
+- **대화형 `P-M` 상관도 · 연속 `x/L` 내력 스캐너 · 수식 추적형 계산서 (`lib/widgets/member_pmm_and_probe_dialog.dart`)**
+  - 부재별 공칭 `(Mn, Pn)` 및 설계 `(φMn, φPn)` 상관곡선 위의 현재 하중점 `(Mu, Pu)` 확인, `0 ≤ x/L ≤ 1` 연속 모멘트·전단력·처짐 스캐닝, KDS 41 조항·수식이 기록된 마크다운 상세 구조계산서 원클릭 복사를 제공합니다.
 
-## 모바일 UI 전용 기능 (Android / 모바일 웹)
+### 3. 네이티브 Rust Multi-RHS 고속 해석 (`ABI 420`) & 원클릭 구조기술사 패키지 (`.zip`)
+- **단일 Cholesky 분해 Multi-RHS Rust FFI 솔버 (`native/fem_core_rs/src/lib.rs`)**
+  - 강성행렬 $A = U^T U$를 1회만 분해한 뒤 다중 하중조합·격자 하중벡터를 `O(m * n * bw)` 전방/후방 대입으로 초고속 일괄 계산합니다.
+- **원클릭 구조기술사 검토 패키지 (`.zip`, `lib/engine/engineer_handoff_packager.dart`)**
+  - 비전문가가 1차 검토한 모델을 건축구조기술사에게 바로 전달할 수 있도록 5종 표준 산출물을 단일 `.zip`으로 묶어 발급합니다:
+    1. `01_Executive_Safety_Report_A4.pdf` (A4 2페이지 시각 요약 안전진단 보고서)
+    2. `02_KDS41_Detailed_Calculation_Sheet.md` (수식 추적형 KDS 41 상세 구조계산서)
+    3. `03_Midas_Gen_Model.mgt` (midas Gen 직접 입력 스크립트)
+    4. `04_OpenBIM_Model_IFC4x3.ifc` (Revit / Tekla / IFC 뷰어용 OpenBIM `IFC4X3` 모델)
+    5. `05_BIM_StressSim_Project.bims.json` (무손실 원본 프로젝트 파일)
+- **Kreate 3D CAD 실시간 양방향 브리지 & `.glb` 3D 응력 메쉬 내보내기 (`lib/engine/kreate_bridge_service.dart`, `lib/engine/glb_stress_exporter.dart`)**
+- **한/영 실시간 전환 (`English` 기본 ↔ `한국어`) & 공식 Windows x64 설치 파일 (`BIM-StressSim-3D-v4.2.0-windows-x64-setup.exe`)**
 
-- **3D 퀵 뷰 & 하중 필 바** (`lib/widgets/viewport_3d.dart`)
-  - 3D 화면을 벗어나지 않고 `검토비` · `BMD 3D` · `SFD 3D` · `처짐` · `지진 Ex` · `변형` · `슬래브` · `하중표시` 원터치 전환
-- **전체화면 3D 집중 보기 & 향상된 터치 제스처** (`lib/widgets/viewport_3d.dart`, `lib/widgets/mobile_sheets.dart`)
-  - AppBar/HUD/하단바를 숨기는 전체화면 3D 모드, 더블 탭 카메라 리셋, 확대된 모바일 부재 터치 반경(26px), 햅틱 피드백, 터치 제스처 가이드 시트
-- **부재 상세검토 & 원터치 단면 보강 바텀시트** (`lib/widgets/mobile_sheets.dart`)
-  - KDS 41 휨/전단/PMM 실시간 진행률 바, `단면 1단계 보강`/`축소` 즉시 반영, 양단 힌지 토글, 3D RFI 핀 바로 등록 및 비겹침 선택 부재 미니 도크
-- **모바일 현장 빠른 작업 FAB & 실시간 배지 네비게이션** (`lib/screens/simulator_home.dart`)
-  - 프리셋 카드 캐러셀, LC1~LC7 하중조합 전환, 내부 장비 집중하중/3D RFI 핀 즉시 배치, 기준안·리비전 스냅샷 저장 및 하단 탭 실시간 경고/하중 배지
-
-## v3.1.0 신규 기능
-
-- **GitHub Releases 기반 자동 업데이트** (`lib/engine/auto_updater.dart`, `lib/engine/auto_updater_io.dart`)
-  - 앱 실행 시 비동기 백그라운드 최신 버전 확인 (`MinaryHub/bim-stress-sim-3d` GitHub Releases API)
-  - 현재 OS(Windows `.zip` / macOS `.zip` / Linux `.tar.gz` / Android `.apk`) 전용 패키지 자동 매칭 및 실시간 진행률 스트리밍 다운로드
-  - 다운로드 폴더 및 릴리스 페이지 원클릭 열기 지원
-- **앱 버전 관리 & ISO 19650 프로젝트 모델 리비전 관리** (`lib/engine/version_manager.dart`, `lib/widgets/version_update_dialog.dart`)
-  - SemVer 비교·릴리스 변경 이력(`v1.0.0` ~ `v3.1.0`) 내장 뷰어
-  - ISO 19650 CDE 워크플로우 상태 관리 (`WIP S0` → `Shared S3` → `Published A1`), 리비전 코드 자동 증분(`P01` → `P02` / 공식 발행 `C01`), 스냅샷 원클릭 복원 및 표준 파일명 자동 생성
-- **크로스플랫폼 전용 앱 아이콘 적용** (`assets/icon/app_icon.png`)
-  - Windows(`.ico`), macOS(`.appiconset` 스쿼클), Linux(GTK 창 아이콘), Android(`mipmap-*`), Web(`favicon`/`PWA`) 및 인앱 UI 전체 반영
-
-## 핵심 구조 해석 & BIM 연동 기능 (v3.0+)
-
-- **Rust 네이티브 FFI 고속 FEM 솔버** (`native/fem_core_rs/`, `lib/engine/rust_ffi_solver.dart`)
-  - 순수 Rust(`-O3`, LTO) Banded Cholesky SPD 및 Sparse CSR PCG 선형 솔버 (`cdylib`: `.so` / `.dll` / `.dylib`)
-  - Dart FFI 동적 로딩 + Web/미지원 환경 자동 순수 Dart 폴백
-- **2D Q4 Shell 코어 전단벽 + KDS 41 횡하중 + P-Delta 2차 효과** (`lib/engine/fem_solver.dart`)
-  - 2×2 가우스 적분 **4절점 Q4 평면응력 쉘 코어 전단벽** 유한요소 전역 강성 행렬 통합 및 KDS 41 20 00 벽체 전단검토
-  - **KDS 41 17 00 등가정적 지진하중(Ex/Ey)** & **KDS 41 12 00 설계풍하중(Wx)** 자동 산정 및 수평 평형 검산
-  - **반복 P-Delta 2차 기하강성($K_G$)** 반영, 층간변위각($\Delta/h \le 0.015$) 및 안정계수($\theta$) 차트
-- **KDS 41 설계강도 코드체크 + 3D BMD/SFD + 비정형 모델링** (`lib/engine/code_checker.dart`, `lib/widgets/viewport_3d.dart`)
-  - RC(Whitney 휨·전단·P-M-M 기둥·Branson $I_e$ 장기처짐·펀칭전단) / 철골(좌굴·LTB·H1-1 PMM)
-  - 3D 휨모멘트도(BMD)·전단력도(SFD)·코어 전단벽·횡하중 화살표·**ISO 19650 3D RFI 질의 핀** 시각화
-  - 보강 전/후 대안 비교(Baseline Snapshot) + Undo/Redo
-- **실무 양방향 BIM·CAE 입출력**
-  - **openBIM IFC 4.3 STEP 파서** (`lib/engine/ifc_importer.dart`)
-  - **2D CAD `.dxf` 그리드 파서** (`lib/engine/dxf_importer.dart`)
-  - **midas Gen `.mgt` 양방향 입출력** + **midas Gen NX REST API(`MAPI-Key`) 실시간 푸시 클라이언트** (`lib/engine/midas_api_client.dart`)
-  - 제출용 인쇄/PDF 검토서(`.html`), 부재 응력표(`.csv`), 프로젝트 파일(`.bims`) OS 네이티브 파일 저장
+---
 
 ## 빌드 및 검증
 
 ```bash
-# 1. Rust 네이티브 FFI 솔버 테스트 및 빌드
-cd native/fem_core_rs && cargo test && cargo build --release && cd ../..
+# 1. Rust 네이티브 FFI 솔버(ABI 420) 단위 테스트 및 릴리즈 빌드
+cargo test --manifest-path native/fem_core_rs/Cargo.toml
+cargo build --release --manifest-path native/fem_core_rs/Cargo.toml
 
-# 2. Flutter 정적 분석 및 전체 21개 검증 테스트
+# 2. Flutter 정적 분석(이슈 0건) 및 전체 53개 통합 검증 테스트
 flutter analyze && flutter test
 
-# 3. Linux 릴리스 빌드 (+ Rust FFI .so 번들링)
+# 3. Linux x64 릴리즈 빌드 (+ Rust FFI .so 번들링)
 flutter build linux --release
 cp native/fem_core_rs/target/release/libfem_core_rs.so build/linux/x64/release/bundle/lib/
 
-# 4. Android 릴리스 APK 빌드
+# 4. Android arm64-v8a 릴리즈 APK 빌드
 flutter build apk --release
 ```

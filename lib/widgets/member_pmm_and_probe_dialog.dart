@@ -590,6 +590,12 @@ class _PmmCurvePainter extends CustomPainter {
           color: color,
           fontSize: fontSize,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+          fontFamily: 'Roboto',
+          fontFamilyFallback: const [
+            'Noto Sans KR',
+            'Malgun Gothic',
+            'Apple SD Gothic Neo',
+          ],
         ),
       ),
       textDirection: TextDirection.ltr,

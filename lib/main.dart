@@ -38,6 +38,7 @@ class BimStressSimApp extends StatelessWidget {
             colorScheme: scheme,
             scaffoldBackgroundColor: const Color(0xFF0A0F1C),
             cardColor: const Color(0xFF111A2E),
+            fontFamily: 'Roboto',
             fontFamilyFallback: const [
               'Noto Sans KR',
               'Noto Serif CJK KR',

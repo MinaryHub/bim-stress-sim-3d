@@ -3077,6 +3077,12 @@ class _Structural3DPainter extends CustomPainter {
           fontSize: 9.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
+          fontFamily: 'Roboto',
+          fontFamilyFallback: [
+            'Noto Sans KR',
+            'Malgun Gothic',
+            'Apple SD Gothic Neo',
+          ],
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -3265,6 +3271,12 @@ class _Structural3DPainter extends CustomPainter {
           color: color,
           fontSize: 8.5,
           fontWeight: FontWeight.w600,
+          fontFamily: 'Roboto',
+          fontFamilyFallback: const [
+            'Noto Sans KR',
+            'Malgun Gothic',
+            'Apple SD Gothic Neo',
+          ],
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -3290,6 +3302,12 @@ class _Structural3DPainter extends CustomPainter {
           color: Color(0xFFCBD5E1),
           fontSize: 9,
           fontWeight: FontWeight.w700,
+          fontFamily: 'Roboto',
+          fontFamilyFallback: [
+            'Noto Sans KR',
+            'Malgun Gothic',
+            'Apple SD Gothic Neo',
+          ],
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -3322,7 +3340,12 @@ class _Structural3DPainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: label,
-          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'Roboto',
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
