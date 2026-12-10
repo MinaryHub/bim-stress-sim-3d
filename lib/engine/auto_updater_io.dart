@@ -75,13 +75,25 @@ class AutoUpdaterService {
   static ReleaseAssetInfo? matchAssetForCurrentOs(
     List<ReleaseAssetInfo> assets,
   ) {
-    final pattern = Platform.isWindows
-        ? 'windows'
-        : Platform.isMacOS
-            ? 'macos'
-            : Platform.isAndroid
-                ? '.apk'
-                : 'linux';
+    if (Platform.isWindows) {
+      for (final a in assets) {
+        final lower = a.name.toLowerCase();
+        if (lower.contains('windows') && lower.endsWith('.exe')) {
+          return a;
+        }
+      }
+      for (final a in assets) {
+        if (a.name.toLowerCase().contains('windows')) {
+          return a;
+        }
+      }
+      return null;
+    }
+    final pattern = Platform.isMacOS
+        ? 'macos'
+        : Platform.isAndroid
+            ? '.apk'
+            : 'linux';
     for (final a in assets) {
       if (a.name.toLowerCase().contains(pattern)) {
         return a;

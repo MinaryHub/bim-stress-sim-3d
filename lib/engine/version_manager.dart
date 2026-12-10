@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.1.1';
-  static const int buildNumber = 11;
+  static const String currentVersion = '4.1.2';
+  static const int buildNumber = 12;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,16 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.1.2',
+      date: '2026-12-09',
+      title: 'Official Windows x64 Setup Installer (.exe) + .bims File Association & Auto-Updater Support',
+      highlights: [
+        'Added official Windows x64 Setup Installer (BIM-StressSim-3D-v4.1.2-windows-x64-setup.exe) built with Inno Setup 6 (Start Menu, Desktop shortcut, clean upgrades, uninstaller)',
+        'Added optional .bims BIM project file association on Windows so double-clicking .bims files launches BIM StressSim 3D directly',
+        'Updated Windows in-app AutoUpdaterService to prefer the .exe Setup Installer over portable .zip archives',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.1.1',
       date: '2026-12-08',

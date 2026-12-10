@@ -67,10 +67,33 @@ jobs:
       - run: flutter build windows --release
       - run: copy native\fem_core_rs\target\release\fem_core_rs.dll build\windows\x64\runner\Release\
         shell: cmd
+      - name: Build Windows x64 Setup Installer (.exe via Inno Setup 6)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+            if ($cmd) {
+              $iscc = $cmd.Source
+            } else {
+              choco install innosetup -y --no-progress
+              $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            }
+          }
+          $pubspec = Get-Content pubspec.yaml -Raw
+          $ver = if ($pubspec -match 'version:\s*([0-9]+\.[0-9]+\.[0-9]+)') { $Matches[1] } else { "4.1.2" }
+          Write-Host "Building Windows installer for version $ver using $iscc"
+          & $iscc "/DAppVersion=$ver" "/DOutputBaseFilename=BIM-StressSim-3D-Setup" "windows\installer\bim_stress_sim.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem build\windows\installer\
       - uses: actions/upload-artifact@v4
         with:
           name: bim-stress-sim-v3-windows-x64
           path: build/windows/x64/runner/Release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bim-stress-sim-v3-windows-installer
+          path: build/windows/installer/BIM-StressSim-3D-Setup.exe
 
   build-macos:
     name: Build macOS (with Rust FFI .dylib)
@@ -165,6 +188,7 @@ jobs:
         run: |
           mkdir -p dist
           (cd artifacts/bim-stress-sim-v3-windows-x64 && zip -rq ../../dist/BIM-StressSim-3D-${TAG}-windows-x64.zip .)
+          cp artifacts/bim-stress-sim-v3-windows-installer/BIM-StressSim-3D-Setup.exe dist/BIM-StressSim-3D-${TAG}-windows-x64-setup.exe
           mkdir -p macos_stage/BIM_StressSim_3D.app
           cp -a artifacts/bim-stress-sim-v3-macos/Contents macos_stage/BIM_StressSim_3D.app/
           chmod +x macos_stage/BIM_StressSim_3D.app/Contents/MacOS/*
