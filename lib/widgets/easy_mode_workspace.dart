@@ -1,16 +1,18 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/app_l10n.dart';
 import '../engine/smart_auto_fixer.dart';
+import '../engine/smart_building_estimator.dart';
 import '../models/structural_models.dart';
 
 /// Guided 3-Step Non-Expert Workspace ("Easy Mode"):
 /// Runs the exact same Rust FFI FEM + KDS 41 engine underneath, but presents only:
-///   1. Building & Real-World Scenario Selection
+///   1. Building & Real-World Scenario Selection (+ 10-Sec Smart Building Estimator when blueprints are missing)
 ///   2. Heavy Equipment Placement on an Interactive 2D Floor Safe-Zone Heatmap (Green/Amber/Red)
-///   3. Traffic-Light Safety Score (0~100) + 1-Click Auto-Fix Proposals (Move / Spreader Plate / Auto-Upgrade)
+///   3. Traffic-Light Safety Score (0~100) + 1-Click Auto-Fix Proposals + Structural Engineer .zip Package
 class EasyModeWorkspace extends StatefulWidget {
   final BuildingConfig config;
   final SimulationResult result;
@@ -19,6 +21,7 @@ class EasyModeWorkspace extends StatefulWidget {
   final ValueChanged<BuildingConfig> onConfigChanged;
   final VoidCallback onSwitchToProMode;
   final VoidCallback onExportPdfReport;
+  final VoidCallback? onExportEngineerPackage;
   final VoidCallback? onRunAnalysis;
   final VoidCallback? onOpenEngineeringLab;
   final Widget embedded3DViewport;
@@ -32,6 +35,7 @@ class EasyModeWorkspace extends StatefulWidget {
     required this.onConfigChanged,
     required this.onSwitchToProMode,
     required this.onExportPdfReport,
+    this.onExportEngineerPackage,
     this.onRunAnalysis,
     this.onOpenEngineeringLab,
     required this.embedded3DViewport,
@@ -43,6 +47,19 @@ class EasyModeWorkspace extends StatefulWidget {
 
 class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   bool _show3DView = false;
+  bool _showSmartEstimator = false;
+  bool _hasEstimatedBuilding = false;
+  BuildingEra _estEra = BuildingEra.kds2016Plus;
+  SimpleBuildingUse _estUse = SimpleBuildingUse.office;
+  FloorAreaTier _estArea = FloorAreaTier.medium;
+  int _estStories = 5;
+  bool _includeAllCombosSafeZone = false;
+
+  // Memoized FEM Safe-Zone Map, Auto-Fixes, and Uncertainty Safety Band (Zero-Jank UI frames)
+  String? _cachedSignature;
+  FloorSafeZoneMap? _cachedSafeMap;
+  List<AutoFixProposal>? _cachedFixes;
+  UncertaintySafetyBand? _cachedUncertaintyBand;
 
   PlacedObjectSpec get _activeObject {
     if (widget.config.placedObjects.isNotEmpty) {
@@ -81,13 +98,42 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     widget.onConfigChanged(baseBuilding.copyWith(placedObjects: [placed]));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final isWide = width >= 960;
-    final obj = _activeObject;
-    final hasPlacedObject = widget.config.placedObjects.isNotEmpty;
+  void _applySmartEstimatedBuilding() {
+    final estimated = SmartBuildingEstimator.estimateBuilding(
+      era: _estEra,
+      use: _estUse,
+      areaTier: _estArea,
+      stories: _estStories,
+    );
+    final adaptedObjs = widget.config.placedObjects.map((o) {
+      return o.copyWith(
+        floor: o.floor.clamp(1, estimated.stories),
+        xM: double.parse(
+          o.xM
+              .clamp(o.widthM * 0.5, math.max(o.widthM * 0.5, estimated.totalWidthX - o.widthM * 0.5))
+              .toStringAsFixed(2),
+        ),
+        yM: double.parse(
+          o.yM
+              .clamp(o.depthM * 0.5, math.max(o.depthM * 0.5, estimated.totalDepthY - o.depthM * 0.5))
+              .toStringAsFixed(2),
+        ),
+      );
+    }).toList();
+    setState(() => _hasEstimatedBuilding = true);
+    widget.onConfigChanged(estimated.copyWith(placedObjects: adaptedObjs));
+  }
 
+  void _ensureMemoized(PlacedObjectSpec obj) {
+    final sig = '${jsonEncode(widget.config.toJson())}|${AppL10n.lang.name}|'
+        '${obj.floor}|${obj.weightKg.toStringAsFixed(1)}|${obj.widthM.toStringAsFixed(2)}|'
+        '${obj.depthM.toStringAsFixed(2)}|${obj.dynamicImpactFactor.toStringAsFixed(2)}|'
+        '$_includeAllCombosSafeZone|$_showSmartEstimator|$_hasEstimatedBuilding';
+    if (_cachedSignature == sig &&
+        _cachedSafeMap != null &&
+        _cachedFixes != null) {
+      return;
+    }
     final safeMap = SmartAutoFixer.computeFloorSafeZoneMap(
       config: widget.config,
       baseResult: widget.result,
@@ -95,10 +141,11 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
       weightKg: obj.weightKg,
       widthM: obj.widthM,
       depthM: obj.depthM,
+      dynamicImpactFactor: obj.dynamicImpactFactor,
+      includeAllCombosEnvelope: _includeAllCombosSafeZone,
       nx: 12,
       ny: 10,
     );
-
     final autoFixes = SmartAutoFixer.generateEasyFixes(
       config: widget.config,
       currentResult: widget.result,
@@ -106,6 +153,30 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
       currentPlainReport: widget.plainReport,
       safeZoneMap: safeMap,
     );
+    final band = (_showSmartEstimator || _hasEstimatedBuilding)
+        ? SmartBuildingEstimator.evaluateUncertaintyBand(
+            widget.config,
+            widget.result,
+            widget.plainReport,
+          )
+        : null;
+
+    _cachedSignature = sig;
+    _cachedSafeMap = safeMap;
+    _cachedFixes = autoFixes;
+    _cachedUncertaintyBand = band;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final isWide = width >= 960;
+    final obj = _activeObject;
+    final hasPlacedObject = widget.config.placedObjects.isNotEmpty;
+
+    _ensureMemoized(obj);
+    final safeMap = _cachedSafeMap!;
+    final autoFixes = _cachedFixes!;
 
     if (isWide) {
       return Row(
@@ -337,6 +408,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   Widget _buildStep1BuildingCard() {
     final presets = BuildingPresets.all;
     final objCatalog = PlacedObjectPresets.catalog;
+    final band = _cachedUncertaintyBand;
 
     return _stepCard(
       stepNumber: '1',
@@ -358,10 +430,219 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   color: selected ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                 ),
-                onSelected: (_) => widget.onConfigChanged(p),
+                onSelected: (_) {
+                  setState(() => _hasEstimatedBuilding = false);
+                  widget.onConfigChanged(p);
+                },
               );
             }).toList(),
           ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('toggleSmartEstimatorButton'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                backgroundColor: _showSmartEstimator
+                    ? const Color(0xFF0EA5E9).withValues(alpha: 0.16)
+                    : const Color(0xFF13203A),
+                side: BorderSide(
+                  color: _showSmartEstimator
+                      ? const Color(0xFF38BDF8)
+                      : const Color(0xFF28426B),
+                ),
+                foregroundColor: const Color(0xFF7DD3FC),
+              ),
+              onPressed: () =>
+                  setState(() => _showSmartEstimator = !_showSmartEstimator),
+              icon: Icon(
+                _showSmartEstimator
+                    ? Icons.expand_less_rounded
+                    : Icons.auto_fix_normal_rounded,
+                size: 15,
+              ),
+              label: Text(
+                tr(
+                  'No Blueprint? 10-Sec Smart Building Estimator',
+                  '도면이 없나요? 10초 건물 자동 추정기',
+                ),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          if (_showSmartEstimator) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1426),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF26406B)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'Select construction era, usage & floor size — KBC/KDS structural specs are inferred automatically:',
+                      '준공연도·용도·면적만 고르면 해당 시기 한국 건축구조기준(KBC/KDS) 부재를 자동 역산합니다:',
+                    ),
+                    style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: BuildingEra.values.map((era) {
+                      final sel = _estEra == era;
+                      return ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(era.label, style: const TextStyle(fontSize: 10)),
+                        selected: sel,
+                        selectedColor: const Color(0xFF38BDF8),
+                        labelStyle: TextStyle(
+                          color: sel ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
+                          fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                        ),
+                        onSelected: (_) => setState(() => _estEra = era),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: SimpleBuildingUse.values.map((u) {
+                      final sel = _estUse == u;
+                      return ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(u.label, style: const TextStyle(fontSize: 10)),
+                        selected: sel,
+                        selectedColor: const Color(0xFF34D399),
+                        labelStyle: TextStyle(
+                          color: sel ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
+                          fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                        ),
+                        onSelected: (_) => setState(() => _estUse = u),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: FloorAreaTier.values.map((tier) {
+                      final sel = _estArea == tier;
+                      return ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(tier.label, style: const TextStyle(fontSize: 10)),
+                        selected: sel,
+                        selectedColor: const Color(0xFFA78BFA),
+                        labelStyle: TextStyle(
+                          color: sel ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
+                          fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                        ),
+                        onSelected: (_) => setState(() => _estArea = tier),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 6),
+                  _simpleSlider(
+                    label: tr('Building Total Stories', '건물 지상 층수'),
+                    valueText: '${_estStories}F',
+                    value: _estStories.toDouble(),
+                    min: 1,
+                    max: 8,
+                    divisions: 7,
+                    onChanged: (v) => setState(() => _estStories = v.round()),
+                  ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const Key('applySmartEstimatorButton'),
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: const Color(0xFF0EA5E9),
+                      ),
+                      onPressed: _applySmartEstimatedBuilding,
+                      icon: const Icon(Icons.bolt_rounded, size: 15),
+                      label: Text(
+                        tr(
+                          'Apply Inferred Building Model',
+                          '추정 건물 구조모델 즉시 적용',
+                        ),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (band != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('uncertaintySafetyBandCard'),
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: (band.isEvenConservativeSafe
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFF59E0B))
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: (band.isEvenConservativeSafe
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFF59E0B))
+                      .withValues(alpha: 0.55),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Icon(
+                        band.isEvenConservativeSafe
+                            ? Icons.shield_rounded
+                            : Icons.warning_amber_rounded,
+                        size: 14,
+                        color: band.isEvenConservativeSafe
+                            ? const Color(0xFF34D399)
+                            : const Color(0xFFFBBF24),
+                      ),
+                      Text(
+                        tr(
+                          'Uncertainty Band: Standard ${band.standardScore} pts ↔ Conservative ${band.conservativeScore} pts',
+                          '불확실성 안전범위: 표준 ${band.standardScore}점 ↔ 보수적 하한 ${band.conservativeScore}점',
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    band.summaryText,
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 10.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             tr('1-Tap Real-World Scenarios:', '원클릭 현장 시나리오:'),
@@ -422,6 +703,12 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   }
 
   Widget _buildStep2ObjectControls(PlacedObjectSpec obj, bool hasPlacedObject) {
+    final impactChoices = <(double, String)>[
+      (1.0, tr('Static 1.0×', '정적 1.0×')),
+      (1.25, tr('Rotating/Vib 1.25×', '회전·진동 1.25×')),
+      (1.35, tr('Forklift/Move 1.35×', '지게차·주행 1.35×')),
+    ];
+
     return _stepCard(
       stepNumber: '2',
       title: tr('Equipment Weight, Size & Floor', '배치할 사물·장비 무게 · 크기 · 층'),
@@ -454,6 +741,72 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                 child: Text(
                   '${preset.name} (${preset.weightTon.toStringAsFixed(1)}t)',
                   style: const TextStyle(fontSize: 10.5),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr('Multi-Equipment Room Arrays:', '다중 장비 군집 배치 프리셋:'),
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+          ),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: EquipmentArrayPreset.values.map((arr) {
+              return ActionChip(
+                key: Key('equipArray_${arr.name}'),
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(
+                  Icons.grid_view_rounded,
+                  size: 13,
+                  color: Color(0xFFA78BFA),
+                ),
+                label: Text(
+                  arr.label,
+                  style: const TextStyle(fontSize: 10, color: Colors.white),
+                ),
+                backgroundColor: const Color(0xFF171F36),
+                side: const BorderSide(color: Color(0xFF313F66)),
+                onPressed: () {
+                  final objs = SmartBuildingEstimator.generateEquipmentArray(
+                    config: widget.config,
+                    preset: arr,
+                    floor: obj.floor,
+                  );
+                  widget.onConfigChanged(
+                    widget.config.copyWith(placedObjects: objs),
+                  );
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Dynamic Impact Factor (Effective ${(obj.effectiveWeightKg / 1000.0).toStringAsFixed(2)} t):',
+              '동적 충격·진동 할증계수 (유효하중 ${(obj.effectiveWeightKg / 1000.0).toStringAsFixed(2)}톤):',
+            ),
+            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+          ),
+          const SizedBox(height: 5),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: impactChoices.map((choice) {
+              final selected = (obj.dynamicImpactFactor - choice.$1).abs() < 0.03;
+              return ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(choice.$2, style: const TextStyle(fontSize: 10.5)),
+                selected: selected,
+                selectedColor: const Color(0xFFA78BFA),
+                labelStyle: TextStyle(
+                  color: selected ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
+                onSelected: (_) => _updateOrAddActiveObject(
+                  obj.copyWith(dynamicImpactFactor: choice.$1),
                 ),
               );
             }).toList(),
@@ -494,9 +847,30 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               ),
             ),
           ),
+          FilterChip(
+            key: const Key('allCombosSafeMapToggle'),
+            visualDensity: VisualDensity.compact,
+            selected: _includeAllCombosSafeZone,
+            selectedColor: const Color(0xFF0EA5E9).withValues(alpha: 0.28),
+            checkmarkColor: const Color(0xFF38BDF8),
+            backgroundColor: const Color(0xFF141E33),
+            side: BorderSide(
+              color: _includeAllCombosSafeZone
+                  ? const Color(0xFF38BDF8)
+                  : const Color(0xFF283B5E),
+            ),
+            label: Text(
+              tr(
+                'Include Seismic & Wind Envelope (LC1~LC7) in Safe Map',
+                '지진·풍하중 전체 조합(LC1~LC7) 안전지도 반영',
+              ),
+              style: const TextStyle(fontSize: 10.5, color: Color(0xFFE2E8F0)),
+            ),
+            onSelected: (v) => setState(() => _includeAllCombosSafeZone = v),
+          ),
           if (!hasPlacedObject)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -895,6 +1269,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
                   label: Text(
                     tr('A4 PDF Report', 'A4 PDF 보고서'),
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5),
                   ),
                 ),
@@ -906,12 +1281,41 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   icon: const Icon(Icons.engineering_rounded, size: 15),
                   label: Text(
                     tr('Open Pro CAE', '전문가 모드 전환'),
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11.5),
                   ),
                 ),
               ),
             ],
           ),
+          if (widget.onExportEngineerPackage != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                key: const Key('easyExportEngineerZipButton'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF172B4D),
+                  foregroundColor: const Color(0xFF7DD3FC),
+                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                ),
+                onPressed: widget.onExportEngineerPackage,
+                icon: const Icon(Icons.folder_zip_rounded, size: 16),
+                label: Text(
+                  tr(
+                    '1-Click Engineer Review Package (.zip: PDF+KDS+Midas+IFC)',
+                    '원클릭 구조기술사 검토 패키지 (.zip: PDF+계산서+Midas+IFC)',
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1176,22 +1580,29 @@ class _FloorSafeZoneHeatmapPainter extends CustomPainter {
       Paint()..color = const Color(0xFFFACC15),
     );
 
-    // 4. Draw currently placed equipment footprint
-    if (activeObject != null) {
-      final obj = activeObject!;
-      final tl = _toCanvas(obj.xM - obj.widthM * 0.5, obj.yM + obj.depthM * 0.5);
-      final br = _toCanvas(obj.xM + obj.widthM * 0.5, obj.yM - obj.depthM * 0.5);
+    // 4. Draw all placed equipment footprints on this floor (supports Multi-Equipment Arrays)
+    for (final item in config.placedObjects) {
+      if (item.floor != safeMap.floor) continue;
+      final isActive = activeObject != null && item.id == activeObject!.id;
+      final tl =
+          _toCanvas(item.xM - item.widthM * 0.5, item.yM + item.depthM * 0.5);
+      final br =
+          _toCanvas(item.xM + item.widthM * 0.5, item.yM - item.depthM * 0.5);
       final objRect = Rect.fromPoints(tl, br);
       canvas.drawRect(
         objRect,
-        Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.55),
+        Paint()
+          ..color = (isActive
+                  ? const Color(0xFF38BDF8)
+                  : const Color(0xFFA78BFA))
+              .withValues(alpha: isActive ? 0.58 : 0.44),
       );
       canvas.drawRect(
         objRect,
         Paint()
-          ..color = Colors.white
+          ..color = isActive ? Colors.white : const Color(0xFFE2E8F0)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
+          ..strokeWidth = isActive ? 2.1 : 1.3,
       );
     }
   }

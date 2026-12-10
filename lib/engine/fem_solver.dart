@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/structural_models.dart';
 import 'code_checker.dart';
+import 'fiber_pmm_and_src_checker.dart';
 import 'rust_ffi_solver.dart';
 
 class _BeamPointLoad {
@@ -465,16 +466,17 @@ class StructuralFemSolver {
       distributeFloorPointLoad(floor, px, py, factoredP);
     }
 
-    // 3c-2. Placed 3D Objects (real weight & width×depth footprint distributed over 3x3 sub-patch grid)
+    // 3c-2. Placed 3D Objects (real weight × dynamicImpactFactor & width×depth footprint over 3x3 sub-patch grid)
     for (final obj in config.placedObjects) {
       final floor = obj.floor.clamp(1, config.stories);
       final factor = obj.isLiveLoad ? lFac : dFac;
-      final wKN = obj.weightKN;
+      final wKN = obj.effectiveWeightKN;
+      final massKN = obj.weightKN;
       final factoredP = factor * wKN;
       if (factoredP <= 1e-9) continue;
       totalPointLoadKN += wKN;
       totalFactoredGravityKN += factoredP;
-      storySeismicWeightKN[floor - 1] += obj.isLiveLoad ? 0.25 * wKN : wKN;
+      storySeismicWeightKN[floor - 1] += obj.isLiveLoad ? 0.25 * massKN : massKN;
 
       const offsets = [-1.0 / 3.0, 0.0, 1.0 / 3.0];
       final subP = factoredP / 9.0;
@@ -599,19 +601,56 @@ class StructuralFemSolver {
       }
     }
 
-    // 4a. Assemble 1D Frame Elements (with optional KDS 41 17 00 RC Cracked Section Stiffness)
+    // 4a. Assemble 1D Frame Elements (with Cracked RC, T-Beam Slab Flange & Joint Rigid End Zone)
+    final latCfg = config.lateralConfig;
     final applyCrackedRc =
-        !config.material.isSteel && config.lateralConfig.useCrackedRcStiffness;
+        !config.material.isSteel && latCfg.useCrackedRcStiffness;
+    final applyTBeam = !config.material.isSteel && latCfg.enableTBeamFlange;
+    final rigidZoneAlpha = latCfg.rigidZoneFactor.clamp(0.0, 1.0);
+    final slabTfM = (config.slabThicknessMm / 1000.0).clamp(0.08, 0.50);
+
     for (final el in elements) {
       final crackedI = applyCrackedRc
           ? (el.role == MemberRole.column ? 0.70 : 0.35)
           : 1.0;
+
+      // KDS 41 20 00 (4.2) Monolithic RC Slab Effective T-Beam Flange Stiffness Multiplier
+      double tBeamMult = 1.0;
+      if (applyTBeam && el.role != MemberRole.column) {
+        final bw = math.max(el.section.widthM, 0.20);
+        final hb = math.max(el.section.heightM, slabTfM + 0.10);
+        final tf = math.min(slabTfM, hb * 0.65);
+        final beff = math.min(bw + 16.0 * tf, bw + 0.25 * el.length);
+        final hw = hb - tf;
+        final aWeb = bw * hw;
+        final aFlange = beff * tf;
+        final yWeb = 0.5 * hw;
+        final yFlange = hw + 0.5 * tf;
+        final yBar = (aWeb * yWeb + aFlange * yFlange) / (aWeb + aFlange);
+        final iWeb = (bw * math.pow(hw, 3) / 12.0) + aWeb * math.pow(yBar - yWeb, 2);
+        final iFlange =
+            (beff * math.pow(tf, 3) / 12.0) + aFlange * math.pow(yFlange - yBar, 2);
+        final iRect = bw * math.pow(hb, 3) / 12.0;
+        tBeamMult = ((iWeb + iFlange) / math.max(iRect, 1e-8)).clamp(1.0, 2.25);
+      }
+
+      // Beam-Column Joint Panel-Zone Rigid End Offset Enhancement (L / L_clear)^3
+      double rigidZoneMult = 1.0;
+      if (rigidZoneAlpha > 0.01 && !el.pinnedEnds) {
+        final jointDepth = el.role == MemberRole.column
+            ? config.beamXSection.heightM
+            : config.columnSection.heightM;
+        final lClear =
+            math.max(el.length * 0.62, el.length - rigidZoneAlpha * jointDepth);
+        rigidZoneMult = math.pow(el.length / lClear, 2.2).toDouble().clamp(1.0, 1.95);
+      }
+
       final kLoc = _buildLocalStiffness12x12(
         e: eKNm2,
         g: gKNm2,
         area: el.section.areaM2,
-        iy: el.section.iyM4 * crackedI,
-        iz: el.section.izM4 * crackedI,
+        iy: el.section.iyM4 * crackedI * tBeamMult * rigidZoneMult,
+        iz: el.section.izM4 * crackedI * rigidZoneMult,
         j: el.section.jM4 * (applyCrackedRc ? 0.50 : 1.0),
         L: el.length,
         pinnedEnds: el.pinnedEnds,
@@ -675,6 +714,33 @@ class StructuralFemSolver {
       for (int r = 0; r < 8; r++) {
         for (int c = 0; c < 8; c++) {
           addUpperBand(kBandElastic, dofMap[r], dofMap[c], wq.k8x8[r * 8 + c]);
+        }
+      }
+    }
+
+    // 4c. Floor In-Plane Rigid Diaphragm Coupling (self-equilibrating membrane links preserving 0.00% equilibrium)
+    if (latCfg.enableRigidDiaphragm) {
+      // High in-plane membrane stiffness (kN/m) tying floor nodes in ux & uy without ill-conditioning
+      final kDiaph = eKNm2 * slabTfM * 18.0;
+      void addSymmetricLink(int dofA, int dofB, double kVal) {
+        if (dofA == dofB) return;
+        final lo = math.min(dofA, dofB);
+        final hi = math.max(dofA, dofB);
+        addUpperBand(kBandElastic, lo, lo, kVal);
+        addUpperBand(kBandElastic, hi, hi, kVal);
+        addUpperBand(kBandElastic, lo, hi, -kVal);
+      }
+
+      for (int iz = 1; iz <= config.stories; iz++) {
+        final masterId = nodeIdx(0, 0, iz);
+        for (int iy = 0; iy < ny; iy++) {
+          for (int ix = 0; ix < nx; ix++) {
+            final nid = nodeIdx(ix, iy, iz);
+            if (nid != masterId) {
+              addSymmetricLink(masterId * 6 + 0, nid * 6 + 0, kDiaph);
+              addSymmetricLink(masterId * 6 + 1, nid * 6 + 1, kDiaph);
+            }
+          }
         }
       }
     }
@@ -1564,59 +1630,76 @@ class StructuralFemSolver {
     return out;
   }
 
+  /// Solves multiple load vectors against the SAME banded SPD stiffness matrix in one Cholesky factorization.
+  static List<Float64List> solveMultiRhsBanded(
+    Float64List aBand,
+    List<Float64List> rhsList,
+    int n,
+    int bw, {
+    bool forceDart = false,
+  }) {
+    if (rhsList.isEmpty) return const [];
+    if (!forceDart) {
+      final rustBatch =
+          RustFfiSolver.solveBandedSpdMultiRhs(aBand, rhsList, n, bw);
+      if (rustBatch != null) return rustBatch;
+    }
+
+    final uBand = Float64List.fromList(aBand);
+    for (int i = 0; i < n; i++) {
+      final diag = uBand[i * bw];
+      final pivot = diag > 1e-12 ? math.sqrt(diag) : 1e-6;
+      uBand[i * bw] = pivot;
+      final invPivot = 1.0 / pivot;
+      final maxD = math.min(bw, n - i);
+      for (int d = 1; d < maxD; d++) {
+        uBand[i * bw + d] *= invPivot;
+      }
+      for (int d = 1; d < maxD; d++) {
+        final uId = uBand[i * bw + d];
+        if (uId == 0.0) continue;
+        final rowJBase = (i + d) * bw;
+        for (int k = d; k < maxD; k++) {
+          final uIk = uBand[i * bw + k];
+          if (uIk != 0.0) {
+            uBand[rowJBase + (k - d)] -= uId * uIk;
+          }
+        }
+      }
+    }
+
+    return rhsList.map((rhs) {
+      final y = Float64List.fromList(rhs);
+      for (int i = 0; i < n; i++) {
+        final yi = y[i] / uBand[i * bw];
+        y[i] = yi;
+        final maxD = math.min(bw, n - i);
+        for (int d = 1; d < maxD; d++) {
+          final uId = uBand[i * bw + d];
+          if (uId != 0.0) y[i + d] -= uId * yi;
+        }
+      }
+      final x = Float64List(n);
+      for (int i = n - 1; i >= 0; i--) {
+        double sum = y[i];
+        final maxD = math.min(bw, n - i);
+        for (int d = 1; d < maxD; d++) {
+          final uId = uBand[i * bw + d];
+          if (uId != 0.0) sum -= uId * x[i + d];
+        }
+        x[i] = sum / uBand[i * bw];
+      }
+      return x;
+    }).toList();
+  }
+
   static Float64List _solveBandedCholeskyDart(
     Float64List aBand,
     Float64List rhs,
     int n,
     int bw,
   ) {
-    for (int i = 0; i < n; i++) {
-      final diag = aBand[i * bw];
-      final pivot = diag > 1e-12 ? math.sqrt(diag) : 1e-6;
-      aBand[i * bw] = pivot;
-      final invPivot = 1.0 / pivot;
-
-      final maxD = math.min(bw, n - i);
-      for (int d = 1; d < maxD; d++) {
-        aBand[i * bw + d] *= invPivot;
-      }
-
-      for (int d = 1; d < maxD; d++) {
-        final uId = aBand[i * bw + d];
-        if (uId == 0.0) continue;
-        final rowJ = i + d;
-        final rowJBase = rowJ * bw;
-        for (int k = d; k < maxD; k++) {
-          final uIk = aBand[i * bw + k];
-          if (uIk != 0.0) {
-            aBand[rowJBase + (k - d)] -= uId * uIk;
-          }
-        }
-      }
-    }
-
-    final y = Float64List.fromList(rhs);
-    for (int i = 0; i < n; i++) {
-      final yi = y[i] / aBand[i * bw];
-      y[i] = yi;
-      final maxD = math.min(bw, n - i);
-      for (int d = 1; d < maxD; d++) {
-        final uId = aBand[i * bw + d];
-        if (uId != 0.0) y[i + d] -= uId * yi;
-      }
-    }
-
-    final x = Float64List(n);
-    for (int i = n - 1; i >= 0; i--) {
-      double sum = y[i];
-      final maxD = math.min(bw, n - i);
-      for (int d = 1; d < maxD; d++) {
-        final uId = aBand[i * bw + d];
-        if (uId != 0.0) sum -= uId * x[i + d];
-      }
-      x[i] = sum / aBand[i * bw];
-    }
-    return x;
+    return solveMultiRhsBanded(aBand, [rhs], n, bw, forceDart: true).first;
   }
 
   static List<SlabPanelResult> _computeSlabPanels({
@@ -1702,15 +1785,16 @@ class StructuralFemSolver {
 
           for (final obj in panelObjects) {
             final fac = obj.isLiveLoad ? combo.liveFactor : combo.deadFactor;
-            final pFac = fac * obj.weightKN;
-            final c1 = math.max(obj.widthM, obj.depthM);
-            final c2 = math.max(math.min(obj.widthM, obj.depthM), 0.1);
-            final beta = c1 / c2;
-            final vcObj =
-                math.min(0.33, 0.17 * (1.0 + 2.0 / beta)) * math.sqrt(fckSlab);
-            final b0Obj = 2.0 * ((c1 + dSlab) + (c2 + dSlab));
-            final phiVnObjKN = 0.75 * vcObj * b0Obj * dSlab * 1000.0;
-            final ratio = pFac / math.max(phiVnObjKN, 1.0);
+            final pFac = fac * obj.effectiveWeightKN;
+            final punch = EccentricPunchingShearChecker.evaluate(
+              factoredLoadKN: pFac,
+              widthM: obj.widthM,
+              depthM: obj.depthM,
+              slabThicknessMm: config.slabThicknessMm,
+              fckMPa: fckSlab,
+              eccentricityM: obj.loadEccentricityM,
+            );
+            final ratio = punch.utilizationRatio;
             if (ratio > maxPunching) maxPunching = ratio;
           }
 
@@ -1746,7 +1830,7 @@ class StructuralFemSolver {
 
               for (final obj in panelObjects) {
                 final fac = obj.isLiveLoad ? combo.liveFactor : combo.deadFactor;
-                final pFac = fac * obj.weightKN;
+                final pFac = fac * obj.effectiveWeightKN;
                 if (pFac <= 0) continue;
                 final dx = worldX - obj.xM;
                 final dy = worldY - obj.yM;

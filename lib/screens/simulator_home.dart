@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/app_l10n.dart';
 import '../engine/auto_updater.dart';
+import '../engine/engineer_handoff_packager.dart';
 import '../engine/envelope_and_path_analyzer.dart';
 import '../engine/fem_solver.dart';
 import '../engine/file_saver.dart';
@@ -764,6 +765,64 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     }
   }
 
+  Future<void> _exportEngineerPackageZip() async {
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
+    try {
+      final env = _envelopeResult ??
+          EnvelopeAndPathAnalyzer.solveAllCombosEnvelope(_config);
+      if (mounted && _envelopeResult == null) {
+        setState(() {
+          _envelopeResult = env;
+          _recomputeCommercialAnalytics(_config, _result);
+        });
+      }
+      final zipBytes = EngineerHandoffPackager.buildPackageZip(
+        result: _result,
+        objectAssessments: _objectAssessments,
+        plainReport: _plainReport,
+        plateResult: _plateResult,
+        modalResult: _modalResult,
+        envelopeResult: env,
+        movingPathResult: _movingPathResult,
+        openings: _slabOpenings,
+      );
+      final fileName =
+          'BIM_StressSim_Engineer_Package_v${AppVersionInfo.currentVersion}_${DateTime.now().millisecondsSinceEpoch % 100000}.zip';
+      final savedPath = await saveBinaryFileNative(fileName, zipBytes);
+      if (savedPath != null) {
+        await shareOrOpenExportedFile(savedPath, mimeType: 'application/zip');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            savedPath != null
+                ? tr(
+                    'Engineer Review Package (.zip, 5 files • ${(zipBytes.length / 1024).toStringAsFixed(1)} KB) saved: $savedPath',
+                    '구조기술사 검토 패키지 (.zip, 5종 파일 • ${(zipBytes.length / 1024).toStringAsFixed(1)} KB) 발급 완료: $savedPath',
+                  )
+                : tr(
+                    'Engineer Package (.zip, ${(zipBytes.length / 1024).toStringAsFixed(1)} KB) generated.',
+                    '구조기술사 검토 패키지 (.zip, ${(zipBytes.length / 1024).toStringAsFixed(1)} KB) 생성 완료.',
+                  ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
+  }
+
+  void _movePlacedObject3D(String objectId, double xM, double yM) {
+    final idx = _config.placedObjects.indexWhere((o) => o.id == objectId);
+    if (idx < 0) return;
+    final list = List<PlacedObjectSpec>.from(_config.placedObjects);
+    list[idx] = list[idx].copyWith(xM: xM, yM: yM);
+    _updateConfig(_config.copyWith(placedObjects: list), recordUndo: false);
+  }
+
   void _movePrimaryObjectNearColumn() {
     if (_config.placedObjects.isEmpty) return;
     final primary = _config.placedObjects.first;
@@ -964,6 +1023,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         _persistWorkspaceQuietly();
       },
       onExportPdfReport: _exportCommercialPdfReport,
+      onExportEngineerPackage: _exportEngineerPackageZip,
       onRunAnalysis: () => _runExplicitAnalysis(isMobile: isMobile),
       onOpenEngineeringLab: () => _openCommercialLab(isMobile: isMobile),
       embedded3DViewport: StructuralViewport3D(
@@ -973,6 +1033,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
         onSelectMember: (id) => setState(() => _selectedMemberId = id),
         onOptionsChanged: (o) => setState(() => _viewOptions = o),
         onMemberOverrideChanged: _handleMemberOverride,
+        onMovePlacedObject: _movePlacedObject3D,
         openings: _slabOpenings,
         movingPathResult: _movingPathResult,
         plainReport: _plainReport,
@@ -1033,6 +1094,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                           setState(() => _selectedMemberId = id),
                       plainLanguageBanner: _buildPlainLanguageBanner(),
                       onExportPdfReport: _exportCommercialPdfReport,
+                      onExportEngineerPackage: _exportEngineerPackageZip,
                     ),
                   ),
                 )
@@ -1903,6 +1965,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onSelectMember: (id) => setState(() => _selectedMemberId = id),
             onOptionsChanged: (o) => setState(() => _viewOptions = o),
             onMemberOverrideChanged: _handleMemberOverride,
+            onMovePlacedObject: _movePlacedObject3D,
             openings: _slabOpenings,
             movingPathResult: _movingPathResult,
             plainReport: _plainReport,
@@ -1925,6 +1988,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               onSelectMember: (id) => setState(() => _selectedMemberId = id),
               plainLanguageBanner: _buildPlainLanguageBanner(isMobile: false),
               onExportPdfReport: _exportCommercialPdfReport,
+              onExportEngineerPackage: _exportEngineerPackageZip,
               onOpenVersionDialog: () => _openVersionDialog(isMobile: false),
               onOpenKreateLink: () => _openKreateLinkDialog(isMobile: false),
             ),
@@ -1955,6 +2019,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             onSelectMember: (id) => setState(() => _selectedMemberId = id),
             onOptionsChanged: (o) => setState(() => _viewOptions = o),
             onMemberOverrideChanged: _handleMemberOverride,
+            onMovePlacedObject: _movePlacedObject3D,
             openings: _slabOpenings,
             movingPathResult: _movingPathResult,
             plainReport: _plainReport,
@@ -1976,6 +2041,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onSelectMember: (id) => setState(() => _selectedMemberId = id),
           onOptionsChanged: (o) => setState(() => _viewOptions = o),
           onMemberOverrideChanged: _handleMemberOverride,
+          onMovePlacedObject: _movePlacedObject3D,
           onQuickLoadComboChanged: (lc) =>
               _updateConfig(_config.copyWith(loadCombination: lc)),
           onOpenMemberSheet: () => _openMobileMemberSheet(),
@@ -2039,6 +2105,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           showAnalyticsOnly: true,
           plainLanguageBanner: _buildPlainLanguageBanner(isMobile: true),
           onExportPdfReport: _exportCommercialPdfReport,
+          onExportEngineerPackage: _exportEngineerPackageZip,
           onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
           onSelectMember: (id) {
             setState(() {
@@ -2054,6 +2121,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           onSelectMember: (id) => setState(() => _selectedMemberId = id),
           showExportOnly: true,
           onExportPdfReport: _exportCommercialPdfReport,
+          onExportEngineerPackage: _exportEngineerPackageZip,
           onOpenVersionDialog: () => _openVersionDialog(isMobile: true),
           onOpenKreateLink: () => _openKreateLinkDialog(isMobile: true),
         ),

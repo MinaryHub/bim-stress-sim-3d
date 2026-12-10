@@ -26,6 +26,23 @@ typedef _SolveBandedDart = int Function(
   int bw,
 );
 
+typedef _SolveBandedMultiRhsNative = Int32 Function(
+  Pointer<Double> aBand,
+  Pointer<Double> rhsBatch,
+  Pointer<Double> outXBatch,
+  Int32 n,
+  Int32 bw,
+  Int32 numRhs,
+);
+typedef _SolveBandedMultiRhsDart = int Function(
+  Pointer<Double> aBand,
+  Pointer<Double> rhsBatch,
+  Pointer<Double> outXBatch,
+  int n,
+  int bw,
+  int numRhs,
+);
+
 typedef _SolveModalNative = Int32 Function(
   Pointer<Double> aBand,
   Pointer<Double> massDiag,
@@ -56,16 +73,18 @@ class NativeModalSolution {
   });
 }
 
-/// Cross-platform Dart FFI bridge to native Rust `fem_core_rs` SIMD Banded Cholesky & Modal solver.
+/// Cross-platform Dart FFI bridge to native Rust `fem_core_rs` SIMD Banded Cholesky, Multi-RHS & Modal solver.
 class RustFfiSolver {
   static bool _initialized = false;
   static bool _available = false;
   static bool _hasModal = false;
+  static bool _hasMultiRhs = false;
   static int _abiVersion = 0;
 
   static late final _AllocDart _alloc;
   static late final _FreeDart _free;
   static late final _SolveBandedDart _solveBanded;
+  static _SolveBandedMultiRhsDart? _solveBandedMultiRhs;
   static _SolveModalDart? _solveModal;
 
   static void _ensureLoaded() {
@@ -95,6 +114,17 @@ class RustFfiSolver {
             _hasModal = true;
           } catch (_) {
             _hasModal = false;
+          }
+        }
+        if (_abiVersion >= 420) {
+          try {
+            _solveBandedMultiRhs = lib.lookupFunction<
+                _SolveBandedMultiRhsNative, _SolveBandedMultiRhsDart>(
+              'solve_banded_spd_multi_rhs_f64',
+            );
+            _hasMultiRhs = true;
+          } catch (_) {
+            _hasMultiRhs = false;
           }
         }
         _available = _abiVersion >= 300;
@@ -146,9 +176,15 @@ class RustFfiSolver {
     return _abiVersion;
   }
 
+  static bool get hasMultiRhs {
+    _ensureLoaded();
+    return _available && _hasMultiRhs && _solveBandedMultiRhs != null;
+  }
+
   static String get engineLabel {
     _ensureLoaded();
     if (!_available) return 'Dart Banded FEM';
+    if (_abiVersion >= 420) return 'Rust FFI Native (v4.2 Multi-RHS+Modal)';
     return _abiVersion >= 400
         ? 'Rust FFI Native (v4.0 Modal+Plate)'
         : 'Rust FFI Native (v3.0)';
@@ -181,6 +217,49 @@ class RustFfiSolver {
       _free(aPtr, aLen);
       _free(rhsPtr, n);
       _free(outPtr, n);
+    }
+  }
+
+  /// Solves `rhsList.length` load cases against the SAME stiffness matrix `aBand`
+  /// in a single native Rust Cholesky factorization (`O(n * bw^2)` once + `O(m * n * bw)`).
+  static List<Float64List>? solveBandedSpdMultiRhs(
+    Float64List aBand,
+    List<Float64List> rhsList,
+    int n,
+    int bw,
+  ) {
+    _ensureLoaded();
+    final fn = _solveBandedMultiRhs;
+    final m = rhsList.length;
+    if (!_available || !_hasMultiRhs || fn == null || m == 0 || n <= 0) {
+      return null;
+    }
+
+    final aLen = aBand.length;
+    final batchLen = m * n;
+    final aPtr = _alloc(aLen);
+    final rhsPtr = _alloc(batchLen);
+    final outPtr = _alloc(batchLen);
+
+    try {
+      aPtr.asTypedList(aLen).setAll(0, aBand);
+      final rhsView = rhsPtr.asTypedList(batchLen);
+      for (int k = 0; k < m; k++) {
+        rhsView.setAll(k * n, rhsList[k]);
+      }
+
+      final rc = fn(aPtr, rhsPtr, outPtr, n, bw, m);
+      if (rc != 0) return null;
+
+      final outView = outPtr.asTypedList(batchLen);
+      return List<Float64List>.generate(
+        m,
+        (k) => Float64List.fromList(outView.sublist(k * n, (k + 1) * n)),
+      );
+    } finally {
+      _free(aPtr, aLen);
+      _free(rhsPtr, batchLen);
+      _free(outPtr, batchLen);
     }
   }
 

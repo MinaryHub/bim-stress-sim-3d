@@ -126,6 +126,9 @@ class LateralLoadConfig {
   final bool useCrackedRcStiffness; // KDS 41 17 00: 0.35Ig beams, 0.70Ig columns
   final double soilSpringKsMNm3; // 0 = rigid support; >0 (e.g. 25 MN/m³) = Winkler soil spring
   final double footingPadAreaM2; // Tributary footing pad area per column (m²)
+  final bool enableTBeamFlange; // KDS 41 20 00 RC monolithic slab effective T-beam flange inertia
+  final double rigidZoneFactor; // 0.0..1.0 beam-column joint panel-zone rigid end offset factor
+  final bool enableRigidDiaphragm; // Floor in-plane rigid diaphragm coupling across story nodes
 
   const LateralLoadConfig({
     this.seismicZoneFactor = 0.22,
@@ -137,6 +140,9 @@ class LateralLoadConfig {
     this.useCrackedRcStiffness = false,
     this.soilSpringKsMNm3 = 0.0,
     this.footingPadAreaM2 = 4.84,
+    this.enableTBeamFlange = false,
+    this.rigidZoneFactor = 0.0,
+    this.enableRigidDiaphragm = false,
   });
 
   bool get hasWinklerSoilSpring => soilSpringKsMNm3 > 0.01;
@@ -151,6 +157,9 @@ class LateralLoadConfig {
     bool? useCrackedRcStiffness,
     double? soilSpringKsMNm3,
     double? footingPadAreaM2,
+    bool? enableTBeamFlange,
+    double? rigidZoneFactor,
+    bool? enableRigidDiaphragm,
   }) {
     return LateralLoadConfig(
       seismicZoneFactor: seismicZoneFactor ?? this.seismicZoneFactor,
@@ -163,6 +172,9 @@ class LateralLoadConfig {
           useCrackedRcStiffness ?? this.useCrackedRcStiffness,
       soilSpringKsMNm3: soilSpringKsMNm3 ?? this.soilSpringKsMNm3,
       footingPadAreaM2: footingPadAreaM2 ?? this.footingPadAreaM2,
+      enableTBeamFlange: enableTBeamFlange ?? this.enableTBeamFlange,
+      rigidZoneFactor: rigidZoneFactor ?? this.rigidZoneFactor,
+      enableRigidDiaphragm: enableRigidDiaphragm ?? this.enableRigidDiaphragm,
     );
   }
 
@@ -176,6 +188,9 @@ class LateralLoadConfig {
         'useCrackedRcStiffness': useCrackedRcStiffness,
         'soilSpringKsMNm3': soilSpringKsMNm3,
         'footingPadAreaM2': footingPadAreaM2,
+        'enableTBeamFlange': enableTBeamFlange,
+        'rigidZoneFactor': rigidZoneFactor,
+        'enableRigidDiaphragm': enableRigidDiaphragm,
       };
 
   factory LateralLoadConfig.fromJson(Map<String, dynamic> json) =>
@@ -196,6 +211,10 @@ class LateralLoadConfig {
             ((json['soilSpringKsMNm3'] as num?) ?? 0.0).toDouble(),
         footingPadAreaM2:
             ((json['footingPadAreaM2'] as num?) ?? 4.84).toDouble(),
+        enableTBeamFlange: (json['enableTBeamFlange'] as bool?) ?? false,
+        rigidZoneFactor:
+            ((json['rigidZoneFactor'] as num?) ?? 0.0).toDouble(),
+        enableRigidDiaphragm: (json['enableRigidDiaphragm'] as bool?) ?? false,
       );
 }
 

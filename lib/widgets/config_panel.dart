@@ -477,6 +477,83 @@ class BuildingConfigPanel extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!config.material.isSteel)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr(
+                          'RC Monolithic Slab T-Beam Effective Flange',
+                          'RC 슬래브 일체화 T형보 유효폭 강성 (KDS 41)',
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFE2E8F0),
+                        ),
+                      ),
+                    ),
+                    Switch(
+                      key: const Key('enableTBeamFlangeSwitch'),
+                      value: config.lateralConfig.enableTBeamFlange,
+                      activeThumbColor: const Color(0xFF38BDF8),
+                      onChanged: (v) => onConfigChanged(
+                        config.copyWith(
+                          lateralConfig: config.lateralConfig
+                              .copyWith(enableTBeamFlange: v),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'Floor In-Plane Rigid Diaphragm Coupling',
+                        '층별 면내 강막(Rigid Diaphragm) 구속',
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFE2E8F0),
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    key: const Key('enableRigidDiaphragmSwitch'),
+                    value: config.lateralConfig.enableRigidDiaphragm,
+                    activeThumbColor: const Color(0xFF38BDF8),
+                    onChanged: (v) => onConfigChanged(
+                      config.copyWith(
+                        lateralConfig: config.lateralConfig
+                            .copyWith(enableRigidDiaphragm: v),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              _sliderRow(
+                label: tr(
+                  'Beam-Column Joint Rigid End Zone (0~1.0)',
+                  '보-기둥 접합부 패널존 강역 계수 (0~1.0)',
+                ),
+                valueLabel:
+                    '${(config.lateralConfig.rigidZoneFactor * 100).toStringAsFixed(0)}%',
+                value: config.lateralConfig.rigidZoneFactor.clamp(0.0, 1.0),
+                min: 0.0,
+                max: 1.0,
+                divisions: 10,
+                onChanged: (v) => onConfigChanged(
+                  config.copyWith(
+                    lateralConfig:
+                        config.lateralConfig.copyWith(rigidZoneFactor: v),
+                  ),
+                ),
+              ),
               const Divider(height: 14, color: Color(0xFF24344F)),
               Wrap(
                 spacing: 6,

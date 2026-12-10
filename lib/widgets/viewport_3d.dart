@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/app_l10n.dart';
+import '../engine/smart_building_estimator.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import 'member_pmm_and_probe_dialog.dart';
 import 'mobile_sheets.dart';
 
 /// 3D rendering detail level & transparency mode.
@@ -31,6 +33,7 @@ class Viewport3DOptions {
   final bool showGridLabels;
   final int? floorFilter;
   final double sectionCutXRatio; // 0.25..1.0 (1.0 = full building)
+  final bool showLoadPathFlow; // 3D tributary load transfer arrows (Object -> Beams -> Columns)
 
   const Viewport3DOptions({
     this.metric = VisualizationMetric.codeCheckRatio,
@@ -42,6 +45,7 @@ class Viewport3DOptions {
     this.showGridLabels = true,
     this.floorFilter,
     this.sectionCutXRatio = 1.0,
+    this.showLoadPathFlow = false,
   });
 
   Viewport3DOptions copyWith({
@@ -55,6 +59,7 @@ class Viewport3DOptions {
     int? floorFilter,
     bool clearFloorFilter = false,
     double? sectionCutXRatio,
+    bool? showLoadPathFlow,
   }) {
     return Viewport3DOptions(
       metric: metric ?? this.metric,
@@ -66,6 +71,7 @@ class Viewport3DOptions {
       showGridLabels: showGridLabels ?? this.showGridLabels,
       floorFilter: clearFloorFilter ? null : (floorFilter ?? this.floorFilter),
       sectionCutXRatio: sectionCutXRatio ?? this.sectionCutXRatio,
+      showLoadPathFlow: showLoadPathFlow ?? this.showLoadPathFlow,
     );
   }
 }
@@ -80,6 +86,8 @@ class StructuralViewport3D extends StatefulWidget {
   final void Function(String memberTag, MemberOverride? override)?
       onMemberOverrideChanged;
   final ValueChanged<LoadCombinationType>? onQuickLoadComboChanged;
+  final void Function(String objectId, double xM, double yM)?
+      onMovePlacedObject;
   final VoidCallback? onOpenMemberSheet;
   final bool immersiveMode;
   final VoidCallback? onToggleImmersiveMode;
@@ -98,6 +106,7 @@ class StructuralViewport3D extends StatefulWidget {
     required this.onOptionsChanged,
     this.onMemberOverrideChanged,
     this.onQuickLoadComboChanged,
+    this.onMovePlacedObject,
     this.onOpenMemberSheet,
     this.immersiveMode = false,
     this.onToggleImmersiveMode,
@@ -123,9 +132,12 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   double _baseZoom = 1.0;
   Offset _lastFocal = Offset.zero;
   bool _animateDeform = false;
+  bool _drag3DObjectMode = false;
+  String? _draggingObjectId;
   late final AnimationController _animCtrl;
 
   final List<_HitSegment> _hitSegments = [];
+  final List<_PlacedObjectHitBox> _objectHits = [];
 
   @override
   void initState() {
@@ -259,11 +271,68 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                 onScaleStart: (details) {
                   _baseZoom = _zoom;
                   _lastFocal = details.localFocalPoint;
+                  _draggingObjectId = null;
+                  if (details.pointerCount <= 1 &&
+                      widget.onMovePlacedObject != null &&
+                      _objectHits.isNotEmpty) {
+                    _PlacedObjectHitBox? bestHit;
+                    double bestD = double.infinity;
+                    for (final h in _objectHits) {
+                      final d = (details.localFocalPoint - h.screenCenter).distance;
+                      final allowR = _drag3DObjectMode ? h.hitRadius * 2.8 : h.hitRadius;
+                      if (d <= allowR && d < bestD) {
+                        bestD = d;
+                        bestHit = h;
+                      }
+                    }
+                    if (bestHit == null && _drag3DObjectMode) {
+                      bestHit = _objectHits.last;
+                    }
+                    if (bestHit != null) {
+                      _draggingObjectId = bestHit.objectId;
+                      HapticFeedback.selectionClick();
+                    }
+                  }
                 },
                 onScaleUpdate: (details) {
+                  final delta = details.localFocalPoint - _lastFocal;
+                  _lastFocal = details.localFocalPoint;
+
+                  if (_draggingObjectId != null &&
+                      details.pointerCount <= 1 &&
+                      widget.onMovePlacedObject != null) {
+                    final hit = _objectHits
+                        .where((h) => h.objectId == _draggingObjectId)
+                        .firstOrNull;
+                    final obj = cfg.placedObjects
+                        .where((o) => o.id == _draggingObjectId)
+                        .firstOrNull;
+                    if (hit != null && obj != null) {
+                      final det = hit.ex.dx * hit.ey.dy - hit.ey.dx * hit.ex.dy;
+                      if (det.abs() > 1e-3) {
+                        final dxM =
+                            (delta.dx * hit.ey.dy - delta.dy * hit.ey.dx) / det;
+                        final dyM =
+                            (hit.ex.dx * delta.dy - hit.ex.dy * delta.dx) / det;
+                        final nx = (obj.xM + dxM).clamp(
+                          obj.widthM * 0.5,
+                          math.max(obj.widthM * 0.5, cfg.totalWidthX - obj.widthM * 0.5),
+                        );
+                        final ny = (obj.yM + dyM).clamp(
+                          obj.depthM * 0.5,
+                          math.max(obj.depthM * 0.5, cfg.totalDepthY - obj.depthM * 0.5),
+                        );
+                        widget.onMovePlacedObject!(
+                          obj.id,
+                          double.parse(nx.toStringAsFixed(2)),
+                          double.parse(ny.toStringAsFixed(2)),
+                        );
+                        return;
+                      }
+                    }
+                  }
+
                   setState(() {
-                    final delta = details.localFocalPoint - _lastFocal;
-                    _lastFocal = details.localFocalPoint;
                     if (details.pointerCount >= 2) {
                       _zoom = (_baseZoom * details.scale).clamp(0.45, 3.2);
                       _pan += delta;
@@ -272,6 +341,11 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                       _pitch = (_pitch + delta.dy * 0.0075).clamp(-1.35, 1.48);
                     }
                   });
+                },
+                onScaleEnd: (_) {
+                  if (_draggingObjectId != null) {
+                    setState(() => _draggingObjectId = null);
+                  }
                 },
                 child: AnimatedBuilder(
                   animation: _animCtrl,
@@ -290,6 +364,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         selectedMemberId: widget.selectedMemberId,
                         deformAnimFactor: animFactor,
                         hitSegmentsOut: _hitSegments,
+                        objectHitsOut: _objectHits,
+                        activeDragObjectId: _draggingObjectId,
                         openings: widget.openings,
                         movingPathResult: widget.movingPathResult,
                       ),
@@ -975,6 +1051,29 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ),
           const Divider(height: 8, thickness: 0.7, color: Color(0xFF24344F)),
           _iconBtn(
+            Icons.account_tree_outlined,
+            tr('3D Load-Path Flow', '3D 하중 전달 경로'),
+            () {
+              HapticFeedback.selectionClick();
+              widget.onOptionsChanged(
+                widget.options.copyWith(
+                  showLoadPathFlow: !widget.options.showLoadPathFlow,
+                ),
+              );
+            },
+            active: widget.options.showLoadPathFlow,
+          ),
+          if (cfg.placedObjects.isNotEmpty && widget.onMovePlacedObject != null)
+            _iconBtn(
+              Icons.open_with_rounded,
+              tr('Drag Equipment in 3D', '3D 화면에서 장비 직접 이동'),
+              () {
+                HapticFeedback.selectionClick();
+                setState(() => _drag3DObjectMode = !_drag3DObjectMode);
+              },
+              active: _drag3DObjectMode,
+            ),
+          _iconBtn(
             _animateDeform
                 ? Icons.pause_circle_outline
                 : Icons.play_circle_outline,
@@ -1016,6 +1115,29 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               _camBtn(tr('Side', '측면'), () => _setCameraPreset(-math.pi / 2, 0.05)),
               _camBtn(tr('Plan', '평면'), () => _setCameraPreset(0.0, 1.46)),
               const SizedBox(width: 2),
+              _iconBtn(
+                Icons.account_tree_outlined,
+                tr('3D Load-Path Flow (Object → Beams → Columns)', '3D 하중 전달 경로 표시 (장비 → 보 → 기둥)'),
+                () {
+                  HapticFeedback.selectionClick();
+                  widget.onOptionsChanged(
+                    widget.options.copyWith(
+                      showLoadPathFlow: !widget.options.showLoadPathFlow,
+                    ),
+                  );
+                },
+                active: widget.options.showLoadPathFlow,
+              ),
+              if (cfg.placedObjects.isNotEmpty && widget.onMovePlacedObject != null)
+                _iconBtn(
+                  Icons.open_with_rounded,
+                  tr('Drag Equipment Directly in 3D', '3D에서 장비 드래그 이동 모드'),
+                  () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _drag3DObjectMode = !_drag3DObjectMode);
+                  },
+                  active: _drag3DObjectMode,
+                ),
               _iconBtn(
                 Icons.zoom_in_rounded,
                 tr('Zoom In', '확대'),
@@ -1419,6 +1541,34 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             '${m.maxDeflectionMm.toStringAsFixed(2)} / ${cc.longTermDeflectionMm.toStringAsFixed(2)} mm',
             const Color(0xFFA78BFA),
           ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('openMemberPmmProbeButton'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                side: const BorderSide(color: Color(0xFF38BDF8)),
+                foregroundColor: const Color(0xFF7DD3FC),
+              ),
+              onPressed: () {
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => MemberPmmAndProbeDialog(
+                    result: widget.result,
+                    member: m,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.timeline_rounded, size: 14),
+              label: Text(
+                tr('P-M Curve · Force Probe · Calc', 'P-M 상관도 · 내력 스캐너 · 계산서'),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
           if (widget.onMemberOverrideChanged != null) ...[
             const Divider(height: 12, color: Color(0xFF24344F)),
             Row(
@@ -1544,6 +1694,22 @@ class _HitSegment {
   const _HitSegment(this.memberId, this.a, this.b, this.depth);
 }
 
+class _PlacedObjectHitBox {
+  final String objectId;
+  final Offset screenCenter;
+  final double hitRadius;
+  final Offset ex; // screen pixels per +1m world X on object's floor plane
+  final Offset ey; // screen pixels per +1m world Y on object's floor plane
+
+  const _PlacedObjectHitBox({
+    required this.objectId,
+    required this.screenCenter,
+    required this.hitRadius,
+    required this.ex,
+    required this.ey,
+  });
+}
+
 class _ProjectedPoint {
   final Offset screen;
   final double depth;
@@ -1566,6 +1732,8 @@ class _Structural3DPainter extends CustomPainter {
   final int? selectedMemberId;
   final double deformAnimFactor;
   final List<_HitSegment> hitSegmentsOut;
+  final List<_PlacedObjectHitBox> objectHitsOut;
+  final String? activeDragObjectId;
   final List<SlabOpening> openings;
   final MovingPathAnalysisResult? movingPathResult;
 
@@ -1579,6 +1747,8 @@ class _Structural3DPainter extends CustomPainter {
     required this.selectedMemberId,
     required this.deformAnimFactor,
     required this.hitSegmentsOut,
+    required this.objectHitsOut,
+    this.activeDragObjectId,
     this.openings = const [],
     this.movingPathResult,
   });
@@ -1586,6 +1756,7 @@ class _Structural3DPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     hitSegmentsOut.clear();
+    objectHitsOut.clear();
     if (size.width <= 1 || size.height <= 1) return;
 
     final cfg = result.config;
@@ -2488,6 +2659,21 @@ class _Structural3DPainter extends CustomPainter {
       final centerPt = project(Vec3(obj.xM, obj.yM, (z0 + z1) * 0.5));
       final topCenter = project(Vec3(obj.xM, obj.yM, z1));
 
+      // Record perspective-accurate floor-plane basis vectors for direct 3D object dragging
+      final baseScreen = project(Vec3(obj.xM, obj.yM, z0)).screen;
+      final plusXScreen = project(Vec3(obj.xM + 1.0, obj.yM, z0)).screen;
+      final plusYScreen = project(Vec3(obj.xM, obj.yM + 1.0, z0)).screen;
+      final cornerScreen = project(Vec3(x1, y1, z1)).screen;
+      objectHitsOut.add(
+        _PlacedObjectHitBox(
+          objectId: obj.id,
+          screenCenter: centerPt.screen,
+          hitRadius: math.max(26.0, (cornerScreen - centerPt.screen).distance * 1.15),
+          ex: plusXScreen - baseScreen,
+          ey: plusYScreen - baseScreen,
+        ),
+      );
+
       // KDS 41 20 00 Punching shear critical perimeter (d/2 outside footprint)
       final px0 = (x0 - dSlabM * 0.5).clamp(0.0, cfg.totalWidthX);
       final px1 = (x1 + dSlabM * 0.5).clamp(0.0, cfg.totalWidthX);
@@ -2510,6 +2696,7 @@ class _Structural3DPainter extends CustomPainter {
           : localRatio >= 0.80
               ? const Color(0xFFF59E0B)
               : const Color(0xFF38BDF8);
+      final isDraggingThis = activeDragObjectId == obj.id;
 
       commands.add(
         _DrawCommand(centerPt.depth - 0.22, (c) {
@@ -2518,13 +2705,20 @@ class _Structural3DPainter extends CustomPainter {
           final p1 = project(Vec3(px1, py0, z0 + 0.02)).screen;
           final p2 = project(Vec3(px1, py1, z0 + 0.02)).screen;
           final p3 = project(Vec3(px0, py1, z0 + 0.02)).screen;
-          drawQuad(c, p0, p1, p2, p3, boxColor.withValues(alpha: 0.14));
+          drawQuad(
+            c,
+            p0,
+            p1,
+            p2,
+            p3,
+            boxColor.withValues(alpha: isDraggingThis ? 0.28 : 0.14),
+          );
           _drawDashedPolyline(
             c,
             [p0, p1, p2, p3, p0],
             Paint()
-              ..color = boxColor.withValues(alpha: 0.90)
-              ..strokeWidth = 1.4,
+              ..color = boxColor.withValues(alpha: 0.95)
+              ..strokeWidth = isDraggingThis ? 2.2 : 1.4,
             dashLen: 5.0,
             gapLen: 3.5,
           );
@@ -2561,8 +2755,10 @@ class _Structural3DPainter extends CustomPainter {
             z1,
             boxColor,
             alpha: isXray ? 0.78 : 0.86,
-            edgeColor: Colors.white.withValues(alpha: 0.72),
-            edgeWidth: 1.0,
+            edgeColor: isDraggingThis
+                ? const Color(0xFF34D399)
+                : Colors.white.withValues(alpha: 0.72),
+            edgeWidth: isDraggingThis ? 1.8 : 1.0,
           );
 
           // 4) Subtle top equipment panel bevel detail lines
@@ -2599,17 +2795,106 @@ class _Structural3DPainter extends CustomPainter {
           c.drawLine(topCenter.screen, elbow, leaderPaint);
           c.drawLine(elbow, labelAnchor, leaderPaint);
 
-          final weightLabel = obj.weightKg >= 1000
-              ? '${obj.weightTon.toStringAsFixed(1)}t'
-              : '${obj.weightKg.toStringAsFixed(0)}kg';
+          final effKg = obj.effectiveWeightKg;
+          final weightLabel = effKg >= 1000
+              ? '${(effKg / 1000.0).toStringAsFixed(1)}t'
+              : '${effKg.toStringAsFixed(0)}kg';
+          final impTag = obj.dynamicImpactFactor > 1.01
+              ? ' (×${obj.dynamicImpactFactor.toStringAsFixed(2)})'
+              : '';
           _drawGlassCallout(
             c,
             labelAnchor + Offset(66.0 * sideSign, 0),
-            '${obj.name} • $weightLabel (${obj.widthM.toStringAsFixed(1)}×${obj.depthM.toStringAsFixed(1)}m)',
+            '${obj.name} • $weightLabel$impTag (${obj.widthM.toStringAsFixed(1)}×${obj.depthM.toStringAsFixed(1)}m)',
             boxColor,
           );
         }),
       );
+    }
+
+    // 2h-2. 3D Animated Tributary Load-Path Flow (Object -> Floor Beams -> Supporting Columns -> Foundation)
+    if ((options.showLoadPathFlow || activeDragObjectId != null) &&
+        cfg.placedObjects.isNotEmpty) {
+      final transfers = SmartBuildingEstimator.computeLoadPathTransfers(cfg);
+      for (int tIdx = 0; tIdx < transfers.length; tIdx++) {
+        final trf = transfers[tIdx];
+        if (options.floorFilter != null &&
+            trf.object.floor != options.floorFilter) {
+          continue;
+        }
+        commands.add(
+          _DrawCommand(-0.9e9 - tIdx, (c) {
+            final src = project(
+              Vec3(trf.object.xM, trf.object.yM, trf.floorZ + 0.06),
+            ).screen;
+
+            final beamTargets = <(Vec3, double)>[
+              (Vec3(trf.object.xM, trf.y0, trf.floorZ + 0.04), trf.shareBeamY0),
+              (Vec3(trf.object.xM, trf.y1, trf.floorZ + 0.04), trf.shareBeamY1),
+              (Vec3(trf.x0, trf.object.yM, trf.floorZ + 0.04), trf.shareBeamX0),
+              (Vec3(trf.x1, trf.object.yM, trf.floorZ + 0.04), trf.shareBeamX1),
+            ];
+
+            for (final bt in beamTargets) {
+              final share = bt.$2;
+              if (share < 0.04) continue;
+              final dst = project(bt.$1).screen;
+              final strokeW = 1.2 + share * 4.5;
+              final flowColor = share > 0.38
+                  ? const Color(0xFFF59E0B)
+                  : const Color(0xFF34D399);
+              c.drawLine(
+                src,
+                dst,
+                Paint()
+                  ..color = flowColor.withValues(alpha: 0.85)
+                  ..strokeWidth = strokeW
+                  ..strokeCap = StrokeCap.round,
+              );
+              // Animated / mid-segment directional chevron dot
+              final pulseT = (0.35 + 0.45 * deformAnimFactor).clamp(0.2, 0.85);
+              final chev = Offset.lerp(src, dst, pulseT)!;
+              c.drawCircle(chev, 2.5 + share * 2.5, Paint()..color = Colors.white);
+              if (share >= 0.14) {
+                _drawGlassCallout(
+                  c,
+                  Offset.lerp(src, dst, 0.62)!,
+                  '${(share * 100).toStringAsFixed(0)}%',
+                  flowColor,
+                );
+              }
+            }
+
+            // Vertical load descent arrows down the 4 supporting corner columns to foundation
+            final corners = <(double, double)>[
+              (trf.x0, trf.y0),
+              (trf.x1, trf.y0),
+              (trf.x1, trf.y1),
+              (trf.x0, trf.y1),
+            ];
+            for (int ci = 0; ci < 4; ci++) {
+              final colShare = trf.cornerColumnShares[ci];
+              if (colShare < 0.06) continue;
+              final cx = corners[ci].$1;
+              final cy = corners[ci].$2;
+              final pTop = project(Vec3(cx, cy, trf.floorZ)).screen;
+              final pBot = project(Vec3(cx, cy, 0.0)).screen;
+              c.drawLine(
+                pTop,
+                pBot,
+                Paint()
+                  ..color = const Color(0xFF38BDF8).withValues(alpha: 0.72)
+                  ..strokeWidth = 1.2 + colShare * 4.0,
+              );
+              c.drawCircle(
+                pBot,
+                3.0 + colShare * 3.5,
+                Paint()..color = const Color(0xFF38BDF8),
+              );
+            }
+          }),
+        );
+      }
     }
 
     // 2i. 3D Floor Slab Openings (Stairwell / ELV / Hoistway Cutouts)

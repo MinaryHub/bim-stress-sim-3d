@@ -9,11 +9,12 @@ import '../engine/midas_api_client.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import 'member_pmm_and_probe_dialog.dart';
 
 enum _ExportFormat { mgt, midasApi, htmlReport, csv, projectJson }
 
 /// Right-hand (or mobile tab) KDS 41 analytics, Before/After comparison, QA/QC Gate 1-3,
-/// and multi-format export (.mgt, printable HTML/PDF report, CSV, .bims JSON, Kreate .glb).
+/// and multi-format export (.mgt, printable HTML/PDF report, CSV, .bims JSON, Kreate .glb, Engineer .zip).
 class AnalysisResultsPanel extends StatefulWidget {
   final SimulationResult result;
   final int? selectedMemberId;
@@ -25,6 +26,7 @@ class AnalysisResultsPanel extends StatefulWidget {
   final bool showAnalyticsOnly;
   final Widget? plainLanguageBanner;
   final VoidCallback? onExportPdfReport;
+  final VoidCallback? onExportEngineerPackage;
   final VoidCallback? onOpenVersionDialog;
   final VoidCallback? onOpenKreateLink;
 
@@ -40,6 +42,7 @@ class AnalysisResultsPanel extends StatefulWidget {
     this.showAnalyticsOnly = false,
     this.plainLanguageBanner,
     this.onExportPdfReport,
+    this.onExportEngineerPackage,
     this.onOpenVersionDialog,
     this.onOpenKreateLink,
   });
@@ -115,6 +118,50 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
       children: [
         if (widget.plainLanguageBanner != null) ...[
           widget.plainLanguageBanner!,
+          const SizedBox(height: 10),
+        ],
+        if (topMembers.isNotEmpty) ...[
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('resultsOpenPmmProbeButton'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                side: const BorderSide(color: Color(0xFF38BDF8)),
+                foregroundColor: const Color(0xFF7DD3FC),
+                backgroundColor: const Color(0xFF0E1D34),
+              ),
+              onPressed: () {
+                final target = widget.selectedMemberId != null
+                    ? res.members.firstWhere(
+                        (m) => m.id == widget.selectedMemberId,
+                        orElse: () => topMembers.first,
+                      )
+                    : topMembers.first;
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => MemberPmmAndProbeDialog(
+                    result: res,
+                    member: target,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.analytics_outlined, size: 15),
+              label: Text(
+                tr(
+                  'Open P-M Diagram · Force Probe · KDS Calc Sheet',
+                  '부재 P-M 상관도 · 내력 스캐너 · KDS 계산서 열기',
+                ),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 10),
         ],
         // 1. Before / After Design Comparison Card
@@ -236,7 +283,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
           title: tr('Critical Members (Click to Highlight 3D)', 'KDS 41 주요 취약부재 (클릭 시 3D 강조)'),
           icon: Icons.format_list_numbered_rounded,
           child: Column(
-            children: topMembers.map((m) {
+            children: [
+              ...topMembers.map((m) {
               final selected = m.id == widget.selectedMemberId;
               final statusColor = StressColormap.statusColor(m.codeRatio);
               return InkWell(
@@ -337,7 +385,8 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                   ),
                 ),
               );
-            }).toList(),
+            }),
+            ],
           ),
         ),
       ],
@@ -911,7 +960,33 @@ class _AnalysisResultsPanelState extends State<AnalysisResultsPanel> {
                     'Export & Share A4 PDF Structural Report (2D Heatmap · KDS 41 · Sign-off)',
                     'A4 정식 PDF 구조검토서 발급 & 공유 (2D 히트맵 · KDS 41 · 서명란)',
                   ),
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+          if (widget.onExportEngineerPackage != null) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                key: const Key('exportEngineerZipButton'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF172B4D),
+                  foregroundColor: const Color(0xFF7DD3FC),
+                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                ),
+                onPressed: widget.onExportEngineerPackage,
+                icon: const Icon(Icons.folder_zip_rounded, size: 16),
+                label: Text(
+                  tr(
+                    '1-Click Engineer Package (.zip: A4 PDF + KDS Calc + Midas .mgt + IFC4x3 + .bims)',
+                    '원클릭 구조기술사 패키지 (.zip: A4 PDF + 상세 구조계산서 + Midas .mgt + IFC4x3 + .bims)',
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                 ),
               ),
             ),

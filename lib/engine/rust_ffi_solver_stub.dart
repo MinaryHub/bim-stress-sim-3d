@@ -15,9 +15,19 @@ class RustFfiSolver {
   static int get abiVersion => 0;
   static String get engineLabel => 'Dart Banded FEM (Web)';
 
+  static bool get hasMultiRhs => false;
+
   static Float64List? solveBandedSpd(
     Float64List aBand,
     Float64List rhs,
+    int n,
+    int bw,
+  ) =>
+      null;
+
+  static List<Float64List>? solveBandedSpdMultiRhs(
+    Float64List aBand,
+    List<Float64List> rhsList,
     int n,
     int bw,
   ) =>

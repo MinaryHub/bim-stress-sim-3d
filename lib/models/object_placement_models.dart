@@ -17,6 +17,8 @@ class PlacedObjectSpec {
   final double heightM; // 3D visual height Z (m)
   final double weightKg; // mass in kg
   final bool isLiveLoad;
+  final double dynamicImpactFactor; // KDS 41 12 00: 1.0 static, 1.25 rotating, 1.35 forklift/braking
+  final double loadEccentricityM; // Center-of-gravity eccentricity (m) for unbalanced moment punching
 
   const PlacedObjectSpec({
     required this.id,
@@ -30,13 +32,17 @@ class PlacedObjectSpec {
     this.heightM = 1.8,
     required this.weightKg,
     this.isLiveLoad = true,
+    this.dynamicImpactFactor = 1.0,
+    this.loadEccentricityM = 0.0,
   });
 
   double get weightTon => weightKg / 1000.0;
   double get weightKN => weightKg * 9.80665 / 1000.0;
+  double get effectiveWeightKg => weightKg * dynamicImpactFactor;
+  double get effectiveWeightKN => weightKN * dynamicImpactFactor;
   double get footprintAreaM2 => math.max(widthM * depthM, 0.04);
-  double get contactPressureKNm2 => weightKN / footprintAreaM2;
-  double get contactPressureKgfM2 => weightKg / footprintAreaM2;
+  double get contactPressureKNm2 => effectiveWeightKN / footprintAreaM2;
+  double get contactPressureKgfM2 => effectiveWeightKg / footprintAreaM2;
 
   PlacedObjectSpec copyWith({
     String? id,
@@ -50,6 +56,8 @@ class PlacedObjectSpec {
     double? heightM,
     double? weightKg,
     bool? isLiveLoad,
+    double? dynamicImpactFactor,
+    double? loadEccentricityM,
   }) {
     return PlacedObjectSpec(
       id: id ?? this.id,
@@ -63,6 +71,8 @@ class PlacedObjectSpec {
       heightM: heightM ?? this.heightM,
       weightKg: weightKg ?? this.weightKg,
       isLiveLoad: isLiveLoad ?? this.isLiveLoad,
+      dynamicImpactFactor: dynamicImpactFactor ?? this.dynamicImpactFactor,
+      loadEccentricityM: loadEccentricityM ?? this.loadEccentricityM,
     );
   }
 
@@ -78,6 +88,8 @@ class PlacedObjectSpec {
         'heightM': heightM,
         'weightKg': weightKg,
         'isLiveLoad': isLiveLoad,
+        'dynamicImpactFactor': dynamicImpactFactor,
+        'loadEccentricityM': loadEccentricityM,
       };
 
   factory PlacedObjectSpec.fromJson(Map<String, dynamic> json) =>
@@ -93,6 +105,10 @@ class PlacedObjectSpec {
         heightM: ((json['heightM'] as num?) ?? 1.8).toDouble(),
         weightKg: ((json['weightKg'] as num?) ?? 2000.0).toDouble(),
         isLiveLoad: (json['isLiveLoad'] as bool?) ?? true,
+        dynamicImpactFactor:
+            ((json['dynamicImpactFactor'] as num?) ?? 1.0).toDouble(),
+        loadEccentricityM:
+            ((json['loadEccentricityM'] as num?) ?? 0.0).toDouble(),
       );
 }
 

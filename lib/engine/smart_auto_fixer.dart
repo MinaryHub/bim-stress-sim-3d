@@ -119,6 +119,9 @@ class SmartAutoFixer {
     required double weightKg,
     required double widthM,
     required double depthM,
+    double dynamicImpactFactor = 1.0,
+    bool includeAllCombosEnvelope = false,
+    Map<String, double>? envelopeMemberMaxRatios,
     int nx = 12,
     int ny = 10,
   }) {
@@ -132,8 +135,11 @@ class SmartAutoFixer {
     final dEff = math.max(h - 0.035, h * 0.78);
     final fck = config.material.isSteel ? 27.0 : config.material.nominalStrengthMPa;
     final combo = config.loadCombination;
-    final loadFactor = combo.liveFactor;
-    final factoredObjKN = loadFactor * (weightKg * 9.80665 / 1000.0);
+    final loadFactor = includeAllCombosEnvelope
+        ? math.max(combo.liveFactor, 1.6)
+        : (combo.liveFactor > 0.01 ? combo.liveFactor : 1.0);
+    final effWeightKg = weightKg * dynamicImpactFactor;
+    final factoredObjKN = loadFactor * (effWeightKg * 9.80665 / 1000.0);
 
     // KDS 41 20 00 two-way punching shear capacity around object footprint
     final b0 = 2.0 * (widthM + dEff) + 2.0 * (depthM + dEff);
@@ -217,7 +223,10 @@ class SmartAutoFixer {
           final d = math.sqrt((x - mx) * (x - mx) + (y - my) * (y - my));
           if (d < minBeamDist) {
             minBeamDist = d;
-            nearestBeamRatio = b.codeRatio;
+            final envR = includeAllCombosEnvelope
+                ? (envelopeMemberMaxRatios?[b.tag] ?? b.codeRatio)
+                : b.codeRatio;
+            nearestBeamRatio = math.max(b.codeRatio, envR);
           }
         }
         final beamMomentAdd = (factoredObjKN * bayLx / 8.0) /

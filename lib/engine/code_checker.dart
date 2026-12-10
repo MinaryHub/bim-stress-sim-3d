@@ -2,8 +2,9 @@ import 'dart:math' as math;
 
 import '../models/structural_models.dart';
 import 'app_l10n.dart';
+import 'fiber_pmm_and_src_checker.dart';
 
-/// KDS 41 20 00 (RC) and KDS 41 30 00 (Steel) Member Design Code Checker.
+/// KDS 41 20 00 (RC Fiber), KDS 41 30 00 (Steel), and KDS 41 30 20 (SRC Composite) Member Design Code Checker.
 class Kds41CodeChecker {
   static CodeCheckDetail evaluateMember({
     required BuildingConfig config,
@@ -19,12 +20,40 @@ class Kds41CodeChecker {
     final mat = config.material;
     final isUls = config.loadCombination.isUltimate;
 
+    if (config.system == StructuralSystem.src) {
+      return FiberPmmAnalyzer.evaluateSrcCompositeKds413020(
+        mat: mat,
+        role: role,
+        sec: section,
+        lengthM: lengthM,
+        rebarRatio: config.rcRebarRatio,
+        puKN: axialForceKN.abs(),
+        muyKNm: maxMomentYKNm.abs(),
+        muzKNm: maxMomentZKNm.abs(),
+        vuKN: maxShearKN.abs(),
+        elasticDeflMm: elasticDeflectionMm,
+        isUls: isUls,
+      );
+    }
+
     if (mat.isSteel) {
       return _checkSteelKds4130(
         mat: mat,
         role: role,
         sec: section,
         lengthM: lengthM,
+        puKN: axialForceKN.abs(),
+        muyKNm: maxMomentYKNm.abs(),
+        muzKNm: maxMomentZKNm.abs(),
+        vuKN: maxShearKN.abs(),
+        elasticDeflMm: elasticDeflectionMm,
+        isUls: isUls,
+      );
+    } else if (role == MemberRole.column) {
+      return FiberPmmAnalyzer.evaluateRcColumnFiberPmm(
+        mat: mat,
+        sec: section,
+        rebarRatio: config.rcRebarRatio,
         puKN: axialForceKN.abs(),
         muyKNm: maxMomentYKNm.abs(),
         muzKNm: maxMomentZKNm.abs(),

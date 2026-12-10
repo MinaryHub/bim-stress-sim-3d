@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../models/structural_models.dart';
 import 'app_l10n.dart';
 import 'fem_solver.dart';
+import 'fiber_pmm_and_src_checker.dart';
 
 /// Evaluates how close a placed 3D object (specific floor, weight, footprint size, x/y)
 /// pushes the building structure toward its KDS 41 critical threshold (100%),
@@ -50,23 +51,24 @@ class ObjectPlacementAnalyzer {
     );
     final baseResult = StructuralFemSolver.solve(withoutTarget);
 
-    // 1. Exact KDS 41 20 00 Punching Shear using real width × depth footprint perimeter
+    // 1. Exact KDS 41 20 00 Two-Way Punching Shear (with dynamic impact ψ & unbalanced moment γ_v·M_u)
     final combo = config.loadCombination;
     final factor = target.isLiveLoad ? combo.liveFactor : combo.deadFactor;
-    final effectiveFactor = factor > 1e-6 ? factor : 1.0;
-    final factoredP = factor * target.weightKN;
-    final hM = config.slabThicknessMm / 1000.0;
-    final dSlab = math.max(hM - 0.03, hM * 0.80);
+    final effectiveFactor =
+        (factor > 1e-6 ? factor : 1.0) * target.dynamicImpactFactor;
+    final factoredP = factor * target.effectiveWeightKN;
     final fckSlab =
         config.material.isSteel ? 27.0 : config.material.nominalStrengthMPa;
-    final c1 = math.max(target.widthM, target.depthM);
-    final c2 = math.max(math.min(target.widthM, target.depthM), 0.1);
-    final beta = c1 / c2;
-    final vcMPa =
-        math.min(0.33, 0.17 * (1.0 + 2.0 / beta)) * math.sqrt(fckSlab);
-    final b0 = 2.0 * ((c1 + dSlab) + (c2 + dSlab));
-    final phiVnKN = 0.75 * vcMPa * b0 * dSlab * 1000.0;
-    final punchingRatio = factoredP / math.max(phiVnKN, 1.0);
+    final punchRes = EccentricPunchingShearChecker.evaluate(
+      factoredLoadKN: factoredP,
+      widthM: target.widthM,
+      depthM: target.depthM,
+      slabThicknessMm: config.slabThicknessMm,
+      fckMPa: fckSlab,
+      eccentricityM: target.loadEccentricityM,
+    );
+    final phiVnKN = punchRes.equivalentCapacityKN;
+    final punchingRatio = punchRes.utilizationRatio;
 
     // 2. Slab panel flexural stress & deflection on target bay
     SlabPanelResult? findSlab(SimulationResult res) {

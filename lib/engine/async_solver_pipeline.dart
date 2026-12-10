@@ -1,6 +1,9 @@
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import '../models/structural_models.dart';
+import 'app_l10n.dart';
+import 'engineer_handoff_packager.dart';
 import 'envelope_and_path_analyzer.dart';
 import 'plate_slab_fem.dart';
 import 'rsa_and_vv_engine.dart';
@@ -8,7 +11,7 @@ import 'smart_auto_fixer.dart';
 
 /// Non-blocking background solver pipeline using Dart [Isolate.run] so heavy CAE tasks
 /// (LC1~LC7 full envelope, high-resolution Mindlin-Reissner Q4 plate FEM, Floor Safe-Zone
-/// Heatmaps, VE section optimization, and V&V benchmarks) never drop frames on the 60 FPS UI thread.
+/// Heatmaps, VE section optimization, V&V benchmarks, and Engineer .zip bundles) never block 60 FPS UI.
 class AsyncSolverPipeline {
   AsyncSolverPipeline._();
 
@@ -16,14 +19,15 @@ class AsyncSolverPipeline {
   static int _envelopeGen = 0;
 
   /// Offloads full LC1~LC7 envelope analysis to a background Isolate with stale-request cancellation.
-  /// Returns `null` if a newer request superseded this one while computing.
   static Future<EnvelopeAnalysisResult?> solveAllCombosEnvelopeAsync(
     BuildingConfig config,
   ) async {
     final gen = ++_envelopeGen;
-    final res = await Isolate.run(
-      () => EnvelopeAndPathAnalyzer.solveAllCombosEnvelope(config),
-    );
+    final lang = AppL10n.lang;
+    final res = await Isolate.run(() {
+      AppL10n.setLang(lang);
+      return EnvelopeAndPathAnalyzer.solveAllCombosEnvelope(config);
+    });
     if (gen != _envelopeGen) return null;
     return res;
   }
@@ -55,6 +59,9 @@ class AsyncSolverPipeline {
     required double weightKg,
     required double widthM,
     required double depthM,
+    double dynamicImpactFactor = 1.0,
+    bool includeAllCombosEnvelope = false,
+    Map<String, double>? envelopeMemberMaxRatios,
     int nx = 12,
     int ny = 10,
   }) async {
@@ -67,6 +74,9 @@ class AsyncSolverPipeline {
         weightKg: weightKg,
         widthM: widthM,
         depthM: depthM,
+        dynamicImpactFactor: dynamicImpactFactor,
+        includeAllCombosEnvelope: includeAllCombosEnvelope,
+        envelopeMemberMaxRatios: envelopeMemberMaxRatios,
         nx: nx,
         ny: ny,
       ),
@@ -95,5 +105,32 @@ class AsyncSolverPipeline {
   /// Offloads all 5 analytical & KDS V&V benchmarks to a background Isolate.
   static Future<VvCertificateReport> runVvBenchmarksAsync() {
     return Isolate.run(() => VvBenchmarkSuite.runAll());
+  }
+
+  /// Offloads 5-file Structural Engineer Hand-off `.zip` generation to a background Isolate.
+  static Future<Uint8List> buildEngineerPackageZipAsync({
+    required SimulationResult result,
+    required List<ObjectThresholdAssessment> objectAssessments,
+    required PlainLanguageReport plainReport,
+    PlateSlabFemResult? plateResult,
+    ModalVibrationResult? modalResult,
+    EnvelopeAnalysisResult? envelopeResult,
+    MovingPathAnalysisResult? movingPathResult,
+    List<SlabOpening> openings = const [],
+  }) {
+    final lang = AppL10n.lang;
+    return Isolate.run(() {
+      AppL10n.setLang(lang);
+      return EngineerHandoffPackager.buildPackageZip(
+        result: result,
+        objectAssessments: objectAssessments,
+        plainReport: plainReport,
+        plateResult: plateResult,
+        modalResult: modalResult,
+        envelopeResult: envelopeResult,
+        movingPathResult: movingPathResult,
+        openings: openings,
+      );
+    });
   }
 }
