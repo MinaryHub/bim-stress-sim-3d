@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.2.0';
-  static const int buildNumber = 13;
+  static const String currentVersion = '4.2.1';
+  static const int buildNumber = 14;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,15 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.2.1',
+      date: '2026-12-10',
+      title: 'Canvas CJK Font Rendering Polish & Refreshed v4.2 Documentation/Screenshots',
+      highlights: [
+        'Added explicit Roboto + Korean CJK font fallback chain (Noto Sans KR / Malgun Gothic / Apple SD Gothic Neo) across 3D viewport callouts, 2D floor plan canvas labels, P-M interaction diagram axes, and global Material ThemeData',
+        'Refreshed all 19 Desktop, Android Mobile, and App Store marketing screenshots plus README.md documentation for v4.2 capabilities',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.2.0',
       date: '2026-12-10',
