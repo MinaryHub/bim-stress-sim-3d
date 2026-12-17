@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.2.1';
-  static const int buildNumber = 14;
+  static const String currentVersion = '4.3.0';
+  static const int buildNumber = 15;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,17 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.3.0',
+      date: '2026-12-17',
+      title: 'Guided Building & Equipment Auto-Fill (Drawing/Spec Upload + Manual Input) & 6-Step Plain-Language Load Explainer',
+      highlights: [
+        'Building Drawing Auto-Fill & Manual Physical Conditions Editor: extract stories, story height, X/Y spans, material/system, slab thickness, column/beam sections, floor live load, and embedded equipment schedules from PDF/DXF/IFC/MGT/notes or edit directly',
+        'Custom Equipment Studio & Spec/Schedule Auto-Fill: create/edit multiple custom objects (name, kg/ton weight, independent W×D×H, XY coordinates, 1-tap safe-spot/column snaps, vibration/moving impact factors) or auto-fill single spec sheets & multi-item equipment schedules',
+        'Interactive 2D Safe-Zone Heatmap Upgrades: blueprint floor-plan image overlay, floor switcher pills, tap-to-select multiple items, canvas name/weight badges, and live plain-language readout strip',
+        '6-Step Plain-Language Load Explanation Card (EN/KO): car/adult weight analogies, floor contact pressure vs design load (kg/m²), tributary beam & corner column load-split percentages (%), punching water-cup analogy, floor sag ratio, and max allowable weight (kg)',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.2.1',
       date: '2026-12-10',
