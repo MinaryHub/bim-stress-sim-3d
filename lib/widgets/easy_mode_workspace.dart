@@ -1,18 +1,23 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/app_l10n.dart';
+import '../engine/fem_solver.dart';
+import '../engine/object_placement_analyzer.dart';
 import '../engine/smart_auto_fixer.dart';
 import '../engine/smart_building_estimator.dart';
+import '../engine/smart_input_autofill.dart';
 import '../models/structural_models.dart';
+import 'place_and_explain_widgets.dart';
 
 /// Guided 3-Step Non-Expert Workspace ("Easy Mode"):
 /// Runs the exact same Rust FFI FEM + KDS 41 engine underneath, but presents only:
-///   1. Building & Real-World Scenario Selection (+ 10-Sec Smart Building Estimator when blueprints are missing)
-///   2. Heavy Equipment Placement on an Interactive 2D Floor Safe-Zone Heatmap (Green/Amber/Red)
-///   3. Traffic-Light Safety Score (0~100) + 1-Click Auto-Fix Proposals + Structural Engineer .zip Package
+///   1. Building & Real-World Scenario Selection (Manual Input, Drawing Auto-Fill, or 10-Sec Estimator)
+///   2. Heavy Equipment / Custom Object Input & Interactive 2D Floor Safe-Zone Heatmap (Green/Amber/Red)
+///   3. Plain-Language Load Explanation + Traffic-Light Safety Score + 1-Click Auto-Fix Proposals
 class EasyModeWorkspace extends StatefulWidget {
   final BuildingConfig config;
   final SimulationResult result;
@@ -25,6 +30,10 @@ class EasyModeWorkspace extends StatefulWidget {
   final VoidCallback? onRunAnalysis;
   final VoidCallback? onOpenEngineeringLab;
   final Widget embedded3DViewport;
+  final Uint8List? blueprintImageBytes;
+  final String? blueprintFileName;
+  final void Function(Uint8List? bytes, String? fileName)?
+      onBlueprintImageChanged;
 
   const EasyModeWorkspace({
     super.key,
@@ -39,6 +48,9 @@ class EasyModeWorkspace extends StatefulWidget {
     this.onRunAnalysis,
     this.onOpenEngineeringLab,
     required this.embedded3DViewport,
+    this.blueprintImageBytes,
+    this.blueprintFileName,
+    this.onBlueprintImageChanged,
   });
 
   @override
@@ -49,24 +61,41 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   bool _show3DView = false;
   bool _showSmartEstimator = false;
   bool _hasEstimatedBuilding = false;
+  bool _showManualBuildingForm = false;
+  bool _showManualEquipmentForm = false;
+  String? _selectedObjectId;
+  int? _previewFloor;
   BuildingEra _estEra = BuildingEra.kds2016Plus;
   SimpleBuildingUse _estUse = SimpleBuildingUse.office;
   FloorAreaTier _estArea = FloorAreaTier.medium;
   int _estStories = 5;
   bool _includeAllCombosSafeZone = false;
+  List<AutoFilledField> _buildingAutoFilled = const [];
+  List<AutoFilledField> _equipmentAutoFilled = const [];
 
-  // Memoized FEM Safe-Zone Map, Auto-Fixes, and Uncertainty Safety Band (Zero-Jank UI frames)
+  // Memoized FEM Safe-Zone Map, Auto-Fixes, Assessment, Easy Explanation & Uncertainty Band
   String? _cachedSignature;
   FloorSafeZoneMap? _cachedSafeMap;
   List<AutoFixProposal>? _cachedFixes;
   UncertaintySafetyBand? _cachedUncertaintyBand;
+  ObjectThresholdAssessment? _cachedActiveAssessment;
+  EasyLoadExplanation? _cachedEasyExplanation;
 
   PlacedObjectSpec get _activeObject {
-    if (widget.config.placedObjects.isNotEmpty) {
-      return widget.config.placedObjects.last;
+    final objs = widget.config.placedObjects;
+    if (objs.isNotEmpty) {
+      if (_selectedObjectId != null) {
+        for (final o in objs) {
+          if (o.id == _selectedObjectId) return o;
+        }
+      }
+      return objs.last;
     }
+    final defaultFloor =
+        (_previewFloor ?? math.min(3, widget.config.stories))
+            .clamp(1, widget.config.stories);
     return PlacedObjectPresets.catalog.first.copyWith(
-      floor: math.min(3, widget.config.stories),
+      floor: defaultFloor,
       xM: widget.config.totalWidthX * 0.5,
       yM: widget.config.totalDepthY * 0.5,
     );
@@ -80,7 +109,49 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     } else {
       list.add(next);
     }
+    _selectedObjectId = next.id;
+    _previewFloor = next.floor;
     widget.onConfigChanged(widget.config.copyWith(placedObjects: list));
+  }
+
+  void _removePlacedObject(String id) {
+    final list = widget.config.placedObjects.where((o) => o.id != id).toList();
+    setState(() {
+      if (_selectedObjectId == id) {
+        _selectedObjectId = list.isEmpty ? null : list.last.id;
+      }
+    });
+    widget.onConfigChanged(widget.config.copyWith(placedObjects: list));
+  }
+
+  void _addCustomObject(FloorSafeZoneMap safeMap, PlacedObjectSpec template) {
+    final nextNum = widget.config.placedObjects.length + 1;
+    final id = 'MY-${DateTime.now().microsecondsSinceEpoch % 100000}-$nextNum';
+    final f = template.floor.clamp(1, widget.config.stories);
+    final w = template.widthM.clamp(0.4, widget.config.totalWidthX);
+    final d = template.depthM.clamp(0.4, widget.config.totalDepthY);
+    final xM = safeMap.bestSafeX
+        .clamp(w * 0.5, math.max(w * 0.5, widget.config.totalWidthX - w * 0.5));
+    final yM = safeMap.bestSafeY
+        .clamp(d * 0.5, math.max(d * 0.5, widget.config.totalDepthY - d * 0.5));
+    final custom = PlacedObjectSpec(
+      id: id,
+      name: tr('My Equipment #$nextNum', '내 장비·물건 #$nextNum'),
+      category: tr('Custom', '사용자 입력'),
+      floor: f,
+      xM: double.parse(xM.toStringAsFixed(2)),
+      yM: double.parse(yM.toStringAsFixed(2)),
+      widthM: double.parse(w.toStringAsFixed(2)),
+      depthM: double.parse(d.toStringAsFixed(2)),
+      heightM: 1.6,
+      weightKg: 2500,
+    );
+    setState(() {
+      _selectedObjectId = id;
+      _showManualEquipmentForm = true;
+      _equipmentAutoFilled = const [];
+    });
+    _updateOrAddActiveObject(custom);
   }
 
   void _applyScenario({
@@ -89,12 +160,19 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     required int floor,
   }) {
     final f = floor.clamp(1, baseBuilding.stories);
+    final id = 'EASY-${DateTime.now().millisecondsSinceEpoch % 10000}';
     final placed = presetObj.copyWith(
-      id: 'EASY-${DateTime.now().millisecondsSinceEpoch % 10000}',
+      id: id,
       floor: f,
       xM: double.parse((baseBuilding.totalWidthX * 0.5).toStringAsFixed(2)),
       yM: double.parse((baseBuilding.totalDepthY * 0.5).toStringAsFixed(2)),
     );
+    setState(() {
+      _selectedObjectId = id;
+      _previewFloor = f;
+      _buildingAutoFilled = const [];
+      _equipmentAutoFilled = const [];
+    });
     widget.onConfigChanged(baseBuilding.copyWith(placedObjects: [placed]));
   }
 
@@ -110,28 +188,166 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
         floor: o.floor.clamp(1, estimated.stories),
         xM: double.parse(
           o.xM
-              .clamp(o.widthM * 0.5, math.max(o.widthM * 0.5, estimated.totalWidthX - o.widthM * 0.5))
+              .clamp(
+                o.widthM * 0.5,
+                math.max(o.widthM * 0.5, estimated.totalWidthX - o.widthM * 0.5),
+              )
               .toStringAsFixed(2),
         ),
         yM: double.parse(
           o.yM
-              .clamp(o.depthM * 0.5, math.max(o.depthM * 0.5, estimated.totalDepthY - o.depthM * 0.5))
+              .clamp(
+                o.depthM * 0.5,
+                math.max(o.depthM * 0.5, estimated.totalDepthY - o.depthM * 0.5),
+              )
               .toStringAsFixed(2),
         ),
       );
     }).toList();
-    setState(() => _hasEstimatedBuilding = true);
+    setState(() {
+      _hasEstimatedBuilding = true;
+      _buildingAutoFilled = const [];
+    });
     widget.onConfigChanged(estimated.copyWith(placedObjects: adaptedObjs));
   }
 
+  Future<void> _openBuildingDrawingAutoFill() async {
+    final res = await showBuildingDrawingAutoFillDialog(
+      context,
+      baseConfig: widget.config,
+    );
+    if (!mounted || res == null) return;
+    if (res.imageBytes != null || res.fileName != null) {
+      widget.onBlueprintImageChanged?.call(res.imageBytes, res.fileName);
+    }
+    final auto = res.autoFill;
+    if (auto != null) {
+      setState(() {
+        _hasEstimatedBuilding = false;
+        _buildingAutoFilled = auto.detected;
+        _showManualBuildingForm = true;
+        if (auto.embeddedEquipment.isNotEmpty) {
+          _selectedObjectId = auto.embeddedEquipment.last.id;
+        }
+      });
+      widget.onConfigChanged(auto.config);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auto.summary),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openEquipmentSpecAutoFill(
+    FloorSafeZoneMap safeMap,
+    PlacedObjectSpec obj,
+    bool hasPlacedObject,
+  ) async {
+    final res = await showEquipmentSpecAutoFillDialog(
+      context,
+      config: widget.config,
+      defaultFloor: obj.floor,
+    );
+    if (!mounted || res == null) return;
+
+    if (res.schedule != null && res.schedule!.isNotEmpty) {
+      final sched = res.schedule!;
+      setState(() {
+        _selectedObjectId = sched.last.id;
+        _showManualEquipmentForm = true;
+        _equipmentAutoFilled = [
+          AutoFilledField(
+            key: 'schedule',
+            label: tr('Schedule Items', '일람표 인식'),
+            value: tr('${sched.length} items placed', '${sched.length}대 자동 배치'),
+          ),
+        ];
+      });
+      widget.onConfigChanged(
+        widget.config.copyWith(
+          placedObjects: [...widget.config.placedObjects, ...sched],
+        ),
+      );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Auto-placed ${sched.length} items from equipment schedule.',
+              '장비 일람표에서 ${sched.length}대의 물건·장비를 자동 입력 및 배치했습니다.',
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    final single = res.single;
+    if (single == null || !single.hasAny) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Could not extract equipment specs from text. Try entering weight/size manually.',
+              '문구에서 장비 제원을 찾지 못했습니다. 아래 직접 입력 란을 이용해 주세요.',
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    final baseObj = hasPlacedObject
+        ? obj
+        : obj.copyWith(
+            id: 'MY-${DateTime.now().microsecondsSinceEpoch % 100000}',
+            xM: double.parse(safeMap.bestSafeX.toStringAsFixed(2)),
+            yM: double.parse(safeMap.bestSafeY.toStringAsFixed(2)),
+          );
+    final applied = single.applyTo(baseObj, maxFloor: widget.config.stories);
+    final w = applied.widthM.clamp(0.2, widget.config.totalWidthX);
+    final d = applied.depthM.clamp(0.2, widget.config.totalDepthY);
+    final nextObj = applied.copyWith(
+      widthM: w,
+      depthM: d,
+      xM: applied.xM.clamp(w * 0.5, math.max(w * 0.5, widget.config.totalWidthX - w * 0.5)),
+      yM: applied.yM.clamp(d * 0.5, math.max(d * 0.5, widget.config.totalDepthY - d * 0.5)),
+    );
+    setState(() {
+      _equipmentAutoFilled = single.detected;
+      _showManualEquipmentForm = true;
+      _selectedObjectId = nextObj.id;
+    });
+    _updateOrAddActiveObject(nextObj);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'Auto-filled ${single.detected.length} equipment properties for "${nextObj.name}".',
+            '"${nextObj.name}"의 물리조건 ${single.detected.length}개를 자동 입력했습니다.',
+          ),
+        ),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
   void _ensureMemoized(PlacedObjectSpec obj) {
+    final hasPlaced = widget.config.placedObjects.isNotEmpty;
     final sig = '${jsonEncode(widget.config.toJson())}|${AppL10n.lang.name}|'
-        '${obj.floor}|${obj.weightKg.toStringAsFixed(1)}|${obj.widthM.toStringAsFixed(2)}|'
-        '${obj.depthM.toStringAsFixed(2)}|${obj.dynamicImpactFactor.toStringAsFixed(2)}|'
-        '$_includeAllCombosSafeZone|$_showSmartEstimator|$_hasEstimatedBuilding';
+        '${obj.id}|${obj.name}|${obj.floor}|${obj.xM.toStringAsFixed(2)}|'
+        '${obj.yM.toStringAsFixed(2)}|${obj.weightKg.toStringAsFixed(1)}|'
+        '${obj.widthM.toStringAsFixed(2)}|${obj.depthM.toStringAsFixed(2)}|'
+        '${obj.dynamicImpactFactor.toStringAsFixed(2)}|${obj.isLiveLoad}|'
+        '$_includeAllCombosSafeZone|$_showSmartEstimator|$_hasEstimatedBuilding|$hasPlaced';
     if (_cachedSignature == sig &&
         _cachedSafeMap != null &&
-        _cachedFixes != null) {
+        _cachedFixes != null &&
+        _cachedActiveAssessment != null &&
+        _cachedEasyExplanation != null) {
       return;
     }
     final safeMap = SmartAutoFixer.computeFloorSafeZoneMap(
@@ -161,10 +377,40 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
           )
         : null;
 
+    ObjectThresholdAssessment? matched;
+    if (hasPlaced) {
+      for (final a in widget.objectAssessments) {
+        if (a.object.id == obj.id) {
+          matched = a;
+          break;
+        }
+      }
+      matched ??= ObjectPlacementAnalyzer.assess(
+        config: widget.config,
+        currentResult: widget.result,
+        target: obj,
+      );
+    } else {
+      final previewCfg = widget.config.copyWith(placedObjects: [obj]);
+      final previewRes = StructuralFemSolver.solve(previewCfg);
+      matched = ObjectPlacementAnalyzer.assess(
+        config: previewCfg,
+        currentResult: previewRes,
+        target: obj,
+      );
+    }
+
+    final easyExplain = EasyLoadExplainer.explain(
+      assessment: matched,
+      config: widget.config,
+    );
+
     _cachedSignature = sig;
     _cachedSafeMap = safeMap;
     _cachedFixes = autoFixes;
     _cachedUncertaintyBand = band;
+    _cachedActiveAssessment = matched;
+    _cachedEasyExplanation = easyExplain;
   }
 
   @override
@@ -177,6 +423,8 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     _ensureMemoized(obj);
     final safeMap = _cachedSafeMap!;
     final autoFixes = _cachedFixes!;
+    final activeAssessment = _cachedActiveAssessment!;
+    final easyExplanation = _cachedEasyExplanation!;
 
     if (isWide) {
       return Row(
@@ -191,15 +439,41 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               child: ListView(
                 padding: const EdgeInsets.all(14),
                 children: [
-                  _buildHeaderBanner(),
-                  const SizedBox(height: 12),
-                  _buildStep1BuildingCard(),
-                  const SizedBox(height: 12),
-                  _buildStep2ObjectControls(obj, hasPlacedObject),
-                  const SizedBox(height: 12),
-                  _buildStep3AutoFixCard(autoFixes),
-                  const SizedBox(height: 12),
-                  _buildDisclaimerCard(),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeaderBanner(),
+                      const SizedBox(height: 12),
+                      _buildVerdictScoreHero(),
+                      const SizedBox(height: 12),
+                      _buildStep1BuildingCard(),
+                      const SizedBox(height: 12),
+                      _buildStep2ObjectControls(obj, hasPlacedObject, safeMap),
+                      const SizedBox(height: 12),
+                      EasyLoadExplanationCard(
+                        explanation: easyExplanation,
+                        assessment: activeAssessment,
+                        onMoveToSafeSpot: () => _updateOrAddActiveObject(
+                          obj.copyWith(
+                            xM: double.parse(safeMap.bestSafeX.toStringAsFixed(2)),
+                            yM: double.parse(safeMap.bestSafeY.toStringAsFixed(2)),
+                          ),
+                        ),
+                        onAddSpreaderPlate: () => _updateOrAddActiveObject(
+                          obj.copyWith(
+                            widthM: (obj.widthM + 0.6)
+                                .clamp(0.4, widget.config.totalWidthX),
+                            depthM: (obj.depthM + 0.6)
+                                .clamp(0.4, widget.config.totalDepthY),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildStep3AutoFixCard(autoFixes),
+                      const SizedBox(height: 12),
+                      _buildDisclaimerCard(),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -215,6 +489,8 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                           safeMap: safeMap,
                           activeObj: obj,
                           hasPlacedObject: hasPlacedObject,
+                          assessment: activeAssessment,
+                          explanation: easyExplanation,
                         ),
                 ),
               ],
@@ -228,32 +504,59 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        _buildHeaderBanner(),
-        const SizedBox(height: 10),
-        _buildVerdictScoreHero(),
-        const SizedBox(height: 10),
-        _buildStep1BuildingCard(),
-        const SizedBox(height: 10),
-        _buildStep2ObjectControls(obj, hasPlacedObject),
-        const SizedBox(height: 10),
-        _buildRightPaneTopBar(safeMap),
-        SizedBox(
-          height: 310,
-          child: _show3DView
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: widget.embedded3DViewport,
-                )
-              : _buildInteractiveSafeZonePanel(
-                  safeMap: safeMap,
-                  activeObj: obj,
-                  hasPlacedObject: hasPlacedObject,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildHeaderBanner(),
+            const SizedBox(height: 10),
+            _buildVerdictScoreHero(),
+            const SizedBox(height: 10),
+            _buildStep1BuildingCard(),
+            const SizedBox(height: 10),
+            _buildStep2ObjectControls(obj, hasPlacedObject, safeMap),
+            const SizedBox(height: 10),
+            _buildRightPaneTopBar(safeMap),
+            SizedBox(
+              height: 390,
+              child: _show3DView
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: widget.embedded3DViewport,
+                    )
+                  : _buildInteractiveSafeZonePanel(
+                      safeMap: safeMap,
+                      activeObj: obj,
+                      hasPlacedObject: hasPlacedObject,
+                      assessment: activeAssessment,
+                      explanation: easyExplanation,
+                    ),
+            ),
+            const SizedBox(height: 10),
+            EasyLoadExplanationCard(
+              explanation: easyExplanation,
+              assessment: activeAssessment,
+              compact: true,
+              onMoveToSafeSpot: () => _updateOrAddActiveObject(
+                obj.copyWith(
+                  xM: double.parse(safeMap.bestSafeX.toStringAsFixed(2)),
+                  yM: double.parse(safeMap.bestSafeY.toStringAsFixed(2)),
                 ),
+              ),
+              onAddSpreaderPlate: () => _updateOrAddActiveObject(
+                obj.copyWith(
+                  widthM:
+                      (obj.widthM + 0.6).clamp(0.4, widget.config.totalWidthX),
+                  depthM:
+                      (obj.depthM + 0.6).clamp(0.4, widget.config.totalDepthY),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildStep3AutoFixCard(autoFixes),
+            const SizedBox(height: 10),
+            _buildDisclaimerCard(),
+          ],
         ),
-        const SizedBox(height: 10),
-        _buildStep3AutoFixCard(autoFixes),
-        const SizedBox(height: 10),
-        _buildDisclaimerCard(),
       ],
     );
   }
@@ -409,10 +712,12 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     final presets = BuildingPresets.all;
     final objCatalog = PlacedObjectPresets.catalog;
     final band = _cachedUncertaintyBand;
+    final c = widget.config;
+    final designFloorKgM2 = (c.liveLoadKNm2 * 1000.0 / 9.80665).round();
 
     return _stepCard(
       stepNumber: '1',
-      title: tr('Choose Building or Quick Scenario', '건물 유형 또는 빠른 시나리오 선택'),
+      title: tr('My Building (Manual or Drawing Auto-Fill)', '내 건물 선택 · 직접입력 · 도면 자동입력'),
       color: const Color(0xFF38BDF8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,7 +726,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
             spacing: 6,
             runSpacing: 6,
             children: presets.map((p) {
-              final selected = p.name == widget.config.name;
+              final selected = p.name == c.name;
               return ChoiceChip(
                 label: Text(p.name, style: const TextStyle(fontSize: 11)),
                 selected: selected,
@@ -431,12 +736,118 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                 ),
                 onSelected: (_) {
-                  setState(() => _hasEstimatedBuilding = false);
+                  setState(() {
+                    _hasEstimatedBuilding = false;
+                    _buildingAutoFilled = const [];
+                  });
                   widget.onConfigChanged(p);
                 },
               );
             }).toList(),
           ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  key: const Key('easyUploadBuildingDrawingButton'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor:
+                        const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                    foregroundColor: const Color(0xFF7DD3FC),
+                    side: const BorderSide(color: Color(0xFF0EA5E9)),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                  ),
+                  onPressed: _openBuildingDrawingAutoFill,
+                  icon: const Icon(Icons.upload_file_rounded, size: 15),
+                  label: Text(
+                    tr('Drawing Auto-Fill', '도면 올려 자동입력'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('easyManualBuildingToggleButton'),
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: _showManualBuildingForm
+                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.16)
+                        : const Color(0xFF13203A),
+                    side: BorderSide(
+                      color: _showManualBuildingForm
+                          ? const Color(0xFF38BDF8)
+                          : const Color(0xFF28426B),
+                    ),
+                    foregroundColor: const Color(0xFFE2E8F0),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                  ),
+                  onPressed: () => setState(
+                    () => _showManualBuildingForm = !_showManualBuildingForm,
+                  ),
+                  icon: Icon(
+                    _showManualBuildingForm
+                        ? Icons.expand_less_rounded
+                        : Icons.tune_rounded,
+                    size: 15,
+                  ),
+                  label: Text(
+                    tr('Edit Building Specs', '건물 조건 직접입력'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0C1425),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: const Color(0xFF1E2D4A)),
+            ),
+            child: Text(
+              '${c.stories}F • ${c.totalWidthX.toStringAsFixed(1)}×${c.totalDepthY.toStringAsFixed(1)} m • '
+              '${c.material.code.replaceFirst("CONC-", "")} • '
+              '${tr("Slab", "바닥두께")} ${c.slabThicknessMm.round()}mm • '
+              '${tr("Design Load", "설계하중")} $designFloorKgM2 kg/m²'
+              '${widget.blueprintFileName != null ? " • ${widget.blueprintFileName}" : ""}',
+              style: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 10.5,
+                height: 1.25,
+              ),
+            ),
+          ),
+          if (_buildingAutoFilled.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AutoFilledBadgesBanner(
+              badgeKey: const Key('buildingAutoFillBadges'),
+              title: tr(
+                'Auto-Filled from Drawing (Editable Below)',
+                '도면에서 자동 입력된 건물 물리조건',
+              ),
+              fields: _buildingAutoFilled,
+              onClear: () => setState(() => _buildingAutoFilled = const []),
+            ),
+          ],
+          if (_showManualBuildingForm) ...[
+            const SizedBox(height: 8),
+            BuildingPhysicalEditorCard(
+              config: c,
+              autoFilledFields: _buildingAutoFilled,
+              onChanged: (next) {
+                setState(() => _hasEstimatedBuilding = false);
+                widget.onConfigChanged(next);
+              },
+            ),
+          ],
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
@@ -702,7 +1113,11 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     );
   }
 
-  Widget _buildStep2ObjectControls(PlacedObjectSpec obj, bool hasPlacedObject) {
+  Widget _buildStep2ObjectControls(
+    PlacedObjectSpec obj,
+    bool hasPlacedObject,
+    FloorSafeZoneMap safeMap,
+  ) {
     final impactChoices = <(double, String)>[
       (1.0, tr('Static 1.0×', '정적 1.0×')),
       (1.25, tr('Rotating/Vib 1.25×', '회전·진동 1.25×')),
@@ -711,11 +1126,152 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
 
     return _stepCard(
       stepNumber: '2',
-      title: tr('Equipment Weight, Size & Floor', '배치할 사물·장비 무게 · 크기 · 층'),
+      title: tr('My Equipment / Object (Weight · Size · Spot)', '내 물건·장비 추가 · 조건 입력 · 위치 놓기'),
       color: const Color(0xFFA78BFA),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              FilledButton.tonalIcon(
+                key: const Key('addCustomObjectButton'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor:
+                      const Color(0xFFA78BFA).withValues(alpha: 0.22),
+                  foregroundColor: const Color(0xFFDDD6FE),
+                  side: const BorderSide(color: Color(0xFFA78BFA)),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () => _addCustomObject(safeMap, obj),
+                icon: const Icon(Icons.add_box_rounded, size: 15),
+                label: Text(
+                  tr('+ Add My Item', '+ 내 물건·장비 추가'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('autoFillEquipmentSpecButton'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: const Color(0xFF7DD3FC),
+                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () =>
+                    _openEquipmentSpecAutoFill(safeMap, obj, hasPlacedObject),
+                icon: const Icon(Icons.description_outlined, size: 14),
+                label: Text(
+                  tr('Spec/Drawing Auto-Fill', '장비 도면·제원 자동입력'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('manualEquipmentEditorToggle'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: _showManualEquipmentForm
+                      ? const Color(0xFFA78BFA).withValues(alpha: 0.16)
+                      : const Color(0xFF13203A),
+                  foregroundColor: const Color(0xFFE2E8F0),
+                  side: BorderSide(
+                    color: _showManualEquipmentForm
+                        ? const Color(0xFFA78BFA)
+                        : const Color(0xFF334155),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () => setState(
+                  () => _showManualEquipmentForm = !_showManualEquipmentForm,
+                ),
+                icon: Icon(
+                  _showManualEquipmentForm
+                      ? Icons.expand_less_rounded
+                      : Icons.edit_note_rounded,
+                  size: 15,
+                ),
+                label: Text(
+                  tr('Direct Input', '직접입력'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (hasPlacedObject) ...[
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Placed Items (${widget.config.placedObjects.length} — Tap to select, drag on floor map):',
+                '배치된 물건·장비 (${widget.config.placedObjects.length}개 — 눌러 선택 후 바닥 지도에서 이동):',
+              ),
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+            ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: widget.config.placedObjects.map((o) {
+                final selected = o.id == obj.id;
+                return InputChip(
+                  visualDensity: VisualDensity.compact,
+                  selected: selected,
+                  selectedColor:
+                      const Color(0xFFA78BFA).withValues(alpha: 0.28),
+                  backgroundColor: const Color(0xFF152036),
+                  side: BorderSide(
+                    color: selected
+                        ? const Color(0xFFA78BFA)
+                        : const Color(0xFF283B5E),
+                  ),
+                  label: Text(
+                    '${o.floor}F • ${o.name} (${o.weightTon.toStringAsFixed(1)}t)',
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onPressed: () => setState(() {
+                    _selectedObjectId = o.id;
+                    _previewFloor = o.floor;
+                  }),
+                  onDeleted: () => _removePlacedObject(o.id),
+                  deleteIconColor: const Color(0xFF94A3B8),
+                );
+              }).toList(),
+            ),
+          ],
+          if (_equipmentAutoFilled.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AutoFilledBadgesBanner(
+              badgeKey: const Key('equipmentAutoFillBadges'),
+              title: tr(
+                'Auto-Filled Equipment Properties',
+                '제원표·도면에서 자동 입력된 장비 물리조건',
+              ),
+              fields: _equipmentAutoFilled,
+              onClear: () => setState(() => _equipmentAutoFilled = const []),
+            ),
+          ],
+          if (_showManualEquipmentForm) ...[
+            const SizedBox(height: 8),
+            EquipmentPhysicalEditorCard(
+              config: widget.config,
+              object: obj,
+              autoFilledFields: _equipmentAutoFilled,
+              bestSafeSpot: (safeMap.bestSafeX, safeMap.bestSafeY),
+              onSnapNearColumn: () => _updateOrAddActiveObject(
+                EasyLoadExplainer.snapNextToColumn(widget.config, obj),
+              ),
+              onChanged: (next) {
+                setState(() => _selectedObjectId = next.id);
+                _updateOrAddActiveObject(next);
+              },
+            ),
+          ],
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -812,39 +1368,49 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
             }).toList(),
           ),
           const SizedBox(height: 10),
-          _simpleSlider(
-            label: tr('Target Floor', '배치할 층'),
-            valueText: '${obj.floor}F',
-            value: obj.floor.toDouble(),
-            min: 1,
-            max: widget.config.stories.toDouble(),
-            divisions: math.max(1, widget.config.stories - 1),
-            onChanged: (v) =>
-                _updateOrAddActiveObject(obj.copyWith(floor: v.round())),
-          ),
+          if (widget.config.stories > 1)
+            _simpleSlider(
+              label: tr('Target Floor', '배치할 층'),
+              valueText: '${obj.floor}F',
+              value: obj.floor.toDouble(),
+              min: 1,
+              max: widget.config.stories.toDouble(),
+              divisions: math.max(1, widget.config.stories - 1),
+              onChanged: (v) =>
+                  _updateOrAddActiveObject(obj.copyWith(floor: v.round())),
+            ),
           _simpleSlider(
             label: tr('Weight (kg / ton)', '장비 무게 (kg / 톤)'),
             valueText:
                 '${obj.weightKg.toStringAsFixed(0)} kg (${obj.weightTon.toStringAsFixed(1)} t)',
-            value: obj.weightKg.clamp(500, 15000),
-            min: 500,
+            value: obj.weightKg.clamp(100, 15000),
+            min: 100,
             max: 15000,
-            divisions: 29,
-            onChanged: (v) => _updateOrAddActiveObject(obj.copyWith(weightKg: v)),
+            divisions: 149,
+            onChanged: (v) => _updateOrAddActiveObject(
+              obj.copyWith(weightKg: (v / 100).round() * 100.0),
+            ),
           ),
           _simpleSlider(
-            label: tr('Footprint Width × Depth', '바닥 접촉 크기 (가로 × 세로)'),
-            valueText:
-                '${obj.widthM.toStringAsFixed(1)} × ${obj.depthM.toStringAsFixed(1)} m',
-            value: obj.widthM.clamp(0.6, 5.0),
-            min: 0.6,
+            label: tr('Footprint Width (W)', '바닥 접촉 가로 (W)'),
+            valueText: '${obj.widthM.toStringAsFixed(1)} m',
+            value: obj.widthM.clamp(0.4, 5.0),
+            min: 0.4,
             max: 5.0,
-            divisions: 22,
+            divisions: 23,
             onChanged: (v) => _updateOrAddActiveObject(
-              obj.copyWith(
-                widthM: v,
-                depthM: (v * 0.8).clamp(0.6, 4.5),
-              ),
+              obj.copyWith(widthM: double.parse(v.toStringAsFixed(1))),
+            ),
+          ),
+          _simpleSlider(
+            label: tr('Footprint Depth (D)', '바닥 접촉 세로 (D)'),
+            valueText: '${obj.depthM.toStringAsFixed(1)} m',
+            value: obj.depthM.clamp(0.4, 5.0),
+            min: 0.4,
+            max: 5.0,
+            divisions: 23,
+            onChanged: (v) => _updateOrAddActiveObject(
+              obj.copyWith(depthM: double.parse(v.toStringAsFixed(1))),
             ),
           ),
           FilterChip(
@@ -1053,10 +1619,18 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     required FloorSafeZoneMap safeMap,
     required PlacedObjectSpec activeObj,
     required bool hasPlacedObject,
+    required ObjectThresholdAssessment assessment,
+    required EasyLoadExplanation explanation,
   }) {
+    final verdictColor = switch (explanation.grade) {
+      SimpleSafetyGrade.safe => const Color(0xFF10B981),
+      SimpleSafetyGrade.caution => const Color(0xFFF59E0B),
+      SimpleSafetyGrade.danger => const Color(0xFFEF4444),
+    };
+
     return Container(
       color: const Color(0xFF0A1020),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1080,11 +1654,77 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (int f = 1; f <= widget.config.stories; f++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: ChoiceChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('${f}F', style: const TextStyle(fontSize: 10)),
+                      selected: safeMap.floor == f,
+                      selectedColor: const Color(0xFFA78BFA),
+                      labelStyle: TextStyle(
+                        color: safeMap.floor == f
+                            ? const Color(0xFF0A0F1C)
+                            : const Color(0xFFCBD5E1),
+                        fontWeight: safeMap.floor == f
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                      ),
+                      onSelected: (_) {
+                        if (hasPlacedObject) {
+                          _updateOrAddActiveObject(activeObj.copyWith(floor: f));
+                        } else {
+                          setState(() => _previewFloor = f);
+                        }
+                      },
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.star_rounded,
+                      size: 13, color: Color(0xFFFACC15)),
+                  label: Text(
+                    tr('★ Best Spot', '★ 최적 위치'),
+                    style: const TextStyle(fontSize: 10, color: Colors.white),
+                  ),
+                  backgroundColor: const Color(0xFF15253E),
+                  side: const BorderSide(color: Color(0xFFFACC15)),
+                  onPressed: () => _updateOrAddActiveObject(
+                    activeObj.copyWith(
+                      xM: double.parse(safeMap.bestSafeX.toStringAsFixed(2)),
+                      yM: double.parse(safeMap.bestSafeY.toStringAsFixed(2)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  avatar: const Icon(Icons.my_location_rounded,
+                      size: 13, color: Color(0xFF34D399)),
+                  label: Text(
+                    tr('Near Column', '기둥 옆'),
+                    style: const TextStyle(fontSize: 10, color: Colors.white),
+                  ),
+                  backgroundColor: const Color(0xFF15253E),
+                  side: const BorderSide(color: Color(0xFF34D399)),
+                  onPressed: () => _updateOrAddActiveObject(
+                    EasyLoadExplainer.snapNextToColumn(widget.config, activeObj),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                const pad = 26.0;
+                const pad = 22.0;
                 final availW = math.max(100.0, constraints.maxWidth - pad * 2);
                 final availH = math.max(100.0, constraints.maxHeight - pad * 2);
                 final scale = math.min(
@@ -1096,13 +1736,40 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                 final originX = (constraints.maxWidth - mapW) * 0.5;
                 final originY = (constraints.maxHeight - mapH) * 0.5;
 
-                void handlePointer(Offset localPos) {
-                  final wx = ((localPos.dx - originX) / scale)
-                      .clamp(activeObj.widthM * 0.5,
-                          math.max(activeObj.widthM * 0.5, safeMap.totalWidthX - activeObj.widthM * 0.5));
+                (double, double) toWorld(Offset localPos) {
+                  final wx = ((localPos.dx - originX) / scale).clamp(
+                    activeObj.widthM * 0.5,
+                    math.max(activeObj.widthM * 0.5,
+                        safeMap.totalWidthX - activeObj.widthM * 0.5),
+                  );
                   final wy = (safeMap.totalDepthY - (localPos.dy - originY) / scale)
-                      .clamp(activeObj.depthM * 0.5,
-                          math.max(activeObj.depthM * 0.5, safeMap.totalDepthY - activeObj.depthM * 0.5));
+                      .clamp(
+                    activeObj.depthM * 0.5,
+                    math.max(activeObj.depthM * 0.5,
+                        safeMap.totalDepthY - activeObj.depthM * 0.5),
+                  );
+                  return (wx.toDouble(), wy.toDouble());
+                }
+
+                void handleTapDown(Offset localPos) {
+                  final rawX = (localPos.dx - originX) / scale;
+                  final rawY = safeMap.totalDepthY - (localPos.dy - originY) / scale;
+                  if (hasPlacedObject) {
+                    for (final item in widget.config.placedObjects.reversed) {
+                      if (item.floor != safeMap.floor || item.id == activeObj.id) {
+                        continue;
+                      }
+                      if ((rawX - item.xM).abs() <= item.widthM * 0.5 + 0.25 &&
+                          (rawY - item.yM).abs() <= item.depthM * 0.5 + 0.25) {
+                        setState(() {
+                          _selectedObjectId = item.id;
+                          _previewFloor = item.floor;
+                        });
+                        return;
+                      }
+                    }
+                  }
+                  final (wx, wy) = toWorld(localPos);
                   _updateOrAddActiveObject(
                     activeObj.copyWith(
                       xM: double.parse(wx.toStringAsFixed(2)),
@@ -1111,25 +1778,94 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   );
                 }
 
-                return GestureDetector(
-                  onTapDown: (d) => handlePointer(d.localPosition),
-                  onPanUpdate: (d) => handlePointer(d.localPosition),
-                  child: CustomPaint(
-                    key: const Key('floorSafeZoneHeatmap'),
-                    painter: _FloorSafeZoneHeatmapPainter(
-                      safeMap: safeMap,
-                      config: widget.config,
-                      activeObject: hasPlacedObject ? activeObj : null,
-                      originX: originX,
-                      originY: originY,
-                      scale: scale,
+                void handlePan(Offset localPos) {
+                  final (wx, wy) = toWorld(localPos);
+                  _updateOrAddActiveObject(
+                    activeObj.copyWith(
+                      xM: double.parse(wx.toStringAsFixed(2)),
+                      yM: double.parse(wy.toStringAsFixed(2)),
                     ),
-                  ),
+                  );
+                }
+
+                return Stack(
+                  children: [
+                    if (widget.blueprintImageBytes != null)
+                      Positioned(
+                        left: originX,
+                        top: originY,
+                        width: mapW,
+                        height: mapH,
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: 0.34,
+                            child: Image.memory(
+                              widget.blueprintImageBytes!,
+                              fit: BoxFit.fill,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onTapDown: (d) => handleTapDown(d.localPosition),
+                        onPanUpdate: (d) => handlePan(d.localPosition),
+                        child: CustomPaint(
+                          key: const Key('floorSafeZoneHeatmap'),
+                          painter: _FloorSafeZoneHeatmapPainter(
+                            safeMap: safeMap,
+                            config: widget.config,
+                            activeObject: hasPlacedObject ? activeObj : null,
+                            originX: originX,
+                            originY: originY,
+                            scale: scale,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Container(
+            key: const Key('safeMapLiveReadoutStrip'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F192D),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: verdictColor.withValues(alpha: 0.55)),
+            ),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Text(
+                  '(${activeObj.xM.toStringAsFixed(1)}, ${activeObj.yM.toStringAsFixed(1)}m) • '
+                  '${tr("Pressure", "바닥압력")} ${activeObj.contactPressureKgfM2.round()} kg/m² • '
+                  '${tr("Nearest Col", "최근접기둥")} ${explanation.nearestColumnSharePercent}% • '
+                  '${tr("Max Safe", "이 자리 한계")} ${assessment.allowableMaxWeightKg.round()} kg',
+                  style: const TextStyle(
+                    color: Color(0xFFE2E8F0),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  '${explanation.grade.badge} (${(assessment.governingRatio * 100).toStringAsFixed(0)}%)',
+                  style: TextStyle(
+                    color: verdictColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 14,
             runSpacing: 6,
@@ -1604,6 +2340,48 @@ class _FloorSafeZoneHeatmapPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = isActive ? 2.1 : 1.3,
       );
+
+      final shortName = item.name.length > 14
+          ? '${item.name.substring(0, 14)}…'
+          : item.name;
+      final weightStr = item.weightKg >= 1000
+          ? '${item.weightTon.toStringAsFixed(1)}t'
+          : '${item.weightKg.round()}kg';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '$shortName\n$weightStr',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 9.5,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            fontFamily: 'Roboto',
+            fontFamilyFallback: ['Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo'],
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: math.max(96.0, objRect.width));
+      final tagPos = Offset(
+        objRect.center.dx - tp.width * 0.5,
+        (objRect.top - tp.height - 3) >= 2
+            ? objRect.top - tp.height - 3
+            : objRect.center.dy - tp.height * 0.5,
+      );
+      final tagBg = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          tagPos.dx - 4,
+          tagPos.dy - 2,
+          tp.width + 8,
+          tp.height + 4,
+        ),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        tagBg,
+        Paint()..color = const Color(0xFF0A0F1C).withValues(alpha: 0.85),
+      );
+      tp.paint(canvas, tagPos);
     }
   }
 

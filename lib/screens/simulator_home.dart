@@ -1026,6 +1026,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       onExportEngineerPackage: _exportEngineerPackageZip,
       onRunAnalysis: () => _runExplicitAnalysis(isMobile: isMobile),
       onOpenEngineeringLab: () => _openCommercialLab(isMobile: isMobile),
+      blueprintImageBytes: _blueprintImageBytes,
+      blueprintFileName: _blueprintFileName,
+      onBlueprintImageChanged: (bytes, name) => setState(() {
+        _blueprintImageBytes = bytes;
+        _blueprintFileName = name;
+      }),
       embedded3DViewport: StructuralViewport3D(
         result: _result,
         options: _viewOptions,

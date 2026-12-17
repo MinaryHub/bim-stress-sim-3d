@@ -10,14 +10,16 @@ import '../engine/ifc_importer.dart';
 import '../engine/mgt_importer.dart';
 import '../engine/object_placement_analyzer.dart';
 import '../engine/pdf_blueprint_parser.dart';
+import '../engine/smart_input_autofill.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
+import 'place_and_explain_widgets.dart';
 
 /// Unified "Blueprint Specs & 3D Object Placement Threshold Simulator" panel.
 /// Lets users:
-/// 1. Import a building blueprint (.pdf/.dxf/.ifc/.mgt/.bims/image) OR click linked blueprint structural specs to apply immediately.
-/// 2. Place a physical 3D object with custom floor, weight (kg/ton), footprint size (W×D×H), and tap/drag position on a 2D floor plan.
-/// 3. See exact KDS 41 critical threshold proximity (%), before→after stress deltas, and exact remaining allowable weight (kg).
+/// 1. Import a building blueprint (.pdf/.dxf/.ifc/.mgt/.bims/image) OR enter specs manually / auto-fill from notes.
+/// 2. Place any physical 3D object manually or from a catalog/spec-sheet with custom floor, weight (kg/ton), and size (W×D×H).
+/// 3. See exact KDS 41 critical threshold proximity (%) PLUS plain-language load explanations.
 class ObjectBlueprintPanel extends StatefulWidget {
   final BuildingConfig config;
   final SimulationResult result;
@@ -46,6 +48,10 @@ class ObjectBlueprintPanel extends StatefulWidget {
 class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
   String? _selectedObjectId;
   List<ExtractedBlueprintSpec> _autoExtractedSpecs = const [];
+  bool _showManualBuildingForm = false;
+  bool _showManualEquipmentForm = false;
+  List<AutoFilledField> _buildingAutoFilled = const [];
+  List<AutoFilledField> _equipmentAutoFilled = const [];
 
   PlacedObjectSpec? get _activeObject {
     final objs = widget.config.placedObjects;
@@ -84,6 +90,125 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     );
   }
 
+  void _addCustomObject({int? targetFloor}) {
+    HapticFeedback.mediumImpact();
+    final cfg = widget.config;
+    final nextNum = cfg.placedObjects.length + 1;
+    final id = 'MY-${DateTime.now().microsecondsSinceEpoch % 100000}-$nextNum';
+    final f = (targetFloor ?? math.min(3, cfg.stories)).clamp(1, cfg.stories);
+    final custom = PlacedObjectSpec(
+      id: id,
+      name: tr('My Equipment #$nextNum', '내 장비·물건 #$nextNum'),
+      category: tr('Custom', '사용자 입력'),
+      floor: f,
+      xM: double.parse((cfg.totalWidthX * 0.5).toStringAsFixed(2)),
+      yM: double.parse((cfg.totalDepthY * 0.5).toStringAsFixed(2)),
+      widthM: math.min(1.4, cfg.totalWidthX * 0.5),
+      depthM: math.min(1.2, cfg.totalDepthY * 0.5),
+      heightM: 1.6,
+      weightKg: 2500,
+    );
+    setState(() {
+      _selectedObjectId = id;
+      _showManualEquipmentForm = true;
+      _equipmentAutoFilled = const [];
+    });
+    widget.onConfigChanged(
+      cfg.copyWith(placedObjects: [...cfg.placedObjects, custom]),
+    );
+  }
+
+  Future<void> _openEquipAutoFill(
+    PlacedObjectSpec? activeObj,
+    int targetFloor,
+  ) async {
+    final res = await showEquipmentSpecAutoFillDialog(
+      context,
+      config: widget.config,
+      defaultFloor: targetFloor,
+    );
+    if (!mounted || res == null) return;
+
+    if (res.schedule != null && res.schedule!.isNotEmpty) {
+      final sched = res.schedule!;
+      setState(() {
+        _selectedObjectId = sched.last.id;
+        _showManualEquipmentForm = true;
+        _equipmentAutoFilled = [
+          AutoFilledField(
+            key: 'schedule',
+            label: tr('Schedule Items', '일람표 인식'),
+            value: tr('${sched.length} items placed', '${sched.length}대 자동 배치'),
+          ),
+        ];
+      });
+      widget.onConfigChanged(
+        widget.config.copyWith(
+          placedObjects: [...widget.config.placedObjects, ...sched],
+        ),
+      );
+      _snack(
+        tr(
+          'Auto-placed ${sched.length} items from equipment schedule.',
+          '장비 일람표에서 ${sched.length}대의 물건·장비를 자동 배치했습니다.',
+        ),
+      );
+      return;
+    }
+
+    final single = res.single;
+    if (single == null || !single.hasAny) {
+      _snack(
+        tr(
+          'Could not read weight/size from text. Enter them directly below.',
+          '문구에서 제원을 찾지 못했습니다. 아래 직접 입력을 이용해 주세요.',
+        ),
+      );
+      return;
+    }
+
+    final cfg = widget.config;
+    final baseObj = activeObj ??
+        PlacedObjectSpec(
+          id: 'MY-${DateTime.now().microsecondsSinceEpoch % 100000}',
+          name: tr('Equipment', '장비'),
+          floor: targetFloor.clamp(1, cfg.stories),
+          xM: cfg.totalWidthX * 0.5,
+          yM: cfg.totalDepthY * 0.5,
+          widthM: 1.4,
+          depthM: 1.2,
+          weightKg: 2000,
+        );
+    final applied = single.applyTo(baseObj, maxFloor: cfg.stories);
+    final w = applied.widthM.clamp(0.2, cfg.totalWidthX);
+    final d = applied.depthM.clamp(0.2, cfg.totalDepthY);
+    final nextObj = applied.copyWith(
+      widthM: w,
+      depthM: d,
+      xM: applied.xM.clamp(w * 0.5, math.max(w * 0.5, cfg.totalWidthX - w * 0.5)),
+      yM: applied.yM.clamp(d * 0.5, math.max(d * 0.5, cfg.totalDepthY - d * 0.5)),
+    );
+    final list = List<PlacedObjectSpec>.from(cfg.placedObjects);
+    final idx = list.indexWhere((o) => o.id == nextObj.id);
+    if (idx >= 0) {
+      list[idx] = nextObj;
+    } else {
+      list.add(nextObj);
+    }
+    setState(() {
+      _selectedObjectId = nextObj.id;
+      _equipmentAutoFilled = single.detected;
+      _showManualEquipmentForm = true;
+    });
+    widget.onConfigChanged(cfg.copyWith(placedObjects: list));
+    _snack(
+      tr(
+        'Auto-filled ${single.detected.length} equipment specs for "${nextObj.name}".',
+        '"${nextObj.name}" 제원 ${single.detected.length}건을 자동 입력했습니다.',
+      ),
+    );
+  }
+
   void _removeObject(String id) {
     HapticFeedback.selectionClick();
     final next = widget.config.placedObjects.where((o) => o.id != id).toList();
@@ -109,22 +234,40 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         bytes: picked.rawBytes,
         sourceFileName: picked.name,
       );
-      if (extracted.isNotEmpty) {
-        setState(() {
+      final auto = BuildingDrawingAutoFill.fromBytesOrText(
+        bytes: picked.rawBytes,
+        base: widget.config,
+        sourceName: picked.name,
+        extension: picked.extension,
+      );
+      setState(() {
+        if (extracted.isNotEmpty) {
           _autoExtractedSpecs = extracted;
-        });
+        }
+        if (auto.hasAny) {
+          _buildingAutoFilled = auto.detected;
+          _showManualBuildingForm = true;
+          if (auto.embeddedEquipment.isNotEmpty) {
+            _selectedObjectId = auto.embeddedEquipment.last.id;
+          }
+        }
+      });
+      if (auto.hasAny) {
+        widget.onConfigChanged(auto.config);
       }
       widget.onBlueprintImageChanged(picked.imageBytes, picked.name);
       _snack(
-        extracted.isNotEmpty
-            ? tr(
-                'PDF blueprint (${picked.name}) loaded · ${extracted.length} structural specs auto-detected',
-                'PDF 도면(${picked.name}) 로드 완료 · 구조 사양 ${extracted.length}건 자동 인식됨',
-              )
-            : tr(
-                'PDF blueprint (${picked.name}) loaded (2-point scale calibration ready)',
-                'PDF 도면(${picked.name}) 로드 완료 (2점 축척 보정 가능)',
-              ),
+        auto.hasAny
+            ? auto.summary
+            : (extracted.isNotEmpty
+                ? tr(
+                    'PDF blueprint (${picked.name}) loaded · ${extracted.length} structural specs auto-detected',
+                    'PDF 도면(${picked.name}) 로드 완료 · 구조 사양 ${extracted.length}건 자동 인식됨',
+                  )
+                : tr(
+                    'PDF blueprint (${picked.name}) loaded (2-point scale calibration ready)',
+                    'PDF 도면(${picked.name}) 로드 완료 (2점 축척 보정 가능)',
+                  )),
       );
       return;
     }
@@ -160,15 +303,24 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
 
   void _applyImportedBlueprintText(String ext, String fileName, String text) {
     try {
+      final auto = BuildingDrawingAutoFill.fromText(
+        text,
+        base: widget.config,
+        sourceName: fileName,
+        extension: ext,
+      );
+      if (auto.hasAny) {
+        setState(() {
+          _buildingAutoFilled = auto.detected;
+          if (auto.embeddedEquipment.isNotEmpty) {
+            _selectedObjectId = auto.embeddedEquipment.last.id;
+          }
+        });
+      }
+
       if (ext == 'dxf') {
         final parsed = DxfPlanImporter.parseAsciiDxf(text);
-        widget.onConfigChanged(
-          widget.config.copyWith(
-            name: tr('DXF Blueprint ($fileName)', 'DXF 도면 ($fileName)'),
-            spansX: parsed.spansX,
-            spansY: parsed.spansY,
-          ),
-        );
+        widget.onConfigChanged(auto.config);
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
         _snack(
           tr(
@@ -178,7 +330,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         );
       } else if (ext == 'ifc') {
         final parsed = Ifc43Importer.parseStep(text, fallback: widget.config);
-        widget.onConfigChanged(parsed.config);
+        widget.onConfigChanged(auto.config);
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
         _snack(
           tr(
@@ -188,7 +340,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         );
       } else if (ext == 'mgt') {
         final parsed = MidasMgtImporter.parse(text, fallback: widget.config);
-        widget.onConfigChanged(parsed.config);
+        widget.onConfigChanged(auto.config);
         widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
         _snack(
           tr(
@@ -203,6 +355,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         _snack(
           tr('Project file ($fileName) loaded.', '프로젝트 파일($fileName) 불러오기 완료'),
         );
+      } else if (auto.hasAny) {
+        widget.onConfigChanged(auto.config);
+        widget.onBlueprintImageChanged(widget.blueprintImageBytes, fileName);
+        _snack(auto.summary);
       } else {
         _snack(
           tr(
@@ -224,86 +380,26 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
   }
 
   Future<void> _showBlueprintImportFallbackDialog() async {
-    final ctrl =
-        TextEditingController(text: DxfPlanImporter.sampleKoreanBlueprintDxf);
-    String mode = 'dxf';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF0F172A),
-          title: Text(
-            tr('Import Blueprint Data (DXF / IFC / MGT)', '도면 데이터 불러오기 (DXF / IFC / MGT)'),
-            style: const TextStyle(color: Colors.white, fontSize: 15),
-          ),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('2D CAD .dxf', style: TextStyle(fontSize: 11)),
-                      selected: mode == 'dxf',
-                      onSelected: (_) => setDlgState(() {
-                        mode = 'dxf';
-                        ctrl.text = DxfPlanImporter.sampleKoreanBlueprintDxf;
-                      }),
-                    ),
-                    ChoiceChip(
-                      label: const Text('openBIM .ifc', style: TextStyle(fontSize: 11)),
-                      selected: mode == 'ifc',
-                      onSelected: (_) => setDlgState(() {
-                        mode = 'ifc';
-                        ctrl.text = Ifc43Importer.sampleKoreanIfc43;
-                      }),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: ctrl,
-                  maxLines: 8,
-                  style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                  ),
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    hintText: tr(
-                      'Paste blueprint text or apply the sample directly.',
-                      '도면 파일 텍스트를 붙여넣거나 샘플을 바로 적용하세요.',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('Cancel', '취소')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _applyImportedBlueprintText(
-                  mode,
-                  mode == 'dxf' ? 'sample_blueprint.dxf' : 'sample_bim.ifc',
-                  ctrl.text,
-                );
-              },
-              child: Text(tr('Apply Blueprint', '도면 반영')),
-            ),
-          ],
-        ),
-      ),
+    final res = await showBuildingDrawingAutoFillDialog(
+      context,
+      baseConfig: widget.config,
     );
-    ctrl.dispose();
+    if (!mounted || res == null) return;
+    if (res.imageBytes != null || res.fileName != null) {
+      widget.onBlueprintImageChanged(res.imageBytes, res.fileName);
+    }
+    final auto = res.autoFill;
+    if (auto != null) {
+      setState(() {
+        _buildingAutoFilled = auto.detected;
+        _showManualBuildingForm = true;
+        if (auto.embeddedEquipment.isNotEmpty) {
+          _selectedObjectId = auto.embeddedEquipment.last.id;
+        }
+      });
+      widget.onConfigChanged(auto.config);
+      _snack(auto.summary);
+    }
   }
 
   @override
@@ -426,6 +522,63 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('proManualBuildingToggle'),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                backgroundColor: _showManualBuildingForm
+                    ? const Color(0xFF0EA5E9).withValues(alpha: 0.16)
+                    : const Color(0xFF13203A),
+                side: BorderSide(
+                  color: _showManualBuildingForm
+                      ? const Color(0xFF38BDF8)
+                      : const Color(0xFF28426B),
+                ),
+                foregroundColor: const Color(0xFFE2E8F0),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              ),
+              onPressed: () => setState(
+                () => _showManualBuildingForm = !_showManualBuildingForm,
+              ),
+              icon: Icon(
+                _showManualBuildingForm
+                    ? Icons.expand_less_rounded
+                    : Icons.tune_rounded,
+                size: 15,
+              ),
+              label: Text(
+                tr(
+                  'Enter Building Physical Specs Manually (${cfg.stories}F · ${(cfg.liveLoadKNm2 * 1000 / 9.80665).round()} kg/m²)',
+                  '건물 물리적 조건 직접 입력 (${cfg.stories}층 · ${(cfg.liveLoadKNm2 * 1000 / 9.80665).round()} kg/m²)',
+                ),
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          if (_buildingAutoFilled.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AutoFilledBadgesBanner(
+              badgeKey: const Key('proBuildingAutoFillBadges'),
+              title: tr(
+                'Auto-Filled Building Properties',
+                '도면에서 자동 입력된 건물 조건',
+              ),
+              fields: _buildingAutoFilled,
+              onClear: () => setState(() => _buildingAutoFilled = const []),
+            ),
+          ],
+          if (_showManualBuildingForm) ...[
+            const SizedBox(height: 8),
+            BuildingPhysicalEditorCard(
+              config: cfg,
+              autoFilledFields: _buildingAutoFilled,
+              onChanged: widget.onConfigChanged,
+            ),
+          ],
           if (widget.blueprintImageBytes != null) ...[
             const SizedBox(height: 6),
             Row(
@@ -706,6 +859,104 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              FilledButton.tonalIcon(
+                key: const Key('proAddCustomObjectButton'),
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor:
+                      const Color(0xFFF59E0B).withValues(alpha: 0.22),
+                  foregroundColor: const Color(0xFFFDE68A),
+                  side: const BorderSide(color: Color(0xFFF59E0B)),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () => _addCustomObject(targetFloor: targetFloor),
+                icon: const Icon(Icons.add_box_rounded, size: 15),
+                label: Text(
+                  tr('+ Add My Item', '+ 내 물건·장비 추가'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('proEquipAutoFillButton'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: const Color(0xFF7DD3FC),
+                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () => _openEquipAutoFill(activeObj, targetFloor),
+                icon: const Icon(Icons.description_outlined, size: 14),
+                label: Text(
+                  tr('Spec/Drawing Auto-Fill', '장비 도면·제원 자동입력'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('proManualEquipToggle'),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: _showManualEquipmentForm
+                      ? const Color(0xFFA78BFA).withValues(alpha: 0.16)
+                      : const Color(0xFF13203A),
+                  foregroundColor: const Color(0xFFE2E8F0),
+                  side: BorderSide(
+                    color: _showManualEquipmentForm
+                        ? const Color(0xFFA78BFA)
+                        : const Color(0xFF334155),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                ),
+                onPressed: () {
+                  if (!_showManualEquipmentForm && activeObj == null) {
+                    _addCustomObject(targetFloor: targetFloor);
+                  } else {
+                    setState(
+                      () => _showManualEquipmentForm = !_showManualEquipmentForm,
+                    );
+                  }
+                },
+                icon: Icon(
+                  _showManualEquipmentForm
+                      ? Icons.expand_less_rounded
+                      : Icons.edit_note_rounded,
+                  size: 15,
+                ),
+                label: Text(
+                  tr('Direct Input', '직접입력'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (_equipmentAutoFilled.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AutoFilledBadgesBanner(
+              badgeKey: const Key('proEquipmentAutoFillBadges'),
+              title: tr(
+                'Auto-Filled Equipment Properties',
+                '제원표·도면에서 자동 입력된 장비 조건',
+              ),
+              fields: _equipmentAutoFilled,
+              onClear: () => setState(() => _equipmentAutoFilled = const []),
+            ),
+          ],
+          if (_showManualEquipmentForm && activeObj != null) ...[
+            const SizedBox(height: 8),
+            EquipmentPhysicalEditorCard(
+              config: cfg,
+              object: activeObj,
+              autoFilledFields: _equipmentAutoFilled,
+              onChanged: (next) {
+                setState(() => _selectedObjectId = next.id);
+                _updateActiveObject(next);
+              },
+            ),
+          ],
+          const SizedBox(height: 8),
           _subLabel(tr('1-Tap Equipment / Object Presets', '사물 / 장비 원클릭 배치')),
           const SizedBox(height: 6),
           Wrap(
@@ -969,6 +1220,10 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     ObjectThresholdAssessment a,
   ) {
     final color = StressColormap.statusColor(a.governingRatio);
+    final easyExplanation = EasyLoadExplainer.explain(
+      assessment: a,
+      config: cfg,
+    );
     final marginText = a.isOverThreshold
         ? tr(
             'Over limit by ${(a.proximityPercent - 100.0).toStringAsFixed(1)}%!',
@@ -1105,6 +1360,33 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 10),
+
+          EasyLoadExplanationCard(
+            explanation: easyExplanation,
+            assessment: a,
+            compact: true,
+            onMoveToSafeSpot: () {
+              HapticFeedback.selectionClick();
+              final pos = ObjectPlacementAnalyzer.nearestColumnPosition(
+                cfg,
+                a.object.xM,
+                a.object.yM,
+                a.object.widthM,
+                a.object.depthM,
+              );
+              _updateActiveObject(a.object.copyWith(xM: pos.$1, yM: pos.$2));
+            },
+            onAddSpreaderPlate: () {
+              HapticFeedback.selectionClick();
+              _updateActiveObject(
+                a.object.copyWith(
+                  widthM: (a.object.widthM + 0.6).clamp(0.4, cfg.totalWidthX),
+                  depthM: (a.object.depthM + 0.6).clamp(0.4, cfg.totalDepthY),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 10),
 
