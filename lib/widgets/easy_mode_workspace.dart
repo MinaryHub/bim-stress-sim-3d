@@ -11,6 +11,7 @@ import '../engine/smart_auto_fixer.dart';
 import '../engine/smart_building_estimator.dart';
 import '../engine/smart_input_autofill.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 import 'place_and_explain_widgets.dart';
 
 /// Guided 3-Step Non-Expert Workspace ("Easy Mode"):
@@ -562,57 +563,76 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   }
 
   Widget _buildHeaderBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0E293B), Color(0xFF13223D)],
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF34D399).withValues(alpha: 0.45),
-        ),
-      ),
-      child: Row(
+    Widget stepPill(String num, String label, Color color) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 17,
+            height: 17,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(10),
+              color: color.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: Color(0xFF34D399),
-              size: 20,
+            child: Text(
+              num,
+              style: TextStyle(
+                color: color,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Easy Guided Mode (Pro FEM Engine)', '비전문가 간편 모드 (전문 FEM 엔진 구동)'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tr(
-                    'Pick a building, tap a green floor zone to place equipment, and apply 1-click fixes.',
-                    '건물을 고르고 바닥의 초록 안전 구역에 물건을 놓으면, 원클릭 해결책까지 자동 제안합니다.',
-                  ),
-                  style: const TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              color: UiTokens.textPrimary,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: UiTokens.cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              stepPill('1', tr('Building', '건물'), UiTokens.accent),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 14,
+                color: UiTokens.textMuted,
+              ),
+              stepPill('2', tr('Place', '배치'), UiTokens.warnText),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 14,
+                color: UiTokens.textMuted,
+              ),
+              stepPill('3', tr('Explain & Fix', '설명·해결'), UiTokens.safeText),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            tr(
+              'Pick a building, place equipment on a green floor zone, and read the plain-language explanation.',
+              '건물을 고르고 초록 구역에 물건을 올리면 쉬운 하중 설명과 해결책이 바로 나옵니다.',
+            ),
+            style: const TextStyle(
+              color: UiTokens.textMuted,
+              fontSize: 10.5,
+              height: 1.35,
             ),
           ),
         ],
@@ -623,87 +643,90 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   Widget _buildVerdictScoreHero() {
     final r = widget.plainReport;
     final accent = switch (r.overallGrade) {
-      SimpleSafetyGrade.safe => const Color(0xFF10B981),
-      SimpleSafetyGrade.caution => const Color(0xFFF59E0B),
-      SimpleSafetyGrade.danger => const Color(0xFFEF4444),
+      SimpleSafetyGrade.safe => UiTokens.safe,
+      SimpleSafetyGrade.caution => UiTokens.warn,
+      SimpleSafetyGrade.danger => UiTokens.danger,
     };
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111B2E),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.3),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: accent.withValues(alpha: 0.18),
-              border: Border.all(color: accent, width: 2.2),
+      clipBehavior: Clip.antiAlias,
+      decoration: UiTokens.cardDecoration(),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 3, color: accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: (r.safetyScore / 100.0).clamp(0.0, 1.0),
+                            strokeWidth: 3.5,
+                            backgroundColor: UiTokens.bgSubtle,
+                            color: accent,
+                          ),
+                          Text(
+                            '${r.safetyScore}',
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            r.overallGrade.badge,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            r.headline,
+                            style: const TextStyle(
+                              color: UiTokens.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            r.oneMinuteSummary,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: UiTokens.textSecondary,
+                              fontSize: 11,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${r.safetyScore}',
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    height: 1.0,
-                  ),
-                ),
-                Text(
-                  tr('pts', '점'),
-                  style: TextStyle(
-                    color: accent.withValues(alpha: 0.85),
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  r.overallGrade.badge,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  r.headline,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  r.oneMinuteSummary,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -718,7 +741,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     return _stepCard(
       stepNumber: '1',
       title: tr('My Building (Manual or Drawing Auto-Fill)', '내 건물 선택 · 직접입력 · 도면 자동입력'),
-      color: const Color(0xFF38BDF8),
+      color: UiTokens.accent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -730,10 +753,17 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               return ChoiceChip(
                 label: Text(p.name, style: const TextStyle(fontSize: 11)),
                 selected: selected,
-                selectedColor: const Color(0xFF38BDF8),
+                showCheckmark: false,
+                backgroundColor: UiTokens.bgSubtle,
+                selectedColor: UiTokens.accentSolid.withValues(alpha: 0.22),
+                side: BorderSide(
+                  color: selected
+                      ? UiTokens.accent.withValues(alpha: 0.65)
+                      : UiTokens.borderHairline,
+                ),
                 labelStyle: TextStyle(
-                  color: selected ? const Color(0xFF0A0F1C) : const Color(0xFFE2E8F0),
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? UiTokens.accent : UiTokens.textPrimary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
                 onSelected: (_) {
                   setState(() {
@@ -745,7 +775,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               );
             }).toList(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -754,9 +784,8 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     backgroundColor:
-                        const Color(0xFF0EA5E9).withValues(alpha: 0.22),
-                    foregroundColor: const Color(0xFF7DD3FC),
-                    side: const BorderSide(color: Color(0xFF0EA5E9)),
+                        UiTokens.accentSolid.withValues(alpha: 0.16),
+                    foregroundColor: UiTokens.accent,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                   ),
                   onPressed: _openBuildingDrawingAutoFill,
@@ -764,26 +793,26 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   label: Text(
                     tr('Drawing Auto-Fill', '도면 올려 자동입력'),
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: OutlinedButton.icon(
+                child: TextButton.icon(
                   key: const Key('easyManualBuildingToggleButton'),
-                  style: OutlinedButton.styleFrom(
+                  style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     backgroundColor: _showManualBuildingForm
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.16)
-                        : const Color(0xFF13203A),
-                    side: BorderSide(
-                      color: _showManualBuildingForm
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF28426B),
-                    ),
-                    foregroundColor: const Color(0xFFE2E8F0),
+                        ? UiTokens.accentSolid.withValues(alpha: 0.14)
+                        : UiTokens.bgSubtle,
+                    foregroundColor: _showManualBuildingForm
+                        ? UiTokens.accent
+                        : UiTokens.textPrimary,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                    ),
                   ),
                   onPressed: () => setState(
                     () => _showManualBuildingForm = !_showManualBuildingForm,
@@ -797,20 +826,19 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   label: Text(
                     tr('Edit Building Specs', '건물 조건 직접입력'),
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF0C1425),
+              color: UiTokens.bgCanvas,
               borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: const Color(0xFF1E2D4A)),
             ),
             child: Text(
               '${c.stories}F • ${c.totalWidthX.toStringAsFixed(1)}×${c.totalDepthY.toStringAsFixed(1)} m • '
@@ -1455,90 +1483,55 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
   }
 
   Widget _buildRightPaneTopBar(FloorSafeZoneMap safeMap) {
-    final r = widget.plainReport;
-    final scoreColor = switch (r.overallGrade) {
-      SimpleSafetyGrade.safe => const Color(0xFF10B981),
-      SimpleSafetyGrade.caution => const Color(0xFFF59E0B),
-      SimpleSafetyGrade.danger => const Color(0xFFEF4444),
-    };
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
-        border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
+        color: UiTokens.bgChrome,
+        border: Border(bottom: BorderSide(color: UiTokens.borderHairline)),
       ),
       child: Wrap(
-        spacing: 10,
+        spacing: 12,
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         alignment: WrapAlignment.spaceBetween,
         children: [
           Wrap(
-            spacing: 8,
-            runSpacing: 6,
+            spacing: 10,
+            runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: scoreColor.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: scoreColor.withValues(alpha: 0.7)),
-                ),
-                child: Text(
-                  tr(
-                    'Score ${r.safetyScore}/100 • ${r.overallGrade.badge}',
-                    '안전점수 ${r.safetyScore}점 • ${r.overallGrade.badge}',
-                  ),
-                  style: TextStyle(
-                    color: scoreColor,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 12,
-                      color: Color(0xFF34D399),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6.5,
+                    height: 6.5,
+                    decoration: const BoxDecoration(
+                      color: UiTokens.safe,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      tr(
-                        'Auto-Solved ${widget.result.solveTimeMs.toStringAsFixed(1)}ms',
-                        '자동해석 완료 ${widget.result.solveTimeMs.toStringAsFixed(1)}ms',
-                      ),
-                      style: const TextStyle(
-                        color: Color(0xFF6EE7B7),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr(
+                      '${safeMap.floor}F Safe Area ${safeMap.safeAreaPercent.toStringAsFixed(0)}%',
+                      '${safeMap.floor}층 안전 면적 ${safeMap.safeAreaPercent.toStringAsFixed(0)}%',
                     ),
-                  ],
-                ),
+                    style: const TextStyle(
+                      color: UiTokens.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
               Text(
-                tr(
-                  '${safeMap.floor}F Safe Area: ${safeMap.safeAreaPercent.toStringAsFixed(0)}%',
-                  '${safeMap.floor}층 안전 배치 가능 면적: ${safeMap.safeAreaPercent.toStringAsFixed(0)}%',
-                ),
+                '${widget.result.solveTimeMs.toStringAsFixed(1)} ms',
                 style: const TextStyle(
-                  color: Color(0xFFCBD5E1),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+                  color: UiTokens.textMuted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -1553,44 +1546,46 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    backgroundColor: const Color(0xFF0EA5E9),
+                    backgroundColor: UiTokens.accentSolid,
                     foregroundColor: Colors.white,
                   ),
                   onPressed: widget.onRunAnalysis,
-                  icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 14),
                   label: Text(
                     tr('Analyze', '분석 실행'),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              if (widget.onOpenEngineeringLab != null)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    side: const BorderSide(color: Color(0xFF38BDF8)),
-                    foregroundColor: const Color(0xFF38BDF8),
-                  ),
-                  onPressed: widget.onOpenEngineeringLab,
-                  icon: const Icon(Icons.science_outlined, size: 14),
-                  label: Text(
-                    tr('Deep Lab', '정밀해석'),
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                   ),
                 ),
+              if (widget.onOpenEngineeringLab != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    backgroundColor: UiTokens.bgSubtle,
+                    foregroundColor: UiTokens.textSecondary,
+                  ),
+                  onPressed: widget.onOpenEngineeringLab,
+                  icon: const Icon(Icons.science_outlined, size: 13.5),
+                  label: Text(
+                    tr('Deep Lab', '정밀해석'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
               SegmentedButton<bool>(
+                showSelectedIcon: false,
                 style: SegmentedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  backgroundColor: const Color(0xFF0B1120),
-                  selectedBackgroundColor: const Color(0xFF38BDF8),
-                  selectedForegroundColor: const Color(0xFF0A0F1C),
-                  foregroundColor: const Color(0xFFCBD5E1),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  backgroundColor: UiTokens.bgCanvas,
+                  selectedBackgroundColor: UiTokens.bgSubtle,
+                  selectedForegroundColor: UiTokens.textPrimary,
+                  foregroundColor: UiTokens.textSecondary,
+                  side: const BorderSide(color: UiTokens.borderHairline),
                 ),
                 segments: [
                   ButtonSegment(
                     value: false,
-                    icon: const Icon(Icons.map_outlined, size: 14),
+                    icon: const Icon(Icons.map_outlined, size: 13.5),
                     label: Text(
                       tr('Safe Map', '안전지도'),
                       style: const TextStyle(fontSize: 11),
@@ -1598,7 +1593,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   ),
                   ButtonSegment(
                     value: true,
-                    icon: const Icon(Icons.view_in_ar_rounded, size: 14),
+                    icon: const Icon(Icons.view_in_ar_rounded, size: 13.5),
                     label: Text(
                       tr('3D View', '3D 보기'),
                       style: const TextStyle(fontSize: 11),
@@ -1901,14 +1896,16 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     return _stepCard(
       stepNumber: '3',
       title: tr('1-Click Auto-Fix & Safety Report', '원클릭 자동 해결사 & PDF 리포트'),
-      color: const Color(0xFF10B981),
+      color: UiTokens.safe,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ...fixes.map((fix) {
+          for (int i = 0; i < fixes.length; i++) ...[
+            Builder(builder: (context) {
+              final fix = fixes[i];
               final accent = switch (fix.kind) {
-                AutoFixKind.moveToSafeSpot => const Color(0xFF10B981),
-                AutoFixKind.spreaderPlate => const Color(0xFF38BDF8),
+                AutoFixKind.moveToSafeSpot => UiTokens.safeText,
+                AutoFixKind.spreaderPlate => UiTokens.accent,
                 AutoFixKind.upgradeStructure => const Color(0xFFA78BFA),
               };
               final icon = switch (fix.kind) {
@@ -1916,91 +1913,111 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                 AutoFixKind.spreaderPlate => Icons.layers_outlined,
                 AutoFixKind.upgradeStructure => Icons.auto_fix_high_rounded,
               };
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0E182B),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: accent.withValues(alpha: 0.45)),
-                ),
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
                         Icon(icon, size: 15, color: accent),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             fix.title,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: UiTokens.textPrimary,
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.16),
+                            color: accent.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '${fix.beforeScore} → ${fix.afterScore}',
                             style: TextStyle(
                               color: accent,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      fix.subtitle,
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                    const SizedBox(height: 3),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22),
+                      child: Text(
+                        fix.subtitle,
+                        style: const TextStyle(
+                          color: UiTokens.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            fix.impactSummary,
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                    const SizedBox(height: 5),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              fix.impactSummary,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: UiTokens.bgSubtle,
+                              foregroundColor: UiTokens.textPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                            ),
+                            onPressed: () =>
+                                widget.onConfigChanged(fix.patchedConfig),
+                            child: Text(
+                              tr('Apply Fix', '원클릭 적용'),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                          onPressed: () => widget.onConfigChanged(fix.patchedConfig),
-                          child: Text(
-                            tr('Apply Fix', '원클릭 적용'),
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
               );
             }),
-          const SizedBox(height: 4),
+            if (i < fixes.length - 1)
+              const Divider(height: 1, color: UiTokens.borderHairline),
+          ],
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: UiTokens.accentSolid,
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: widget.onExportPdfReport,
                   icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
                   label: Text(
@@ -2013,6 +2030,10 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: UiTokens.borderStrong),
+                    foregroundColor: UiTokens.textPrimary,
+                  ),
                   onPressed: widget.onSwitchToProMode,
                   icon: const Icon(Icons.engineering_rounded, size: 15),
                   label: Text(
@@ -2028,16 +2049,18 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.tonalIcon(
+              child: TextButton.icon(
                 key: const Key('easyExportEngineerZipButton'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF172B4D),
-                  foregroundColor: const Color(0xFF7DD3FC),
-                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                style: TextButton.styleFrom(
+                  backgroundColor: UiTokens.bgSubtle,
+                  foregroundColor: UiTokens.accent,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                  ),
                 ),
                 onPressed: widget.onExportEngineerPackage,
-                icon: const Icon(Icons.folder_zip_rounded, size: 16),
+                icon: const Icon(Icons.folder_zip_rounded, size: 15),
                 label: Text(
                   tr(
                     '1-Click Engineer Review Package (.zip: PDF+KDS+Midas+IFC)',
@@ -2046,7 +2069,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -2059,17 +2082,16 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
 
   Widget _buildDisclaimerCard() {
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101829),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFF1F2F4D)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: UiTokens.cardDecoration(
+        color: UiTokens.bgChrome,
+        radius: 10,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF94A3B8)),
-          const SizedBox(width: 6),
+          const Icon(Icons.info_outline_rounded, size: 14, color: UiTokens.textMuted),
+          const SizedBox(width: 7),
           Expanded(
             child: Text(
               tr(
@@ -2077,7 +2099,7 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                 '본 결과는 KDS 41 기반 1차 예비 구조 시뮬레이션이며, 실제 시공 및 인허가 시 건축구조기술사의 최종 검토·날인이 필요합니다.',
               ),
               style: const TextStyle(
-                color: Color(0xFF94A3B8),
+                color: UiTokens.textMuted,
                 fontSize: 10.5,
                 height: 1.35,
               ),
@@ -2095,32 +2117,27 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111A2E),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1F2F4D)),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: UiTokens.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 22,
-                height: 22,
+                width: 20,
+                height: 20,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
+                  color: color.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
-                  border: Border.all(color: color),
                 ),
                 child: Text(
                   stepNumber,
                   style: TextStyle(
                     color: color,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -2129,15 +2146,15 @@ class _EasyModeWorkspaceState extends State<EasyModeWorkspace> {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: UiTokens.textPrimary,
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           child,
         ],
       ),

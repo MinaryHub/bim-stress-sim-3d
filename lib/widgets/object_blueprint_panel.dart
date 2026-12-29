@@ -13,6 +13,7 @@ import '../engine/pdf_blueprint_parser.dart';
 import '../engine/smart_input_autofill.dart';
 import '../engine/stress_colormap.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 import 'place_and_explain_widgets.dart';
 
 /// Unified "Blueprint Specs & 3D Object Placement Threshold Simulator" panel.
@@ -655,59 +656,68 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             tr('Structural Drawing Templates (1-Tap Apply)', '실무 건축도면 템플릿 (원클릭 반영)'),
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: BlueprintSpecTemplate.templates.map((tpl) {
-              final selected = cfg.name == tpl.config.name;
-              return InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  widget.onConfigChanged(
-                    tpl.config.copyWith(placedObjects: cfg.placedObjects),
-                  );
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? const Color(0xFF0EA5E9).withValues(alpha: 0.20)
-                        : const Color(0xFF152036),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
+          SizedBox(
+            height: 54,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: BlueprintSpecTemplate.templates.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (_, idx) {
+                final tpl = BlueprintSpecTemplate.templates[idx];
+                final selected = cfg.name == tpl.config.name;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onConfigChanged(
+                      tpl.config.copyWith(placedObjects: cfg.placedObjects),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
                       color: selected
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF24344F),
+                          ? UiTokens.accentSolid.withValues(alpha: 0.16)
+                          : UiTokens.bgSubtle,
+                      borderRadius:
+                          BorderRadius.circular(UiTokens.controlRadius),
+                      border: Border.all(
+                        color: selected
+                            ? UiTokens.accent.withValues(alpha: 0.55)
+                            : UiTokens.borderHairline,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${tpl.code} • ${tpl.title}',
+                          style: TextStyle(
+                            color: selected
+                                ? UiTokens.accent
+                                : UiTokens.textPrimary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          tpl.subtitle,
+                          style: const TextStyle(
+                            color: UiTokens.textMuted,
+                            fontSize: 9.5,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${tpl.code} • ${tpl.title}',
-                        style: TextStyle(
-                          color: selected
-                              ? const Color(0xFF38BDF8)
-                              : Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        tpl.subtitle,
-                        style: const TextStyle(
-                          color: Color(0xFF94A3B8),
-                          fontSize: 9.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 10),
           _subLabel(
@@ -1597,34 +1607,30 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF10192D),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1E2D4A)),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: UiTokens.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: accent),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: accent),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: UiTokens.textPrimary,
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               ?trailing,
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           child,
         ],
       ),
@@ -1635,9 +1641,9 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     return Text(
       text,
       style: const TextStyle(
-        color: Color(0xFF94A3B8),
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
+        color: UiTokens.textSecondary,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w600,
       ),
     );
   }
@@ -1653,7 +1659,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
             child: Text(
               label,
               style: const TextStyle(
-                color: Color(0xFF94A3B8),
+                color: UiTokens.textMuted,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -1671,7 +1677,7 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
     String label,
     bool active,
     VoidCallback onTap, {
-    Color activeColor = const Color(0xFF0EA5E9),
+    Color activeColor = UiTokens.accentSolid,
   }) {
     return InkWell(
       borderRadius: BorderRadius.circular(6),
@@ -1680,20 +1686,22 @@ class _ObjectBlueprintPanelState extends State<ObjectBlueprintPanel> {
         onTap();
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
         decoration: BoxDecoration(
           color: active
-              ? activeColor.withValues(alpha: 0.24)
-              : const Color(0xFF152036),
+              ? activeColor.withValues(alpha: 0.18)
+              : UiTokens.bgSubtle,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: active ? activeColor : const Color(0xFF283B5E),
+            color: active
+                ? activeColor.withValues(alpha: 0.6)
+                : UiTokens.borderHairline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? Colors.white : const Color(0xFFCBD5E1),
+            color: active ? Colors.white : UiTokens.textSecondary,
             fontSize: 10.5,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),

@@ -6,6 +6,7 @@ import '../engine/dxf_importer.dart';
 import '../engine/ifc_importer.dart';
 import '../engine/mgt_importer.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 import 'viewport_3d.dart';
 
 /// Building geometry (uniform & variable spans/heights), DXF/IFC/MGT/BIMS import,
@@ -1834,25 +1835,21 @@ class BuildingConfigPanel extends StatelessWidget {
     required Widget child,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111A2E),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1F2F4D)),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: UiTokens.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: const Color(0xFF38BDF8)),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: UiTokens.accent),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   title,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: UiTokens.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1860,7 +1857,7 @@ class BuildingConfigPanel extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           child,
         ],
       ),

@@ -8,6 +8,7 @@ import '../engine/smart_building_estimator.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 import 'member_pmm_and_probe_dialog.dart';
 import 'mobile_sheets.dart';
 
@@ -450,28 +451,65 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           ],
 
           if (!isImmersive) ...[
-            Positioned(
-              top: 10,
-              left: 12,
-              right: isCompact ? 12 : null,
-              child: _buildKpiHud(context, res, isCompact),
-            ),
-
-            if (isCompact)
+            if (!isCompact)
+              Positioned(
+                top: 12,
+                left: 12,
+                right: 12,
+                child: LayoutBuilder(
+                  builder: (context, hudBox) {
+                    if (hudBox.maxWidth >= 860) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: _buildKpiHud(context, res, false),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _buildCameraControls(cfg),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: _buildKpiHud(context, res, false),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: _buildCameraControls(cfg),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              )
+            else ...[
+              Positioned(
+                top: 10,
+                left: 12,
+                right: 12,
+                child: _buildKpiHud(context, res, true),
+              ),
               Positioned(
                 top: 66,
                 left: 12,
                 right: 12,
                 child: _buildMobileQuickViewBar(cfg),
               ),
-
-            Positioned(
-              top: isCompact ? 106 : 12,
-              right: isCompact ? 10 : 12,
-              child: isCompact
-                  ? _buildMobileCameraRail(cfg)
-                  : _buildCameraControls(cfg),
-            ),
+              Positioned(
+                top: 106,
+                right: 10,
+                child: _buildMobileCameraRail(cfg),
+              ),
+            ],
 
             if (!isCompact || selectedMember == null)
               Positioned(
@@ -602,13 +640,13 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: active
-                ? activeColor.withValues(alpha: 0.24)
-                : const Color(0xD90E1729),
+                ? activeColor.withValues(alpha: 0.22)
+                : UiTokens.bgGlass,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: active
-                  ? activeColor.withValues(alpha: 0.85)
-                  : const Color(0xFF24344F),
+                  ? activeColor.withValues(alpha: 0.65)
+                  : UiTokens.borderHairline,
             ),
           ),
           child: Row(
@@ -734,11 +772,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
             };
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(
-          color: const Color(0xE60E1729),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF24344F)),
-        ),
+        decoration: UiTokens.glassHudDecoration(radius: 12),
         child: Row(
           children: [
             InkWell(
@@ -747,9 +781,9 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: scoreColor.withValues(alpha: 0.18),
+                  color: scoreColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: scoreColor.withValues(alpha: 0.65)),
+                  border: Border.all(color: scoreColor.withValues(alpha: 0.45)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -814,11 +848,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                     ),
                     margin: const EdgeInsets.only(right: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                      color: UiTokens.safe.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.55),
-                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -826,13 +857,13 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                         const Icon(
                           Icons.lightbulb_outline_rounded,
                           size: 12.5,
-                          color: Color(0xFF34D399),
+                          color: UiTokens.safeText,
                         ),
                         const SizedBox(width: 2),
                         Text(
                           tr('Easy', '쉬운해석'),
                           style: const TextStyle(
-                            color: Color(0xFF34D399),
+                            color: UiTokens.safeText,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                           ),
@@ -854,23 +885,19 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xD90E1729),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: UiTokens.glassHudDecoration(radius: 10),
       child: Wrap(
-        spacing: 15,
-        runSpacing: 6,
+        spacing: 10,
+        runSpacing: 5,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
             decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.18),
+              color: statusColor.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: statusColor.withValues(alpha: 0.65)),
+              border: Border.all(color: statusColor.withValues(alpha: 0.45)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -879,42 +906,41 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                   res.maxCodeRatio <= 1.0
                       ? Icons.verified_rounded
                       : Icons.warning_amber_rounded,
-                  size: 14,
+                  size: 13,
                   color: statusColor,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  statusText,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    statusText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           _kpiChip(
-            tr('Max KDS Ratio', 'KDS 41 최대비'),
+            tr('KDS', 'KDS비'),
             res.maxCodeRatio.toStringAsFixed(3),
             statusColor,
           ),
           _kpiChip(
-            tr('Max σ_comb', '최대 σ_comb'),
-            '${res.maxCombinedStressMPa.toStringAsFixed(1)} MPa',
-            const Color(0xFF38BDF8),
-          ),
-          _kpiChip(
-            tr('Max Defl.', '최대 처짐'),
-            '${res.maxDeflectionMm.toStringAsFixed(2)} mm',
+            tr('Defl', '처짐'),
+            '${res.maxDeflectionMm.toStringAsFixed(1)} mm',
             const Color(0xFFA78BFA),
           ),
           _kpiChip(
-            res.pDeltaApplied ? '${res.solverEngineLabel} • P-Δ' : res.solverEngineLabel,
+            res.pDeltaApplied ? 'P-Δ' : (res.solverEngineLabel.contains('Rust') ? 'Rust' : 'FEM'),
             '${res.solveTimeMs.toStringAsFixed(1)} ms',
             res.solverEngineLabel.contains('Rust')
                 ? const Color(0xFFFB923C)
-                : const Color(0xFF94A3B8),
+                : UiTokens.textSecondary,
           ),
         ],
       ),
@@ -928,13 +954,13 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
       children: [
         Text(
           label,
-          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+          style: const TextStyle(color: UiTokens.textMuted, fontSize: 9.5),
         ),
         Text(
           value,
           style: TextStyle(
             color: valueColor,
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -999,11 +1025,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xD90E1729),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      decoration: UiTokens.glassHudDecoration(radius: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1101,12 +1123,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: const Color(0xD90E1729),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF24344F)),
-          ),
+          padding: const EdgeInsets.all(3),
+          decoration: UiTokens.glassHudDecoration(radius: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1114,7 +1132,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               _camBtn(tr('Front', '정면'), () => _setCameraPreset(0.0, 0.05)),
               _camBtn(tr('Side', '측면'), () => _setCameraPreset(-math.pi / 2, 0.05)),
               _camBtn(tr('Plan', '평면'), () => _setCameraPreset(0.0, 1.46)),
-              const SizedBox(width: 2),
+              UiTokens.vDivider(height: 16),
               _iconBtn(
                 Icons.account_tree_outlined,
                 tr('3D Load-Path Flow (Object → Beams → Columns)', '3D 하중 전달 경로 표시 (장비 → 보 → 기둥)'),
@@ -1169,12 +1187,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
           runSpacing: 6,
           children: [
             Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: const Color(0xD90E1729),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF24344F)),
-              ),
+              padding: const EdgeInsets.all(2.5),
+              decoration: UiTokens.glassHudDecoration(radius: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: ViewportRenderStyle.values.map((st) {
@@ -1190,26 +1204,20 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
-                        vertical: 3.5,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? const Color(0xFF0EA5E9).withValues(alpha: 0.25)
+                            ? UiTokens.accentSolid.withValues(alpha: 0.22)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
-                        border: active
-                            ? Border.all(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.7),
-                              )
-                            : null,
                       ),
                       child: Text(
                         st.label,
                         style: TextStyle(
                           color: active
-                              ? const Color(0xFF38BDF8)
-                              : const Color(0xFF94A3B8),
+                              ? UiTokens.accent
+                              : UiTokens.textSecondary,
                           fontSize: 10.5,
                           fontWeight:
                               active ? FontWeight.w700 : FontWeight.w500,
@@ -1221,12 +1229,8 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xD90E1729),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF24344F)),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              decoration: UiTokens.glassHudDecoration(radius: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1340,11 +1344,7 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 8 : 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xD90E1729),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      decoration: UiTokens.glassHudDecoration(radius: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1455,18 +1455,14 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
   Widget _buildViewportHintCard(bool isCompact) {
     if (isCompact) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xCC0E1729),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF24344F)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: UiTokens.glassHudDecoration(radius: 8),
       child: Text(
         tr(
           'Drag: Rotate 3D • Wheel: Zoom • Click Member: KDS 41 Code Check & Section Swap',
           '드래그: 3D 회전 • 휠: 확대/축소 • 부재 클릭: KDS 41 상세검토 및 단면 직접 교체',
         ),
-        style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+        style: const TextStyle(color: UiTokens.textSecondary, fontSize: 10.5),
       ),
     );
   }
@@ -1481,11 +1477,11 @@ class _StructuralViewport3DState extends State<StructuralViewport3D>
 
     return Container(
       width: isCompact ? 245 : 300,
-      padding: const EdgeInsets.all(11),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xF00E1729),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.withValues(alpha: 0.85), width: 1.3),
+        color: const Color(0xEC0C121E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.withValues(alpha: 0.55), width: 1.1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

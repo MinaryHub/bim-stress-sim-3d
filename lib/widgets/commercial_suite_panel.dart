@@ -8,6 +8,7 @@ import '../engine/rsa_and_vv_engine.dart';
 import '../engine/smart_auto_fixer.dart';
 import '../engine/unit_converter.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 
 /// Non-Expert Plain-Language Structural Analysis Explainer Panel.
 /// Designed so building owners, facility managers, and equipment installers can immediately
@@ -69,46 +70,45 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
     final accent = _gradeColor(r.overallGrade);
 
     return Container(
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0E172A),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.55), width: 1.2),
-      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: UiTokens.cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Container(height: 2.5, color: accent),
+          Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           // Header Badge + Safety Score Circle
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent.withValues(alpha: 0.16),
-                  border: Border.all(color: accent, width: 2.0),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
+                    CircularProgressIndicator(
+                      value: (r.safetyScore / 100.0).clamp(0.0, 1.0),
+                      strokeWidth: 3.2,
+                      backgroundColor: UiTokens.bgSubtle,
+                      color: accent,
+                    ),
                     Text(
                       '${r.safetyScore}',
                       style: TextStyle(
                         color: accent,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        height: 1.0,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    ),
-                    Text(
-                      tr('Score', '안전점수'),
-                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 8),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,6 +456,9 @@ class _PlainLanguageGuidePanelState extends State<PlainLanguageGuidePanel> {
               ),
             ),
           ],
+              ],
+            ),
+          ),
         ],
       ),
     );

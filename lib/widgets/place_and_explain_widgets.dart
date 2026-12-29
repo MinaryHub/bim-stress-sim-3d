@@ -10,6 +10,7 @@ import '../engine/file_loader.dart';
 import '../engine/ifc_importer.dart';
 import '../engine/smart_input_autofill.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 
 String _fmtIntKg(double kg) {
   final s = kg.round().toString();
@@ -27,29 +28,30 @@ InputDecoration _compactFieldDecoration({
   String? helperText,
   bool autoFilled = false,
 }) {
-  final borderColor =
-      autoFilled ? const Color(0xFF10B981) : const Color(0xFF283B5E);
+  final borderColor = autoFilled
+      ? UiTokens.safe.withValues(alpha: 0.55)
+      : UiTokens.borderHairline;
   return InputDecoration(
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     labelText: label,
     labelStyle: TextStyle(
-      color: autoFilled ? const Color(0xFF6EE7B7) : const Color(0xFF94A3B8),
+      color: autoFilled ? UiTokens.safeText : UiTokens.textSecondary,
       fontSize: 10.5,
     ),
     suffixText: suffixText,
-    suffixStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10.5),
+    suffixStyle: const TextStyle(color: UiTokens.textMuted, fontSize: 10.5),
     helperText: helperText,
-    helperStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 9.5),
+    helperStyle: const TextStyle(color: UiTokens.textMuted, fontSize: 9.5),
     filled: true,
-    fillColor: const Color(0xFF0A1020),
+    fillColor: UiTokens.bgCanvas,
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: BorderSide(color: borderColor.withValues(alpha: 0.75)),
+      borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+      borderSide: BorderSide(color: borderColor),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.4),
+      borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+      borderSide: const BorderSide(color: UiTokens.accent, width: 1.2),
     ),
   );
 }
@@ -77,12 +79,12 @@ class AutoFilledBadgesBanner extends StatelessWidget {
     if (fields.isEmpty) return const SizedBox.shrink();
     return Container(
       key: badgeKey,
-      padding: const EdgeInsets.all(9),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+        color: UiTokens.safe.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
-          color: const Color(0xFF10B981).withValues(alpha: 0.55),
+          color: UiTokens.safe.withValues(alpha: 0.35),
         ),
       ),
       child: Column(
@@ -1625,257 +1627,293 @@ class _EasyLoadExplanationCardState extends State<EasyLoadExplanationCard> {
 
     return Container(
       key: const Key('easyLoadExplanationCard'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111A2E),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.65), width: 1.3),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: accent.withValues(alpha: 0.6)),
-                ),
-                child: Text(
-                  e.grade.badge,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tr(
-                    'Plain-Language Load Explanation',
-                    '쉬운 하중 계산 설명서',
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => setState(() => _expanded = !_expanded),
-                child: Text(
-                  _expanded
-                      ? tr('Collapse', '접기')
-                      : tr('Show 6-Step Why', '쉬운 설명 펼치기 (6단계)'),
-                  style: const TextStyle(
-                    color: Color(0xFF38BDF8),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            e.headline,
-            style: TextStyle(
-              color: accent,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            e.oneLine,
-            style: const TextStyle(
-              color: Color(0xFFE2E8F0),
-              fontSize: 11,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 7),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: e.governingRatio.clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: const Color(0xFF0A1020),
-              color: accent,
-            ),
-          ),
-          const SizedBox(height: 9),
-          // 3 Compact Metrics
-          Row(
-            children: [
-              Expanded(
-                child: _explainStatTile(
-                  tr('Weight', '장비 무게'),
-                  '${_fmtIntKg(e.object.weightKg)} kg',
-                  '${e.object.weightTon.toStringAsFixed(2)} t',
-                  Colors.white,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _explainStatTile(
-                  tr('Floor Pressure', '바닥 누르는 힘'),
-                  '${_fmtIntKg(e.contactPressureKgM2)} kg/m²',
-                  tr(
-                    'Design ${_fmtIntKg(e.designFloorLoadKgM2)} kg/m²',
-                    '설계 ${_fmtIntKg(e.designFloorLoadKgM2)} kg/m²',
-                  ),
-                  const Color(0xFFF59E0B),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _explainStatTile(
-                  tr('Max Safe Here', '이 자리 한계'),
-                  '${_fmtIntKg(e.allowableMaxWeightKg)} kg',
-                  extraLabel,
-                  extraKg >= 0
-                      ? const Color(0xFF34D399)
-                      : const Color(0xFFF87171),
-                ),
-              ),
-            ],
-          ),
-          if (_expanded) ...[
-            const SizedBox(height: 10),
-            for (int i = 0; i < e.steps.length; i++)
-              _buildStepTile(i + 1, e.steps[i]),
-            if (e.tips.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0A1221),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF1F2F4D)),
-                ),
+      clipBehavior: Clip.antiAlias,
+      decoration: UiTokens.cardDecoration(),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 3, color: accent),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      tr('What to do next:', '현장에서 이렇게 하세요:'),
-                      style: const TextStyle(
-                        color: Color(0xFF7DD3FC),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    ...e.tips.map(
-                      (tip) => Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(
-                          '• $tip',
-                          style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
-                            fontSize: 10.5,
-                            height: 1.35,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            e.grade.badge,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            tr(
+                              'Plain-Language Load Explanation',
+                              '쉬운 하중 계산 설명서',
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: UiTokens.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () =>
+                              setState(() => _expanded = !_expanded),
+                          child: Text(
+                            _expanded
+                                ? tr('Collapse', '접기')
+                                : tr('Show 6-Step Why', '쉬운 설명 펼치기 (6단계)'),
+                            style: const TextStyle(
+                              color: UiTokens.accent,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      e.headline,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      e.oneLine,
+                      style: const TextStyle(
+                        color: UiTokens.textSecondary,
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: e.governingRatio.clamp(0.0, 1.0),
+                        minHeight: 5,
+                        backgroundColor: UiTokens.bgSubtle,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // Unified 3-column hairline-divided metric bar (no nested boxes)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: UiTokens.bgSubtle,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _explainStatTile(
+                                tr('Weight', '장비 무게'),
+                                '${_fmtIntKg(e.object.weightKg)} kg',
+                                '${e.object.weightTon.toStringAsFixed(2)} t',
+                                UiTokens.textPrimary,
+                              ),
+                            ),
+                            UiTokens.vDivider(height: 32),
+                            Expanded(
+                              child: _explainStatTile(
+                                tr('Floor Pressure', '바닥 누르는 힘'),
+                                '${_fmtIntKg(e.contactPressureKgM2)} kg/m²',
+                                tr(
+                                  'Design ${_fmtIntKg(e.designFloorLoadKgM2)} kg/m²',
+                                  '설계 ${_fmtIntKg(e.designFloorLoadKgM2)} kg/m²',
+                                ),
+                                UiTokens.warnText,
+                              ),
+                            ),
+                            UiTokens.vDivider(height: 32),
+                            Expanded(
+                              child: _explainStatTile(
+                                tr('Max Safe Here', '이 자리 한계'),
+                                '${_fmtIntKg(e.allowableMaxWeightKg)} kg',
+                                extraLabel,
+                                extraKg >= 0
+                                    ? UiTokens.safeText
+                                    : UiTokens.dangerText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_expanded) ...[
+                      const SizedBox(height: 12),
+                      for (int i = 0; i < e.steps.length; i++) ...[
+                        _buildStepTile(i + 1, e.steps[i]),
+                        if (i < e.steps.length - 1)
+                          const Divider(
+                            height: 12,
+                            color: UiTokens.borderHairline,
+                          ),
+                      ],
+                      if (e.tips.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: UiTokens.bgCanvas,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr('What to do next:', '현장에서 이렇게 하세요:'),
+                                style: const TextStyle(
+                                  color: UiTokens.accent,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              ...e.tips.map(
+                                (tip) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: Text(
+                                    '• $tip',
+                                    style: const TextStyle(
+                                      color: UiTokens.textSecondary,
+                                      fontSize: 10.5,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (widget.onMoveToSafeSpot != null)
+                          TextButton.icon(
+                            key: const Key('explainMoveSafeSpotButton'),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor:
+                                  UiTokens.safe.withValues(alpha: 0.14),
+                              foregroundColor: UiTokens.safeText,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                            ),
+                            onPressed: widget.onMoveToSafeSpot,
+                            icon: const Icon(Icons.star_rounded, size: 14),
+                            label: Text(
+                              tr('Move to Safe Spot', '★ 안전 위치로 이동'),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        if (widget.onAddSpreaderPlate != null)
+                          TextButton.icon(
+                            key: const Key('explainSpreaderPlateButton'),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: UiTokens.bgSubtle,
+                              foregroundColor: UiTokens.accent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                            ),
+                            onPressed: widget.onAddSpreaderPlate,
+                            icon: const Icon(Icons.layers_outlined, size: 14),
+                            label: Text(
+                              tr('Add Spreader Plate', '분산 철판 깔기'),
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        TextButton.icon(
+                          key: const Key('copyEasyExplanationButton'),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: UiTokens.textSecondary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                          ),
+                          onPressed: () {
+                            Clipboard.setData(
+                              ClipboardData(text: e.toPlainText()),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr(
+                                    'Copied plain-language explanation.',
+                                    '쉬운 하중 설명을 클립보드에 복사했습니다.',
+                                  ),
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 13),
+                          label: Text(
+                            tr('Copy Easy Summary', '쉬운 설명 복사'),
+                            style: const TextStyle(fontSize: 10.5),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ],
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              if (widget.onMoveToSafeSpot != null)
-                FilledButton.tonalIcon(
-                  key: const Key('explainMoveSafeSpotButton'),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor:
-                        const Color(0xFF10B981).withValues(alpha: 0.2),
-                    foregroundColor: const Color(0xFF6EE7B7),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                  ),
-                  onPressed: widget.onMoveToSafeSpot,
-                  icon: const Icon(Icons.star_rounded, size: 14),
-                  label: Text(
-                    tr('Move to Safe Spot', '★ 안전 위치로 이동'),
-                    style: const TextStyle(fontSize: 10.5),
-                  ),
-                ),
-              if (widget.onAddSpreaderPlate != null)
-                OutlinedButton.icon(
-                  key: const Key('explainSpreaderPlateButton'),
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: const Color(0xFF38BDF8),
-                    side: const BorderSide(color: Color(0xFF38BDF8)),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                  ),
-                  onPressed: widget.onAddSpreaderPlate,
-                  icon: const Icon(Icons.layers_outlined, size: 14),
-                  label: Text(
-                    tr('Add Spreader Plate', '분산 철판 깔기'),
-                    style: const TextStyle(fontSize: 10.5),
-                  ),
-                ),
-              OutlinedButton.icon(
-                key: const Key('copyEasyExplanationButton'),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: const Color(0xFFCBD5E1),
-                  side: const BorderSide(color: Color(0xFF334155)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                ),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: e.toPlainText()));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        tr(
-                          'Copied plain-language explanation.',
-                          '쉬운 하중 설명을 클립보드에 복사했습니다.',
-                        ),
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.copy_rounded, size: 13),
-                label: Text(
-                  tr('Copy Easy Summary', '쉬운 설명 복사'),
-                  style: const TextStyle(fontSize: 10.5),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1886,41 +1924,35 @@ class _EasyLoadExplanationCardState extends State<EasyLoadExplanationCard> {
     String sub,
     Color valueColor,
   ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0A1020),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF1E2D4A)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: UiTokens.textMuted, fontSize: 9.5),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: valueColor,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: valueColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF64748B), fontSize: 9.5),
-          ),
-        ],
-      ),
+        ),
+        Text(
+          sub,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: UiTokens.textMuted, fontSize: 9.5),
+        ),
+      ],
     );
   }
 
@@ -1935,26 +1967,28 @@ class _EasyLoadExplanationCardState extends State<EasyLoadExplanationCard> {
     };
     final ratio = step.ratio;
     final badgeColor = ratio == null
-        ? const Color(0xFF38BDF8)
+        ? UiTokens.accent
         : (ratio > 1.0
-            ? const Color(0xFFEF4444)
-            : (ratio >= 0.80
-                ? const Color(0xFFF59E0B)
-                : const Color(0xFF10B981)));
+            ? UiTokens.dangerText
+            : (ratio >= 0.80 ? UiTokens.warnText : UiTokens.safeText));
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C1425),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF1D2D49)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 15, color: badgeColor),
-          const SizedBox(width: 7),
+          Container(
+            width: 24,
+            height: 24,
+            margin: const EdgeInsets.only(top: 1),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Icon(icon, size: 13.5, color: badgeColor),
+          ),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1965,19 +1999,30 @@ class _EasyLoadExplanationCardState extends State<EasyLoadExplanationCard> {
                       child: Text(
                         '$idx. ${step.title}',
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          color: UiTokens.textPrimary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     if (ratio != null)
-                      Text(
-                        '${(ratio * 100).toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          color: badgeColor,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          '${(ratio * 100).toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            color: badgeColor,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                   ],
@@ -1986,9 +2031,9 @@ class _EasyLoadExplanationCardState extends State<EasyLoadExplanationCard> {
                 Text(
                   step.body,
                   style: const TextStyle(
-                    color: Color(0xFFCBD5E1),
-                    fontSize: 10.5,
-                    height: 1.38,
+                    color: UiTokens.textSecondary,
+                    fontSize: 11,
+                    height: 1.42,
                   ),
                 ),
               ],

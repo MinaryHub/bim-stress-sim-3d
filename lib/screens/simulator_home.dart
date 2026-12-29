@@ -19,6 +19,7 @@ import '../engine/project_store.dart';
 import '../engine/stress_colormap.dart';
 import '../engine/version_manager.dart';
 import '../models/structural_models.dart';
+import '../theme/ui_tokens.dart';
 import '../widgets/commercial_suite_panel.dart';
 import '../widgets/config_panel.dart';
 import '../widgets/easy_mode_workspace.dart';
@@ -1140,14 +1141,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF0E1627),
-        border: Border(top: BorderSide(color: Color(0xFF1E2D4A), width: 1)),
+        color: UiTokens.bgChrome,
+        border: Border(top: BorderSide(color: UiTokens.borderHairline, width: 1)),
       ),
       child: NavigationBar(
-        height: 64,
+        height: 62,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFF0EA5E9).withValues(alpha: 0.25),
+        indicatorColor: UiTokens.accentSolid.withValues(alpha: 0.18),
         selectedIndex: _mobileTab,
       onDestinationSelected: (i) {
         HapticFeedback.selectionClick();
@@ -1229,14 +1230,44 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
     final isMobile = !isDesktop && !isTablet;
     final statusColor = StressColormap.statusColor(_result.maxCodeRatio);
     final hasUpdate = _latestUpdateCheck?.hasUpdate == true;
+    final ghostFg = UiTokens.textSecondary;
+
+    final ghostBtnStyle = TextButton.styleFrom(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 6 : 8,
+        vertical: 5,
+      ),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: ghostFg,
+      backgroundColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+      ),
+    );
+
+    final subtlePillStyle = TextButton.styleFrom(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 6 : 8,
+        vertical: 5,
+      ),
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: UiTokens.textPrimary,
+      backgroundColor: UiTokens.bgSubtle,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+      ),
+    );
 
     return AppBar(
-      backgroundColor: const Color(0xFF0D1526),
+      backgroundColor: UiTokens.bgChrome,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(height: 1, color: const Color(0xFF1E2D4A)),
+      toolbarHeight: isMobile ? 52 : 54,
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, thickness: 1, color: UiTokens.borderHairline),
       ),
       titleSpacing: isMobile ? 10 : 14,
       title: Row(
@@ -1245,26 +1276,27 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             borderRadius: BorderRadius.circular(8),
             child: Image.asset(
               'assets/icon/app_icon.png',
-              width: isMobile ? 28 : 30,
-              height: isMobile ? 28 : 30,
+              width: isMobile ? 26 : 28,
+              height: isMobile ? 26 : 28,
               errorBuilder: (_, _, _) => Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                  color: UiTokens.accentSolid.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.domain_rounded,
-                  color: Color(0xFF38BDF8),
-                  size: 18,
+                  color: UiTokens.accent,
+                  size: 17,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
@@ -1275,10 +1307,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                             : '${AppVersionInfo.appName} v${AppVersionInfo.currentVersion}',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: isMobile ? 14 : 14.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
+                          color: UiTokens.textPrimary,
+                          fontSize: isMobile ? 13.5 : 14,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.1,
                         ),
                       ),
                     ),
@@ -1289,20 +1321,14 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                         onTap: () => _openVersionDialog(isMobile: true),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: 5,
+                            vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: (hasUpdate
-                                    ? const Color(0xFF0EA5E9)
-                                    : const Color(0xFF1E293B))
-                                .withValues(alpha: hasUpdate ? 0.26 : 0.85),
+                            color: hasUpdate
+                                ? UiTokens.accentSolid.withValues(alpha: 0.18)
+                                : UiTokens.bgSubtle,
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: hasUpdate
-                                  ? const Color(0xFF38BDF8)
-                                  : const Color(0xFF334155),
-                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1313,7 +1339,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                                   height: 5,
                                   margin: const EdgeInsets.only(right: 4),
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF38BDF8),
+                                    color: UiTokens.accent,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -1321,10 +1347,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                                 'v${AppVersionInfo.currentVersion}',
                                 style: TextStyle(
                                   color: hasUpdate
-                                      ? const Color(0xFF38BDF8)
-                                      : const Color(0xFFCBD5E1),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
+                                      ? UiTokens.accent
+                                      : UiTokens.textSecondary,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -1340,8 +1366,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                       : '${_config.name} • ${_config.material.code} • ${_config.baysX}×${_config.baysY} ${_config.stories}F',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                    color: UiTokens.textMuted,
                     fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -1352,33 +1379,16 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
       actions: [
         // 1-Tap Language Switcher (English default <-> Korean)
         Padding(
-          padding: EdgeInsets.only(right: isMobile ? 3 : 6),
+          padding: EdgeInsets.only(right: isMobile ? 2 : 4),
           child: Tooltip(
             message: tr(
               'Switch Language (English / 한국어)',
               '언어 전환 (English / 한국어)',
             ),
             child: isMobile
-                ? OutlinedButton(
+                ? TextButton(
                     key: const Key('languageToggleButton'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 5,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor:
-                          const Color(0xFF1E293B).withValues(alpha: 0.7),
-                      side: const BorderSide(
-                        color: Color(0xFF38BDF8),
-                        width: 0.9,
-                      ),
-                      foregroundColor: const Color(0xFFBAE6FD),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
+                    style: subtlePillStyle,
                     onPressed: () {
                       HapticFeedback.selectionClick();
                       AppL10n.toggle();
@@ -1387,74 +1397,58 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                       AppL10n.isEn ? 'EN' : '한',
                       style: const TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   )
-                : OutlinedButton.icon(
+                : TextButton.icon(
                     key: const Key('languageToggleButton'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor:
-                          const Color(0xFF1E293B).withValues(alpha: 0.7),
-                      side: const BorderSide(
-                        color: Color(0xFF38BDF8),
-                        width: 0.9,
-                      ),
-                      foregroundColor: const Color(0xFFBAE6FD),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
+                    style: ghostBtnStyle,
                     onPressed: () {
                       HapticFeedback.selectionClick();
                       AppL10n.toggle();
                     },
-                    icon: const Icon(Icons.translate_rounded, size: 13),
+                    icon: const Icon(Icons.translate_rounded, size: 13.5),
                     label: Text(
                       AppL10n.isEn ? 'EN / 한' : '한국어 / EN',
                       style: const TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
           ),
         ),
+        // Experience Mode Pill (Easy / Pro) — single clear accent control
         Padding(
-          padding: EdgeInsets.only(right: isMobile ? 3 : 6),
+          padding: EdgeInsets.only(right: isMobile ? 3 : 4),
           child: Tooltip(
             message: tr(
               'Switch Easy Mode (3-Step Guided) / Pro CAE Mode',
               '간편 모드(비전문가 3단계) / 전문가 CAE 모드 전환',
             ),
-            child: OutlinedButton(
+            child: TextButton(
               key: const Key('experienceModeToggle'),
-              style: OutlinedButton.styleFrom(
+              style: TextButton.styleFrom(
                 padding: EdgeInsets.symmetric(
-                  horizontal: isMobile ? 6 : 8,
+                  horizontal: isMobile ? 7 : 9,
                   vertical: 5,
                 ),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 backgroundColor: _isEasyMode
-                    ? const Color(0xFF10B981).withValues(alpha: 0.22)
-                    : const Color(0xFF162440),
-                side: BorderSide(
-                  color: _isEasyMode
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFF334155),
-                ),
+                    ? UiTokens.safe.withValues(alpha: 0.16)
+                    : UiTokens.bgSubtle,
                 foregroundColor: _isEasyMode
-                    ? const Color(0xFF34D399)
-                    : const Color(0xFFE2E8F0),
+                    ? UiTokens.safeText
+                    : UiTokens.textPrimary,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                  side: BorderSide(
+                    color: _isEasyMode
+                        ? UiTokens.safe.withValues(alpha: 0.45)
+                        : UiTokens.borderHairline,
+                  ),
                 ),
               ),
               onPressed: () {
@@ -1472,31 +1466,24 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                         : tr('Pro / Easy', '전문 / 간편')),
                 style: const TextStyle(
                   fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
         ),
-        if (isDesktop)
+        if (!isMobile) UiTokens.vDivider(),
+        // Hide Pro-only unit & guide toggles when focused in Easy Mode on desktop
+        if (isDesktop && !_isEasyMode)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 2),
             child: Tooltip(
               message: tr(
                 'Switch Unit System (SI / Metric tonf / US kip)',
                 '단위계 전환 (SI / 공학 tonf / US kip)',
               ),
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: const BorderSide(color: Color(0xFF283B5E)),
-                  foregroundColor: const Color(0xFF94A3B8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
+              child: TextButton(
+                style: ghostBtnStyle,
                 onPressed: () {
                   setState(() {
                     _unitSystem = UnitSystem.values[
@@ -1510,34 +1497,33 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                       : _unitSystem == UnitSystem.metricTonf
                           ? 'tonf'
                           : 'US',
-                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
           ),
-        if (isDesktop || isTablet)
+        if ((isDesktop || isTablet) && !_isEasyMode)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: _easyExplainMode
-                    ? const Color(0xFF10B981).withValues(alpha: 0.16)
-                    : Colors.transparent,
-                side: BorderSide(
-                  color: _easyExplainMode
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFF283B5E),
-                ),
-                foregroundColor: _easyExplainMode
-                    ? const Color(0xFF34D399)
-                    : const Color(0xFFCBD5E1),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
+            padding: const EdgeInsets.only(right: 4),
+            child: TextButton.icon(
+              style: _easyExplainMode
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: UiTokens.safe.withValues(alpha: 0.14),
+                      foregroundColor: UiTokens.safeText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                      ),
+                    )
+                  : ghostBtnStyle,
               onPressed: () {
                 setState(() => _easyExplainMode = !_easyExplainMode);
                 _persistWorkspaceQuietly();
@@ -1547,12 +1533,12 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 _easyExplainMode
                     ? tr('Easy Guide ON', '쉬운 설명 ON')
                     : tr('Easy Guide', '쉬운 설명'),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
               ),
             ),
           ),
         Padding(
-          padding: EdgeInsets.only(right: isMobile ? 4 : 6),
+          padding: EdgeInsets.only(right: isMobile ? 4 : 4),
           child: isMobile
               ? Tooltip(
                   message: tr(
@@ -1563,15 +1549,15 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                     key: const Key('mobileAnalyzeButton'),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
+                        horizontal: 8,
                         vertical: 5,
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: const Color(0xFF0EA5E9),
+                      backgroundColor: UiTokens.accentSolid,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
                       ),
                     ),
                     onPressed: () => _openCommercialLab(isMobile: true),
@@ -1580,95 +1566,90 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                       tr('Analyze', '분석'),
                       style: const TextStyle(
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 )
-              : OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    backgroundColor: const Color(0xFF0EA5E9).withValues(alpha: 0.18),
-                    side: const BorderSide(color: Color(0xFF38BDF8)),
-                    foregroundColor: const Color(0xFF7DD3FC),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+              : TextButton.icon(
+                  style: subtlePillStyle.copyWith(
+                    foregroundColor: const WidgetStatePropertyAll(UiTokens.accent),
                   ),
                   onPressed: () => _openCommercialLab(isMobile: false),
                   icon: const Icon(Icons.science_outlined, size: 13.5),
                   label: Text(
                     tr('Eng. Lab', '정밀해석실'),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
         ),
         if (!isMobile)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: OutlinedButton.icon(
+            padding: const EdgeInsets.only(right: 2),
+            child: TextButton.icon(
               key: const Key('kreateLinkButton'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: _kreateEndpoint != null
-                    ? const Color(0xFF10B981).withValues(alpha: 0.16)
-                    : null,
-                side: BorderSide(
-                  color: _kreateEndpoint != null
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFF2DD4BF),
-                ),
-                foregroundColor: _kreateEndpoint != null
-                    ? const Color(0xFF34D399)
-                    : const Color(0xFF2DD4BF),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
+              style: _kreateEndpoint != null
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: UiTokens.safe.withValues(alpha: 0.14),
+                      foregroundColor: UiTokens.safeText,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                      ),
+                    )
+                  : ghostBtnStyle,
               onPressed: () => _openKreateLinkDialog(isMobile: false),
               icon: const Icon(Icons.hub_rounded, size: 13.5),
               label: Text(
                 _kreateEndpoint != null ? 'Kreate ●' : 'Kreate',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
               ),
             ),
           ),
+        if (!isMobile) UiTokens.vDivider(),
         if (!isMobile)
           IconButton(
             tooltip: tr('Undo', '실행 취소 (Undo)'),
+            visualDensity: VisualDensity.compact,
+            color: UiTokens.textSecondary,
             onPressed: _undoStack.isEmpty ? null : _undo,
-            icon: const Icon(Icons.undo_rounded, size: 18),
+            icon: const Icon(Icons.undo_rounded, size: 17),
           ),
         if (!isMobile)
           IconButton(
             tooltip: tr('Redo', '다시 실행 (Redo)'),
+            visualDensity: VisualDensity.compact,
+            color: UiTokens.textSecondary,
             onPressed: _redoStack.isEmpty ? null : _redo,
-            icon: const Icon(Icons.redo_rounded, size: 18),
+            icon: const Icon(Icons.redo_rounded, size: 17),
           ),
         if (!isMobile)
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                side: BorderSide(
-                  color: hasUpdate
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFF283B5E),
-                ),
-                foregroundColor: hasUpdate
-                    ? const Color(0xFF38BDF8)
-                    : const Color(0xFFCBD5E1),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
+            child: TextButton.icon(
+              style: hasUpdate
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: UiTokens.accentSolid.withValues(alpha: 0.16),
+                      foregroundColor: UiTokens.accent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
+                      ),
+                    )
+                  : ghostBtnStyle,
               onPressed: () => _openVersionDialog(isMobile: false),
               icon: Icon(
                 hasUpdate
@@ -1686,13 +1667,13 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                         'v${AppVersionInfo.currentVersion} • Rev(${_revisions.length})',
                         'v${AppVersionInfo.currentVersion} • 리비전(${_revisions.length})',
                       ),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
               ),
             ),
           ),
-        if (_result.criticalMember != null)
+        if (_result.criticalMember != null && (isMobile || !_isEasyMode))
           Padding(
-            padding: EdgeInsets.only(right: isMobile ? 6 : 8),
+            padding: EdgeInsets.only(right: isMobile ? 6 : 10),
             child: isMobile
                 ? Tooltip(
                     message: tr(
@@ -1710,10 +1691,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(
-                            color: statusColor.withValues(alpha: 0.45),
-                          ),
+                          borderRadius: BorderRadius.circular(UiTokens.controlRadius),
                         ),
                       ),
                       onPressed: () =>
@@ -1723,31 +1701,28 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   )
                 : TextButton.icon(
                     style: TextButton.styleFrom(
-                      backgroundColor: statusColor.withValues(alpha: 0.14),
+                      backgroundColor: statusColor.withValues(alpha: 0.12),
                       foregroundColor: statusColor,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                        horizontal: 9,
+                        vertical: 5,
                       ),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: statusColor.withValues(alpha: 0.45),
-                        ),
+                        borderRadius: BorderRadius.circular(UiTokens.controlRadius),
                       ),
                     ),
                     onPressed: () =>
                         _focusCriticalMember(openSheetOnMobile: false),
-                    icon: const Icon(Icons.my_location_rounded, size: 14),
+                    icon: const Icon(Icons.my_location_rounded, size: 13.5),
                     label: Text(
                       tr(
                         'Critical: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
                         '최위험: ${_result.criticalMember!.tag} (${_result.maxCodeRatio.toStringAsFixed(2)})',
                       ),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1762,7 +1737,7 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                 icon: const Icon(Icons.analytics_outlined, size: 16),
                 label: Text(
                   tr('Results/QA', '결과/QA'),
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: 11.5),
                 ),
               ),
             ),
@@ -1785,15 +1760,22 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
             : const Color(0xFFEF4444);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: const BoxDecoration(
-        color: Color(0xFF0A1426),
-        border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
+        color: UiTokens.bgChrome,
+        border: Border(bottom: BorderSide(color: UiTokens.borderHairline)),
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle_rounded, size: 14, color: scoreColor),
-          const SizedBox(width: 5),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: scoreColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1803,9 +1785,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   tr('Auto-Solved ✓ ($ms ms)', '자동해석 완료 ✓ ($ms ms)'),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF6EE7B7),
+                    color: UiTokens.textPrimary,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
@@ -1815,9 +1797,9 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
                   ),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF94A3B8),
+                    color: UiTokens.textMuted,
                     fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -1827,38 +1809,38 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           FilledButton.icon(
             key: buttonKeyName != null ? Key(buttonKeyName) : null,
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: const Color(0xFF0EA5E9),
+              backgroundColor: UiTokens.accentSolid,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(UiTokens.controlRadius),
               ),
             ),
             onPressed: () => _runExplicitAnalysis(isMobile: isMobile),
             icon: const Icon(Icons.play_arrow_rounded, size: 14),
             label: Text(
               tr('Analyze', '분석 실행'),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(width: 5),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          const SizedBox(width: 4),
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              side: const BorderSide(color: Color(0xFF38BDF8)),
-              foregroundColor: const Color(0xFF38BDF8),
+              foregroundColor: UiTokens.textSecondary,
+              backgroundColor: UiTokens.bgSubtle,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(UiTokens.controlRadius),
               ),
             ),
             onPressed: () => _openCommercialLab(isMobile: isMobile),
             child: Text(
               tr('Lab', '정밀'),
-              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1874,10 +1856,10 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           buttonKeyName: 'runAnalysisButton',
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           decoration: const BoxDecoration(
-            color: Color(0xFF0E172A),
-            border: Border(bottom: BorderSide(color: Color(0xFF1E2D4A))),
+            color: UiTokens.bgChrome,
+            border: Border(bottom: BorderSide(color: UiTokens.borderHairline)),
           ),
           child: SizedBox(
             width: double.infinity,
@@ -1885,11 +1867,11 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                backgroundColor: const Color(0xFF0A0F1C),
-                selectedBackgroundColor: const Color(0xFF0EA5E9),
-                selectedForegroundColor: Colors.white,
-                foregroundColor: const Color(0xFFCBD5E1),
-                side: const BorderSide(color: Color(0xFF24344F)),
+                backgroundColor: UiTokens.bgCanvas,
+                selectedBackgroundColor: UiTokens.bgSubtle,
+                selectedForegroundColor: UiTokens.textPrimary,
+                foregroundColor: UiTokens.textSecondary,
+                side: const BorderSide(color: UiTokens.borderHairline),
               ),
             segments: [
               ButtonSegment(
@@ -1957,8 +1939,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           width: 365,
           child: Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF0C1322),
-              border: Border(right: BorderSide(color: Color(0xFF1E2D4A))),
+              color: UiTokens.bgChrome,
+              border: Border(right: BorderSide(color: UiTokens.borderHairline)),
             ),
             child: _buildLeftSidebarContent(),
           ),
@@ -1982,8 +1964,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           width: 350,
           child: Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF0C1322),
-              border: Border(left: BorderSide(color: Color(0xFF1E2D4A))),
+              color: UiTokens.bgChrome,
+              border: Border(left: BorderSide(color: UiTokens.borderHairline)),
             ),
             child: AnalysisResultsPanel(
               result: _result,
@@ -2011,8 +1993,8 @@ class _SimulatorHomeScreenState extends State<SimulatorHomeScreen> {
           width: 335,
           child: Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF0C1322),
-              border: Border(right: BorderSide(color: Color(0xFF1E2D4A))),
+              color: UiTokens.bgChrome,
+              border: Border(right: BorderSide(color: UiTokens.borderHairline)),
             ),
             child: _buildLeftSidebarContent(),
           ),
