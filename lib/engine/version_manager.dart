@@ -62,8 +62,8 @@ class ChangelogEntry {
 /// Central application version & changelog registry.
 class AppVersionInfo {
   static const String appName = 'BIM StressSim 3D';
-  static const String currentVersion = '4.3.0';
-  static const int buildNumber = 15;
+  static const String currentVersion = '4.3.1';
+  static const int buildNumber = 16;
   static const String githubOwner = 'MinaryHub';
   static const String githubRepo = 'bim-stress-sim-3d';
 
@@ -75,6 +75,17 @@ class AppVersionInfo {
       'https://github.com/$githubOwner/$githubRepo/releases';
 
   static const List<ChangelogEntry> changelog = [
+    ChangelogEntry(
+      version: 'v4.3.1',
+      date: '2026-12-29',
+      title: 'Minimal Dark-Slate UI Redesign, Zero-Overlap 3D Viewport HUD & Streamlined Guided Flow',
+      highlights: [
+        'Introduced unified minimal dark-slate design tokens (UiTokens) across Material 3 ThemeData, cards, hairline borders, buttons, sliders, segmented controls, and navigation chrome',
+        'Fixed Desktop 3D viewport top HUD overlap/overflow using responsive LayoutBuilder positioning (>=860px side-by-side / <860px clean 2-row separation) with streamlined status & metric badges',
+        'Simplified AppBar with quiet ghost/subtle buttons and hairline dividers, hiding Pro-only controls while focused in Easy Mode',
+        'Replaced heavy gradient Easy Mode header with a compact 1-line 3-step stepper (1 Building › 2 Place › 3 Explain & Fix), eliminated double-nested boxes in EasyLoadExplanationCard & Auto-Fix rows, and converted Pro blueprint templates into a compact horizontal scroll strip',
+      ],
+    ),
     ChangelogEntry(
       version: 'v4.3.0',
       date: '2026-12-17',
